@@ -41,19 +41,19 @@ iconTrioGrid.innerHTML = ICON_STYLE_OPTIONS.map(
     <div class="trio-stage">
       <div class="trio-pair">
         <div class="trio-item">
-          <div class="trio-active-big">${opt.activeSvg}</div>
+          <div class="trio-active-big" style="${opt.activeBg ? `background:${opt.activeBg};padding:7px` : ''}">${opt.activeHtml}</div>
           <span class="trio-caption">猫爪斩（圆形主动）</span>
         </div>
         <div class="trio-item">
-          <div class="trio-passive-big">${opt.passiveSvg}</div>
+          <div class="trio-passive-big" style="${opt.passiveBg ? `background:${opt.passiveBg};padding:7px` : ''}">${opt.passiveHtml}</div>
           <span class="trio-caption">蜂蜜罐（方形被动）</span>
         </div>
       </div>
       <div class="trio-hud-bar">
         <span>实战小尺寸预览：</span>
         <div class="trio-mini-row">
-          <div class="trio-mini-active">${opt.activeSvg}</div>
-          <div class="trio-mini-passive">${opt.passiveSvg}</div>
+          <div class="trio-mini-active" style="${opt.activeBg ? `background:${opt.activeBg};padding:4px` : ''}">${opt.activeHtml}</div>
+          <div class="trio-mini-passive" style="${opt.passiveBg ? `background:${opt.passiveBg};padding:3px` : ''}">${opt.passiveHtml}</div>
         </div>
       </div>
     </div>
@@ -79,7 +79,7 @@ dogAbGrid.innerHTML = DOG_DESIGN_OPTIONS.map(
         <span>橘猫法师（定稿）</span>
       </div>
       <div class="lineup-member lineup-featured">
-        <div class="dog-svg-wrap">${opt.svg}</div>
+        <img src="${opt.img}" alt="${opt.title}" class="dog-real-hero-img" />
         <span>${opt.title}</span>
       </div>
       <div class="lineup-member lineup-ref">
@@ -162,12 +162,12 @@ const HEROES: HeroSpec[] = [
   {
     id: 'dog',
     name: '阳光小奶狗',
-    file: 'puppy.webp（旧版待替换直立版）',
+    file: 'puppy.webp',
     img: './sprites/puppy.webp',
     altImg: './sprites/puppy_evo.webp',
     altLabel: '切换疯跑墨镜态',
     status: 'review',
-    statusText: '升级直立主角 · 请在上方选 A/B',
+    statusText: '旧版 · 上方选直立 A/B',
     starter: '旋风骨',
     trait: '基础移速更快、体力上限更高',
     zoomies: '【彩虹旋风骨】帅气变身墨镜疾风犬，拖着彩虹尾迹把怪群撞飞！'
@@ -186,10 +186,10 @@ const HEROES: HeroSpec[] = [
   {
     id: 'bear',
     name: '蜂蜜小棕熊',
-    file: 'bear_hero.webp（待生成）',
-    placeholderIcon: 'bear_paw',
-    status: 'pending',
-    statusText: '设定已定 · 待生图恢复',
+    file: 'bear_hero.webp',
+    img: './sprites/bear_hero.webp',
+    status: 'review',
+    statusText: '新定稿 · 直立二头身',
     starter: '熊掌拍',
     trait: '技能范围 +20%、抗击退厚血量',
     zoomies: '【蜂蜜大地震】变身巨型发光小熊原地拍地连震，留下满地金色蜂蜜池！'
