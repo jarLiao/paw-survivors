@@ -1,0 +1,332 @@
+import './art-bible.css';
+import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './game/config';
+import { createStorybookAssets } from './game/storybookArt';
+import { uiIcon } from './game/uiIcons';
+import { upgradedSkillIcon } from './game/upgradedSkillIcons';
+
+// Default stage background: sunlit meadow (relative to art-bible.html so it works on both localhost and GitHub Pages subpath!)
+document.documentElement.style.setProperty('--meadow-url', `url("${new URL('./sprites/meadow_tile.webp', window.location.href).href}")`);
+document.body.dataset.stageBg = 'meadow';
+
+// Stage background switcher
+const bgButtons = document.querySelectorAll<HTMLButtonElement>('.bg-pill');
+bgButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.bg ?? 'meadow';
+    document.body.dataset.stageBg = mode;
+    bgButtons.forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
+
+// Copy toast
+const copyToast = document.getElementById('copy-toast')!;
+let toastTimer: number | null = null;
+function showCopyToast(text: string): void {
+  copyToast.textContent = text;
+  copyToast.classList.remove('hidden');
+  if (toastTimer !== null) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => copyToast.classList.add('hidden'), 1800);
+}
+
+// 1. B+ Color Palette Swatches
+const PALETTE = [
+  { name: '暖棕手绘墨线', hex: '#4B2D1B', role: '全局统一角色/UI描边' },
+  { name: '春日阳光草坪', hex: '#8DC658', role: '低噪点水粉草坪基底' },
+  { name: '暖木雕框色', hex: '#B67136', role: '经验条/标题牌/按钮木框' },
+  { name: '绘本羊皮纸', hex: '#FFFBF0', role: '弹窗/计时牌/手账底色' },
+  { name: '橘猫暖柑色', hex: '#F59C42', role: '主角橘猫与温暖高光' },
+  { name: '樱花粉猫爪', hex: '#FF6CA8', role: '猫爪肉垫斩特效主色' },
+  { name: '琥珀蜂蜜金', hex: '#FFB838', role: '黄金熊掌与超武光效' },
+  { name: '天青旋风蓝', hex: '#37B8D8', role: '骨头旋风与钻晶经验豆' },
+  { name: '甜橙胡萝卜', hex: '#FF7D24', role: '分裂胡萝卜弹幕主色' },
+  { name: '樱桃红蘑菇', hex: '#DF3D33', role: '暴躁红蘑菇与 Boss 主色' }
+];
+
+const swatchGrid = document.getElementById('swatch-grid')!;
+swatchGrid.innerHTML = PALETTE.map(
+  (s) => `
+  <button class="swatch-card" data-hex="${s.hex}" title="点击复制 ${s.hex}">
+    <div class="swatch-color" style="background:${s.hex}"></div>
+    <div class="swatch-info">
+      <div class="swatch-name">${s.name}</div>
+      <div class="swatch-hex">${s.hex}</div>
+    </div>
+  </button>
+`
+).join('');
+
+swatchGrid.querySelectorAll<HTMLButtonElement>('.swatch-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    const hex = card.dataset.hex ?? '';
+    void navigator.clipboard?.writeText(hex);
+    showCopyToast(`已复制色值 ${hex}`);
+  });
+});
+
+// 2. Playable Heroes Roster
+interface HeroSpec {
+  id: string;
+  name: string;
+  file: string;
+  img?: string;
+  placeholderIcon?: 'bear_paw';
+  altImg?: string;
+  altLabel?: string;
+  status: 'confirmed' | 'review' | 'pending';
+  statusText: string;
+  starter: string;
+  trait: string;
+  zoomies: string;
+}
+
+const HEROES: HeroSpec[] = [
+  {
+    id: 'cat',
+    name: '橘猫小法师',
+    file: 'cat_hero.webp',
+    img: './sprites/cat_hero.webp',
+    status: 'confirmed',
+    statusText: '已定稿入游',
+    starter: '猫爪肉垫斩',
+    trait: '暴击率更高、攻击节奏明快',
+    zoomies: '【闪电巨猫跑酷】体型变大 1.8 倍无敌冲撞，每步炸出巨大粉金猫爪波！'
+  },
+  {
+    id: 'dog',
+    name: '阳光小奶狗',
+    file: 'puppy.webp / puppy_evo.webp',
+    img: './sprites/puppy.webp',
+    altImg: './sprites/puppy_evo.webp',
+    altLabel: '切换疯跑墨镜态',
+    status: 'confirmed',
+    statusText: '已定稿 · 升级为主角',
+    starter: '旋风骨头阵',
+    trait: '基础移速更快、体力上限更高',
+    zoomies: '【墨镜柴犬漂移】帅气变身墨镜柴犬，拖着彩虹尾迹把怪群像保龄球撞飞！'
+  },
+  {
+    id: 'rabbit',
+    name: '元气小兔兔',
+    file: 'rabbit_hero.webp',
+    img: './sprites/rabbit_hero.webp',
+    status: 'review',
+    statusText: '新设计 · 待审稿',
+    starter: '分裂胡萝卜',
+    trait: '弹幕数量 +1、经验吸取范围更广',
+    zoomies: '【巨兔弹跳萝卜雨】化身巨型蹦蹦兔疯狂连跳，每次落地向四周震出胡萝卜雨！'
+  },
+  {
+    id: 'bear',
+    name: '蜂蜜小棕熊',
+    file: 'bear_hero.webp（待生成）',
+    placeholderIcon: 'bear_paw',
+    status: 'pending',
+    statusText: '设定已定 · 待生图恢复',
+    starter: '黄金熊掌波',
+    trait: '技能范围 +20%、抗击退厚血量',
+    zoomies: '【蜂蜜泰坦碾压】变身巨型发光小熊原地拍地连震，留下满地减速金色蜂蜜池！'
+  }
+];
+
+const heroesGrid = document.getElementById('heroes-grid')!;
+HEROES.forEach((h) => {
+  const card = document.createElement('article');
+  card.className = 'asset-card';
+  const statusClass =
+    h.status === 'confirmed'
+      ? 'status-confirmed'
+      : h.status === 'review'
+        ? 'status-review'
+        : 'status-pending';
+  const stageVisual = h.img
+    ? `<img src="${h.img}" alt="${h.name}" />`
+    : `<div class="pending-art-slot">
+         <div class="pending-emblem">${upgradedSkillIcon(h.placeholderIcon ?? 'bear_paw')}</div>
+         <div class="pending-note">焦糖小熊 + 红领巾 + 发光蜂蜜罐<br/>生图服务恢复后一键补齐原画</div>
+       </div>`;
+
+  card.innerHTML = `
+    <div class="sprite-stage">
+      <span class="status-badge ${statusClass}">${h.statusText}</span>
+      ${stageVisual}
+      ${h.altImg ? `<button class="stage-toggle-btn">${h.altLabel}</button>` : ''}
+    </div>
+    <div class="asset-body">
+      <div class="asset-top">
+        <span class="asset-name">${h.name}</span>
+        <span class="asset-file">${h.file}</span>
+      </div>
+      <div class="asset-desc">初始技能：<b>${h.starter}</b> ｜ ${h.trait}</div>
+      <div class="zoomies-box"><strong>疯跑时刻：</strong>${h.zoomies}</div>
+    </div>
+  `;
+
+  if (h.altImg && h.img) {
+    const imgEl = card.querySelector('img')!;
+    const toggleBtn = card.querySelector<HTMLButtonElement>('.stage-toggle-btn')!;
+    let showingAlt = false;
+    toggleBtn.addEventListener('click', () => {
+      showingAlt = !showingAlt;
+      imgEl.src = showingAlt ? h.altImg! : h.img!;
+      toggleBtn.textContent = showingAlt ? '切回小奶狗原态' : h.altLabel!;
+    });
+  }
+
+  heroesGrid.appendChild(card);
+});
+
+// 3. Enemies & Bosses (with interactive white hit-flash & jelly squash preview!)
+const ENEMIES = [
+  {
+    name: '暴躁红点蘑菇',
+    file: 'mushroom.webp',
+    img: './sprites/mushroom.webp',
+    desc: '草坪主力基础小怪。亮樱桃红菌盖在春绿草地上辨识度极高，被击中时触发纯白轮廓闪光与 Q 弹挤压。'
+  },
+  {
+    name: '靛蓝毛球兔',
+    file: 'bunny.webp',
+    img: './sprites/bunny.webp',
+    desc: '高速跳跃突袭小怪。深靛紫毛绒造型配暖黄亮眼，与红蘑菇形成鲜明冷暖对比，掉落高价值金星经验豆。'
+  },
+  {
+    name: '皇冠暴躁菇王 Boss',
+    file: 'boss_shroom.webp',
+    img: './sprites/boss_shroom.webp',
+    desc: '小尺寸兼任皇冠精英菇，全尺寸担任 5 分钟终极 Boss！歪戴金冠的鼓脸设计保持童话萌系基调。'
+  }
+];
+
+const enemiesGrid = document.getElementById('enemies-grid')!;
+ENEMIES.forEach((e) => {
+  const card = document.createElement('article');
+  card.className = 'asset-card';
+  card.innerHTML = `
+    <div class="sprite-stage" style="cursor:pointer" title="点击测试受击闪白">
+      <span class="status-badge status-confirmed">已定稿入游</span>
+      <img src="${e.img}" alt="${e.name}" />
+      <button class="stage-toggle-btn">点击测试受击闪白</button>
+    </div>
+    <div class="asset-body">
+      <div class="asset-top">
+        <span class="asset-name">${e.name}</span>
+        <span class="asset-file">${e.file}</span>
+      </div>
+      <div class="asset-desc">${e.desc}</div>
+    </div>
+  `;
+  const stage = card.querySelector<HTMLElement>('.sprite-stage')!;
+  const img = card.querySelector<HTMLImageElement>('img')!;
+  stage.addEventListener('click', () => {
+    img.classList.remove('hit-flash');
+    void img.offsetWidth;
+    img.classList.add('hit-flash');
+    window.setTimeout(() => img.classList.remove('hit-flash'), 160);
+  });
+  enemiesGrid.appendChild(card);
+});
+
+// 4. Upgraded Skill Icons Comparison (Old flat v1 SVG vs New B+ multi-layered shaded Storybook Icons!)
+const SKILL_NEW_ICONS: Record<string, { title: string; evo: string; note: string }> = {
+  cat_claw: {
+    title: '猫爪肉垫斩',
+    evo: '觉醒：九尾星光猫爪',
+    note: '多层水粉渐变肉垫 + 粉金三连斩痕 + 星芒'
+  },
+  bear_paw: {
+    title: '黄金熊掌波',
+    evo: '觉醒：蜂蜜泰坦地震',
+    note: '琥珀蜂蜜熊掌 + 小爪尖 + 冲击波光环'
+  },
+  carrot_split: {
+    title: '分裂胡萝卜',
+    evo: '觉醒：兔兔萝卜陨石雨',
+    note: '大萝卜+分裂小萝卜双体 + 彗星火尾'
+  },
+  dog_swirl: {
+    title: '旋风骨头阵',
+    evo: '觉醒：彩虹骨风暴',
+    note: '重构升级：纯发光大骨头 + 天青魔法旋风'
+  }
+};
+
+const skillCompareGrid = document.getElementById('skill-compare-grid')!;
+ACTIVE_SKILL_ORDER.forEach((id) => {
+  const def = ACTIVE_SKILLS[id];
+  const info = SKILL_NEW_ICONS[id];
+  const card = document.createElement('article');
+  card.className = 'compare-card';
+  card.innerHTML = `
+    <div class="compare-head">
+      <h3>${info.title}</h3>
+      <span class="compare-evo">${info.evo}</span>
+    </div>
+    <div class="compare-visuals">
+      <div class="icon-col">
+        <div class="old-circle" style="background:${def.badgeBg}">${uiIcon(id)}</div>
+        <span class="icon-col-label">旧版扁平</span>
+      </div>
+      <div class="compare-arrow">→</div>
+      <div class="icon-col">
+        <div class="new-circle" style="background:${def.badgeBg}">
+          ${upgradedSkillIcon(id)}
+        </div>
+        <span class="icon-col-label">新版 B+ 精绘</span>
+      </div>
+    </div>
+    <div class="hud-preview-strip">
+      <span>42px 实战槽位：${info.note}</span>
+      <div class="mini-hud-medallion" style="background:${def.badgeBg}">
+        ${upgradedSkillIcon(id)}
+      </div>
+    </div>
+  `;
+  skillCompareGrid.appendChild(card);
+});
+
+// Passive props family
+const passiveGrid = document.getElementById('passive-grid')!;
+passiveGrid.innerHTML = PASSIVE_ORDER.map((pid) => {
+  const p = PASSIVES[pid];
+  return `
+    <div class="passive-card">
+      <div class="passive-icon-wrap" style="background:${p.badgeBg}">${uiIcon(pid)}</div>
+      <div>
+        <div class="passive-title">${p.name}</div>
+        <div class="passive-desc">${p.desc}</div>
+      </div>
+    </div>
+  `;
+}).join('');
+
+// 5. Ground Drops Specimen (renders real procedural high-visibility sprites from storybookArt.ts!)
+const artAssets = createStorybookAssets();
+const DROPS = [
+  { name: '天青经验钻', desc: '基础小怪掉落，粗白贴纸外边 + 青蓝光晕', sprite: artAssets.gemCyan },
+  { name: '金星经验豆', desc: '高速毛球兔掉落，双倍经验 + 暖金星芒', sprite: artAssets.gemGold },
+  { name: '粉晶大宝石', desc: '精英与高阶怪掉落，四倍经验 + 樱粉晶芒', sprite: artAssets.gemPink },
+  { name: '全屏星光磁铁', desc: '奶油圆章 + 垂直青光柱 + 离屏方向气泡', sprite: artAssets.itemMagnet },
+  { name: '草坪回血红心', desc: '奶油圆章 + 垂直粉光柱 + 离屏方向气泡', sprite: artAssets.itemHeart }
+];
+
+const dropsGrid = document.getElementById('drops-grid')!;
+DROPS.forEach((d) => {
+  const card = document.createElement('div');
+  card.className = 'drop-card';
+  const stage = document.createElement('div');
+  stage.className = 'drop-stage';
+  const img = document.createElement('img');
+  img.src = d.sprite.canvas.toDataURL();
+  img.alt = d.name;
+  img.style.width = `${Math.round(d.sprite.w * 1.45)}px`;
+  img.style.height = `${Math.round(d.sprite.h * 1.45)}px`;
+  stage.appendChild(img);
+
+  const meta = document.createElement('div');
+  meta.className = 'drop-meta';
+  meta.innerHTML = `<h4>${d.name}</h4><p>${d.desc}</p>`;
+
+  card.appendChild(stage);
+  card.appendChild(meta);
+  dropsGrid.appendChild(card);
+});

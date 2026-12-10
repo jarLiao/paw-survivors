@@ -5,6 +5,15 @@ import { StorybookRenderer } from './game/renderer';
 import { createStorybookAssets, loadHandPaintedSprites } from './game/storybookArt';
 import { HudSnapshot, UpgradeChoice } from './game/types';
 import { uiIcon, UiIconName } from './game/uiIcons';
+import { upgradedSkillIcon } from './game/upgradedSkillIcons';
+import { ActiveSkillId } from './game/types';
+
+function renderItemIcon(key: UiIconName): string {
+  if (key === 'cat_claw' || key === 'bear_paw' || key === 'dog_swirl' || key === 'carrot_split') {
+    return upgradedSkillIcon(key as ActiveSkillId);
+  }
+  return uiIcon(key);
+}
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -79,7 +88,7 @@ function initStaticIcons(): void {
       const def = ACTIVE_SKILLS[id];
       return `
         <div class="title-pet-pill">
-          <div class="title-pet-circle" style="background:${def.badgeBg}">${uiIcon(id)}</div>
+          <div class="title-pet-circle is-rich-icon" style="background:${def.badgeBg}">${renderItemIcon(id)}</div>
           <span class="title-pet-name">${def.shortName}</span>
         </div>
       `;
@@ -93,7 +102,7 @@ function initStaticIcons(): void {
       const def = ACTIVE_SKILLS[id];
       return `
         <div class="guide-recipe-row">
-          <span class="guide-recipe-icon">${uiIcon(id)}</span>
+          <span class="guide-recipe-icon">${renderItemIcon(id)}</span>
           <span>+</span>
           <span class="guide-recipe-icon">${uiIcon(def.evoPassive)}</span>
           <span class="guide-recipe-evo">${def.evoName}</span>
@@ -148,7 +157,7 @@ function initSkillSlotsDom(): void {
     badge.style.background = def.badgeBg;
     badge.title = def.name;
     badge.innerHTML = `
-      ${uiIcon(id)}
+      ${renderItemIcon(id)}
       <div class="skill-cd-sweep"></div>
       <span class="skill-link-dot" title="已集齐对应超武被动"></span>
       <span class="skill-lv-pip"></span>
@@ -254,7 +263,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
       recipeHtml = `
         <div class="evo-recipe-strip">
           <span class="recipe-chip ${h.activeOwned ? 'owned' : ''}">
-            <span class="recipe-chip-icon">${uiIcon(h.activeId)}</span>${aDef.shortName}
+            <span class="recipe-chip-icon">${renderItemIcon(h.activeId)}</span>${aDef.shortName}
           </span>
           <span>+</span>
           <span class="recipe-chip ${h.passiveOwned ? 'owned' : ''}">
@@ -281,8 +290,8 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
 
     btn.innerHTML = `
       <div class="upgrade-main-row">
-        <div class="upgrade-icon-circle" style="background:${choice.badgeBg}">
-          ${uiIcon(choice.iconKey)}
+        <div class="upgrade-icon-circle ${choice.kind === 'active' || choice.kind === 'evolution' ? 'is-rich-icon' : ''}" style="background:${choice.badgeBg}">
+          ${renderItemIcon(choice.iconKey)}
         </div>
         <div class="upgrade-meta">
           <div class="upgrade-top-line">
@@ -339,7 +348,7 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
       const labelName = sk.evolved ? def.evoName : def.name;
       return `
         <div class="dmg-row">
-          <div class="dmg-icon" style="background:${def.badgeBg}">${uiIcon(sk.id)}</div>
+          <div class="dmg-icon is-rich-icon" style="background:${def.badgeBg}">${renderItemIcon(sk.id)}</div>
           <div class="dmg-info">
             <div class="dmg-top">
               <span class="dmg-name">

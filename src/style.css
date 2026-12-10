@@ -287,9 +287,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 5px;
+  padding: 2px;
   overflow: visible;
   transition: transform 0.18s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.is-rich-icon {
+  padding: 2px !important;
+  overflow: hidden;
 }
 
 .skill-badge.locked {
@@ -847,6 +852,31 @@ body {
 
 .wood-secondary-btn:active {
   transform: translateY(3px);
+}
+
+.title-sub-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.art-bible-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 14px;
+  background: rgba(255, 250, 236, 0.92);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.art-bible-link:hover {
+  background: #ffe996;
+  transform: translateY(-1px);
 }
 
 .title-hint {

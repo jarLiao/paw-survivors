@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#7cb853" />
+    <title>萌宠魔法草坪 · 游戏美术设定手册 (Art Bible)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=ZCOOL+KuaiLe&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <header class="bible-topbar">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <a href="./index.html" class="back-game-btn" id="back-btn">← 返回试玩游戏</a>
+          <div class="brand-title-wrap">
+            <h1>萌宠魔法草坪 · 美术设定手册</h1>
+            <p class="brand-sub">方案 B+（鲜艳明快绘本风）视觉基准与资产定稿页</p>
+          </div>
+        </div>
+
+        <div class="stage-bg-switcher" role="group" aria-label="精灵预览底色切换">
+          <span class="switch-label">底色预览</span>
+          <button class="bg-pill active" data-bg="meadow">阳光草坪</button>
+          <button class="bg-pill" data-bg="checker">透明棋盘</button>
+          <button class="bg-pill" data-bg="parchment">羊皮纸</button>
+        </div>
+      </div>
+
+      <nav class="section-nav">
+        <a href="#palette">色彩与材质</a>
+        <a href="#heroes">主角全阵容</a>
+        <a href="#enemies">怪物与 Boss</a>
+        <a href="#skill-icons">技能图标升级</a>
+        <a href="#drops-ui">掉落物与 UI 规范</a>
+      </nav>
+    </header>
+
+    <main class="bible-main">
+      <!-- 1. 色彩与材质规范 -->
+      <section id="palette" class="bible-section">
+        <div class="section-head">
+          <h2>色彩与绘本材质规范</h2>
+          <p>以温暖深棕手绘墨线（<code>#4B2D1B</code>）统一轮廓，低对比度春日水粉草地衬托高饱和糖果发光特效。点击任意色卡可复制色值。</p>
+        </div>
+
+        <div class="palette-layout">
+          <div id="swatch-grid" class="swatch-grid"></div>
+          <div class="meadow-specimen">
+            <div class="meadow-preview-box"></div>
+            <div class="specimen-meta">
+              <div class="specimen-title">无缝手绘水粉草坪（meadow_tile.webp）</div>
+              <p>512×512 双向平滑无缝拼接，约 19.6 KB。保留温和阳光光斑、手绘小草簇与低噪点小花，确保前景角色与技能特效清晰跳脱。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 主角全阵容 -->
+      <section id="heroes" class="bible-section">
+        <div class="section-head">
+          <h2>可选主角全阵容与 Zoomies 疯跑设定</h2>
+          <p>所有主角共享统一 Q 版头身比、暖棕彩铅描边与 2 倍视网膜透明 WebP 规范。含已入游定稿角色与新角色设计图审稿。</p>
+        </div>
+        <div id="heroes-grid" class="asset-grid heroes-grid"></div>
+      </section>
+
+      <!-- 3. 怪物与 Boss -->
+      <section id="enemies" class="bible-section">
+        <div class="section-head">
+          <h2>怪物与 Boss 图鉴</h2>
+          <p>点击下方任意怪物卡片，可实时预览游戏内的「纯白轮廓受击闪光 + 果冻挤压弹跳」反馈效果。</p>
+        </div>
+        <div id="enemies-grid" class="asset-grid enemies-grid"></div>
+      </section>
+
+      <!-- 4. 技能图标升级 -->
+      <section id="skill-icons" class="bible-section">
+        <div class="section-head">
+          <h2>核心技能图标升级对比（旧版扁平矢量 vs 新版 B+ 手绘水粉）</h2>
+          <p>将原本的极简扁平图标升级为与主角同笔触的 B+ 手绘水粉高精图标，同时呈现放入 42px 实战技能徽章槽中的真实效果。</p>
+        </div>
+        <div id="skill-compare-grid" class="compare-grid"></div>
+
+        <div class="sub-block">
+          <h3>被动祝福道具图标家族</h3>
+          <div id="passive-grid" class="passive-showcase"></div>
+        </div>
+      </section>
+
+      <!-- 5. 地面掉落物与 UI 规范 -->
+      <section id="drops-ui" class="bible-section">
+        <div class="section-head">
+          <h2>地面掉落物与核心 UI 组件规范</h2>
+          <p>掉落物统一采用粗白贴纸外轮廓 + 彩色光晕，高价值道具额外配备地面脉冲环与垂直光柱，杜绝草坪混色看不清的问题。</p>
+        </div>
+        <div id="drops-grid" class="drops-grid"></div>
+      </section>
+    </main>
+
+    <div id="copy-toast" class="copy-toast hidden">已复制色值</div>
+    <script type="module" src="/src/art-bible.ts"></script>
+  </body>
+</html>
