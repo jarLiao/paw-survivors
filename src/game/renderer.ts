@@ -1,0 +1,640 @@
+import { GameEngine } from './engine';
+import { drawStar, StorybookAssets } from './storybookArt';
+import { BearStampVfx, ClawSlashVfx, Enemy } from './types';
+
+export class StorybookRenderer {
+  private readonly assets: StorybookAssets;
+
+  constructor(assets: StorybookAssets) {
+    this.assets = assets;
+  }
+
+  render(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const w = engine.viewW;
+    const h = engine.viewH;
+
+    ctx.save();
+
+    // Camera centered on player + juicy micro screen shake
+    const shakeX = engine.screenShake > 0 ? (Math.random() - 0.5) * engine.screenShake * 1.4 : 0;
+    const shakeY = engine.screenShake > 0 ? (Math.random() - 0.5) * engine.screenShake * 1.4 : 0;
+    const camX = engine.player.x - w / 2 + shakeX;
+    const camY = engine.player.y - h / 2 + shakeY;
+
+    // 1. Infinite seamless sunlit B+ storybook meadow background
+    this.drawMeadow(ctx, camX, camY, w, h);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // 2. Ground layer VFX: Honey pools, Bear-Paw Golden Stamps, Dog Wind Swirl Ring, Hero Halo
+    this.drawBearStamps(ctx, engine);
+    this.drawDogWindRing(ctx, engine);
+    this.drawHeroAura(ctx, engine);
+
+    // 3. Collectible EXP Gems & Powerups
+    this.drawGems(ctx, engine, camX, camY, w, h);
+
+    // 4. Y-sorted Characters (Enemies + Hero + Orbiting Puppies) for crisp storybook depth
+    this.drawCharactersSorted(ctx, engine, camX, camY, w, h);
+
+    // 5. Overhead Luminous Animal VFX: Pink Cat-Paw Slashes, Carrots, Bones, Yarn Balls
+    this.drawCatClawVfx(ctx, engine);
+    this.drawProjectiles(ctx, engine);
+    this.drawParticles(ctx, engine);
+    this.drawFloatingTexts(ctx, engine);
+
+    ctx.restore();
+
+    // 6. Subtle warm sunlit vignette (keeps B+ storybook warmth without dimming vibrancy)
+    const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.36, w / 2, h / 2, h * 0.62);
+    vig.addColorStop(0, 'rgba(255, 252, 220, 0)');
+    vig.addColorStop(1, 'rgba(62, 108, 34, 0.22)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+
+    // Hurt flash overlay
+    if (engine.screenFlash > 0) {
+      ctx.fillStyle = `rgba(255, 92, 118, ${engine.screenFlash * 0.28})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 7. Adorable B+ Paw-Print Virtual Joystick (bottom center or active touch position)
+    if (engine.mode === 'playing') {
+      this.drawPawJoystick(ctx, engine);
+    }
+
+    ctx.restore();
+  }
+
+  private drawMeadow(ctx: CanvasRenderingContext2D, camX: number, camY: number, w: number, h: number): void {
+    const tile = this.assets.meadowTile;
+    const ts = tile.width;
+    const startX = -((camX % ts) + ts) % ts;
+    const startY = -((camY % ts) + ts) % ts;
+
+    for (let x = startX - ts; x < w + ts; x += ts) {
+      for (let y = startY - ts; y < h + ts; y += ts) {
+        ctx.drawImage(tile, x, y);
+      }
+    }
+  }
+
+  private drawHeroAura(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const { x, y, walkPhase } = engine.player;
+    const pulse = 1 + Math.sin(walkPhase * 0.7) * 0.06;
+
+    // Warm golden-sunlight positioning halo under the orange cat mage (straight from B+!)
+    const grad = ctx.createRadialGradient(x, y + 18, 6, x, y + 18, 36 * pulse);
+    grad.addColorStop(0, 'rgba(255, 246, 170, 0.62)');
+    grad.addColorStop(0.65, 'rgba(255, 220, 102, 0.34)');
+    grad.addColorStop(1, 'rgba(255, 220, 102, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18, 36 * pulse, 18 * pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 244, 155, 0.85)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18, 25 * pulse, 11 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  private drawDogWindRing(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const dog = engine.dogOrbit;
+    if (dog.count <= 0) return;
+
+    const { x, y } = engine.player;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Turquoise (or Rainbow Evo) sweeping wind arcs around the hero!
+    for (let i = 0; i < dog.count; i++) {
+      const a = dog.angle + i * Math.PI;
+      const trailLen = dog.evolved ? 2.4 : 1.9;
+
+      // Soft glowing turquoise ribbon
+      ctx.strokeStyle = dog.evolved ? 'rgba(255, 130, 195, 0.42)' : 'rgba(92, 232, 255, 0.36)';
+      ctx.lineWidth = dog.evolved ? 22 : 16;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, dog.radius, a - trailLen, a);
+      ctx.stroke();
+
+      ctx.strokeStyle = dog.evolved ? 'rgba(90, 236, 255, 0.85)' : 'rgba(130, 242, 255, 0.82)';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, dog.radius - 4, a - trailLen * 0.85, a);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, dog.radius + 4, a - trailLen * 0.65, a - 0.1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawBearStamps(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const b of engine.bearVfx) {
+      if (!b.active) continue;
+      this.drawSingleBearStamp(ctx, b);
+    }
+  }
+
+  private drawSingleBearStamp(ctx: CanvasRenderingContext2D, b: BearStampVfx): void {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+
+    // Persistent glowing honey pool for evolved Bear Paw
+    if (b.honeyPoolLife > 0) {
+      const poolAlpha = Math.min(1, b.honeyPoolLife / 0.8) * 0.68;
+      const g = ctx.createRadialGradient(0, 0, b.radius * 0.15, 0, 0, b.radius);
+      g.addColorStop(0, `rgba(255, 215, 72, ${poolAlpha})`);
+      g.addColorStop(0.72, `rgba(245, 166, 35, ${poolAlpha * 0.78})`);
+      g.addColorStop(1, 'rgba(245, 166, 35, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, b.radius, b.radius * 0.76, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(255, 244, 170, ${poolAlpha})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, b.radius * 0.9, b.radius * 0.68, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (b.life > 0) {
+      const progress = 1 - b.life / b.maxLife;
+      const alpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
+      const slamScale = progress < 0.15 ? 1.38 - (progress / 0.15) * 0.38 : 1 + progress * 0.08;
+
+      ctx.globalAlpha = Math.max(0, alpha);
+
+      // Expanding radiant golden shockwave rings
+      const ringR = b.radius * (0.45 + progress * 0.65);
+      const glow = ctx.createRadialGradient(0, 0, ringR * 0.3, 0, 0, ringR);
+      glow.addColorStop(0, 'rgba(255, 240, 140, 0.45)');
+      glow.addColorStop(0.75, 'rgba(255, 200, 60, 0.38)');
+      glow.addColorStop(1, 'rgba(255, 200, 60, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ringR, ringR * 0.74, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fff5a8';
+      ctx.lineWidth = 5 * (1 - progress * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ringR, ringR * 0.74, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffb82e';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ringR * 0.82, ringR * 0.61, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Big adorable glowing Golden Bear Paw Stamp right in the center!
+      ctx.save();
+      ctx.scale(slamScale, slamScale * 0.84);
+      const pawUnit = b.radius * 0.38;
+
+      ctx.shadowColor = 'rgba(255, 210, 60, 0.9)';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ffcb47';
+      ctx.strokeStyle = '#b56312';
+      ctx.lineWidth = 3.2;
+
+      // Main bear palm pad
+      ctx.beginPath();
+      ctx.ellipse(0, pawUnit * 0.38, pawUnit * 0.85, pawUnit * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4 plump bear toes
+      const toes = [
+        [-0.86, -0.25, -0.35],
+        [-0.3, -0.68, -0.12],
+        [0.3, -0.68, 0.12],
+        [0.86, -0.25, 0.35]
+      ];
+      for (const [tx, ty, rot] of toes) {
+        ctx.save();
+        ctx.translate(tx * pawUnit, ty * pawUnit);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pawUnit * 0.28, pawUnit * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private drawCatClawVfx(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const c of engine.clawVfx) {
+      if (!c.active) continue;
+      this.drawSingleClawSlash(ctx, c);
+    }
+  }
+
+  private drawSingleClawSlash(ctx: CanvasRenderingContext2D, c: ClawSlashVfx): void {
+    const progress = 1 - c.life / c.maxLife;
+    const alpha = progress < 0.55 ? 1 : (1 - progress) / 0.45;
+    const sweep = Math.min(1, progress * 2.2);
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.angle);
+    ctx.globalAlpha = Math.max(0, alpha);
+
+    // Draw 3 (or 4 Evo) luminous rosy-pink & white curved claw ribbons with cute pink paw pads!
+    const count = c.clawCount;
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) / 2) * (c.isEvo ? 21 : 24);
+      const r = c.radius * (0.82 + (i % 2) * 0.12);
+      const startA = -1.05;
+      const endA = -1.05 + 2.1 * sweep;
+
+      // Outer magenta-pink glow
+      ctx.strokeStyle = c.isEvo ? 'rgba(255, 86, 178, 0.85)' : 'rgba(255, 110, 175, 0.78)';
+      ctx.lineWidth = c.isEvo ? 16 : 13;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(-r * 0.52, offset * 0.55, r, startA, endA);
+      ctx.stroke();
+
+      // Inner bright white-pink core
+      ctx.strokeStyle = '#fff5fb';
+      ctx.lineWidth = c.isEvo ? 6.5 : 5;
+      ctx.beginPath();
+      ctx.arc(-r * 0.52, offset * 0.55, r, startA + 0.12, endA);
+      ctx.stroke();
+
+      // Cute glowing Pink Cat Paw Pad leading the slash arc! (Signature B+ motif!)
+      const tipX = -r * 0.52 + Math.cos(endA) * r;
+      const tipY = offset * 0.55 + Math.sin(endA) * r;
+      ctx.save();
+      ctx.translate(tipX, tipY);
+      ctx.rotate(endA + Math.PI / 2);
+      const ps = (1 - progress * 0.25) * (c.isEvo ? 1.15 : 0.96);
+      ctx.scale(ps, ps);
+
+      ctx.fillStyle = '#ff9ecb';
+      ctx.strokeStyle = '#d64488';
+      ctx.lineWidth = 2;
+      // Paw palm
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 8.5, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 3 little pink toe beans
+      for (const [bx, by] of [
+        [-7, -4.5],
+        [0, -7.5],
+        [7, -4.5]
+      ]) {
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private drawGems(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    camX: number,
+    camY: number,
+    w: number,
+    h: number
+  ): void {
+    for (const g of engine.gems) {
+      if (!g.active) continue;
+      if (g.x < camX - 40 || g.x > camX + w + 40 || g.y < camY - 40 || g.y > camY + h + 40) continue;
+
+      const bob = Math.sin(g.bobPhase) * 3.5;
+      const sprite =
+        g.tier === 'cyan'
+          ? this.assets.gemCyan
+          : g.tier === 'gold'
+            ? this.assets.gemGold
+            : g.tier === 'pink'
+              ? this.assets.gemPink
+              : g.tier === 'magnet'
+                ? this.assets.itemMagnet
+                : this.assets.itemHeart;
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(42, 74, 24, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(g.x, g.y + 10, 8, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.drawImage(sprite.canvas, g.x - sprite.w / 2, g.y - sprite.h / 2 + bob);
+    }
+  }
+
+  private drawCharactersSorted(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    camX: number,
+    camY: number,
+    w: number,
+    h: number
+  ): void {
+    type DrawItem = { y: number; draw: () => void };
+    const list: DrawItem[] = [];
+
+    // Visible enemies
+    for (const e of engine.enemies) {
+      if (!e.active) continue;
+      if (e.x < camX - 90 || e.x > camX + w + 90 || e.y < camY - 90 || e.y > camY + h + 90) continue;
+      list.push({
+        y: e.y,
+        draw: () => this.drawEnemy(ctx, e)
+      });
+    }
+
+    // Hero Orange Tabby Cat Mage
+    list.push({
+      y: engine.player.y,
+      draw: () => this.drawHero(ctx, engine)
+    });
+
+    // Running Orbiting Puppies
+    if (engine.dogOrbit.count > 0) {
+      for (let i = 0; i < engine.dogOrbit.count; i++) {
+        const a = engine.dogOrbit.angle + i * Math.PI;
+        const px = engine.player.x + Math.cos(a) * engine.dogOrbit.radius;
+        const py = engine.player.y + Math.sin(a) * engine.dogOrbit.radius;
+        const tangentX = -Math.sin(a);
+        const hop = Math.abs(Math.sin(engine.timeSec * 14 + i * 2)) * 6;
+        list.push({
+          y: py,
+          draw: () => {
+            const spr = engine.dogOrbit.evolved ? this.assets.puppyEvo : this.assets.puppy;
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.fillStyle = 'rgba(42, 74, 24, 0.26)';
+            ctx.beginPath();
+            ctx.ellipse(0, 16, 18, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.translate(0, -hop);
+            if (tangentX < 0) ctx.scale(-1, 1);
+            ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+            ctx.restore();
+          }
+        });
+      }
+    }
+
+    list.sort((a, b) => a.y - b.y);
+    for (const item of list) {
+      item.draw();
+    }
+  }
+
+  private drawHero(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const p = engine.player;
+    const spr = this.assets.catHero;
+    const moving = Math.hypot(p.vx, p.vy) > 10;
+    const bob = moving ? Math.abs(Math.sin(p.walkPhase)) * 5 : Math.sin(p.walkPhase) * 1.6;
+    const tilt = moving ? Math.sin(p.walkPhase) * 0.08 : 0;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Soft grounded shadow
+    ctx.fillStyle = 'rgba(54, 88, 28, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 22, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Invulnerability blink
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    ctx.translate(0, -bob);
+    ctx.rotate(tilt);
+    if (p.facing < 0) ctx.scale(-1, 1);
+
+    ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2 - 12);
+    ctx.restore();
+  }
+
+  private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy): void {
+    const spr =
+      e.kind === 'mushroom'
+        ? this.assets.mushroom
+        : e.kind === 'bunny'
+          ? this.assets.bunny
+          : e.kind === 'chonk_mushroom'
+            ? this.assets.chonkMushroom
+            : this.assets.bossShroom;
+
+    const hop = Math.abs(Math.sin(e.animPhase)) * (e.kind === 'bunny' ? 6.5 : 3.2);
+    const sx = 1 + e.squash * 0.28;
+    const sy = 1 - e.squash * 0.24;
+
+    ctx.save();
+    ctx.translate(e.x, e.y);
+
+    // Shadow
+    ctx.fillStyle = 'rgba(42, 74, 24, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, e.radius * 0.78, e.radius * 0.95, e.radius * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle icy/honey glow when slowed by Bear Paw
+    if (e.slowTimer > 0) {
+      ctx.fillStyle = 'rgba(255, 210, 70, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, e.radius * 0.72, e.radius * 1.12, e.radius * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.translate(0, -hop);
+    ctx.scale(e.facing * sx, sy);
+
+    const img = e.hitFlash > 0 && spr.flashCanvas ? spr.flashCanvas : spr.canvas;
+    ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 6);
+    ctx.restore();
+
+    // Mini HP bar for Elite enemies
+    if (e.isElite && !e.isBoss && e.hp < e.maxHp) {
+      const bw = 42;
+      const bh = 6;
+      ctx.fillStyle = '#4b2d1b';
+      ctx.fillRect(e.x - bw / 2 - 1, e.y - e.radius - 18, bw + 2, bh + 2);
+      ctx.fillStyle = '#ff5c72';
+      ctx.fillRect(e.x - bw / 2, e.y - e.radius - 17, bw * Math.max(0, e.hp / e.maxHp), bh);
+    }
+  }
+
+  private drawProjectiles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const p of engine.projectiles) {
+      if (!p.active) continue;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+
+      if (p.kind === 'carrot' || p.kind === 'mini_carrot') {
+        const sc = p.kind === 'mini_carrot' ? 0.68 : 1;
+        // Fiery luminous orange speed trail behind carrot (matches B+!)
+        const trail = ctx.createLinearGradient(-44 * sc, 0, -8 * sc, 0);
+        trail.addColorStop(0, 'rgba(255, 196, 70, 0)');
+        trail.addColorStop(1, 'rgba(255, 148, 45, 0.75)');
+        ctx.fillStyle = trail;
+        ctx.beginPath();
+        ctx.moveTo(-44 * sc, 0);
+        ctx.lineTo(-10 * sc, -8 * sc);
+        ctx.lineTo(-10 * sc, 8 * sc);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.scale(sc, sc);
+        const spr = this.assets.carrot;
+        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+      } else if (p.kind === 'bone') {
+        const sc = p.radius > 15 ? 1.25 : 0.95;
+        ctx.scale(sc, sc);
+        const spr = this.assets.bone;
+        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+      } else {
+        const spr = this.assets.yarnBall;
+        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawParticles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const p of engine.particles) {
+      if (!p.active) continue;
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+
+      if (p.shape === 'star') {
+        ctx.fillStyle = p.color;
+        drawStar(ctx, 0, 0, 4, p.size, p.size * 0.42);
+        ctx.fill();
+      } else if (p.shape === 'ring') {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * (1.4 - alpha * 0.5), 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * alpha, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawFloatingTexts(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const f of engine.floatingTexts) {
+      if (!f.active) continue;
+      const alpha = Math.min(1, (f.life / f.maxLife) * 1.6);
+      const pop = f.life > f.maxLife * 0.8 ? 1.22 : 1;
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = `900 ${Math.round(18 * f.scale * pop)}px "Nunito", "PingFang SC", "Microsoft YaHei", sans-serif`;
+      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = f.stroke;
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.restore();
+  }
+
+  private drawPawJoystick(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const joy = engine.joystick;
+    const cx = joy.active ? joy.originX : engine.viewW / 2;
+    const cy = joy.active ? joy.originY : engine.viewH - 102;
+    const outerR = 54;
+    const knobX = joy.active ? joy.originX + joy.dx * 34 : cx;
+    const knobY = joy.active ? joy.originY + joy.dy * 34 : cy;
+
+    ctx.save();
+    ctx.globalAlpha = joy.active ? 0.88 : 0.48;
+
+    // Outer soft translucent circle ring
+    ctx.fillStyle = 'rgba(255, 250, 232, 0.22)';
+    ctx.strokeStyle = 'rgba(255, 250, 232, 0.88)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4 directional cute arrows
+    ctx.fillStyle = 'rgba(255, 250, 232, 0.88)';
+    const dirs = [
+      [0, -outerR + 10, 0],
+      [outerR - 10, 0, Math.PI / 2],
+      [0, outerR - 10, Math.PI],
+      [-outerR + 10, 0, -Math.PI / 2]
+    ];
+    for (const [ax, ay, rot] of dirs) {
+      ctx.save();
+      ctx.translate(cx + ax, cy + ay);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.moveTo(0, -4.5);
+      ctx.lineTo(4.5, 3);
+      ctx.lineTo(-4.5, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Center cream paw-print thumb knob (iconic B+ detail!)
+    ctx.fillStyle = '#fff5e0';
+    ctx.strokeStyle = '#9c6e46';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(knobX, knobY, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Warm cocoa paw print inside knob
+    ctx.fillStyle = '#c49068';
+    ctx.beginPath();
+    ctx.ellipse(knobX, knobY + 4, 8, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const [px, py] of [
+      [-8.5, -3],
+      [-3, -7.5],
+      [3, -7.5],
+      [8.5, -3]
+    ]) {
+      ctx.beginPath();
+      ctx.arc(knobX + px, knobY + py, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
