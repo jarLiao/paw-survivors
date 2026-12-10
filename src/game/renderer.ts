@@ -32,13 +32,16 @@ export class StorybookRenderer {
     this.drawDogWindRing(ctx, engine);
     this.drawHeroAura(ctx, engine);
 
-    // 3. Collectible EXP Gems & Powerups
+    // 3. Collectible EXP Gems
     this.drawGems(ctx, engine, camX, camY, w, h);
 
     // 4. Y-sorted Characters (Enemies + Hero + Orbiting Puppies) for crisp storybook depth
     this.drawCharactersSorted(ctx, engine, camX, camY, w, h);
 
-    // 4.5 Hero underfoot HP bar drawn above enemy sprites so swarms never occlude it
+    // 4.5 High-value Special Drops (Magnets & Hearts with vertical loot beams, always readable above swarms!)
+    this.drawSpecialDrops(ctx, engine, camX, camY, w, h);
+
+    // 4.6 Hero underfoot HP bar drawn above enemy sprites so swarms never occlude it
     this.drawHeroHpBar(ctx, engine);
 
     // 5. Overhead Luminous Animal VFX: Pink Cat-Paw Slashes, Carrots, Bones, Yarn Balls
@@ -62,7 +65,12 @@ export class StorybookRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // 7. Adorable B+ Paw-Print Virtual Joystick (bottom center or active touch position)
+    // 7. Off-screen directional pointer bubbles for Magnets & Hearts
+    if (engine.mode === 'playing') {
+      this.drawOffscreenItemPointers(ctx, engine, camX, camY, w, h);
+    }
+
+    // 8. Adorable B+ Paw-Print Virtual Joystick (bottom center or active touch position)
     if (engine.mode === 'playing') {
       this.drawPawJoystick(ctx, engine);
     }
@@ -324,27 +332,151 @@ export class StorybookRenderer {
   ): void {
     for (const g of engine.gems) {
       if (!g.active) continue;
-      if (g.x < camX - 40 || g.x > camX + w + 40 || g.y < camY - 40 || g.y > camY + h + 40) continue;
+      if (g.tier === 'magnet' || g.tier === 'heart') continue; // Rendered in elevated drawSpecialDrops layer
+      if (g.x < camX - 44 || g.x > camX + w + 44 || g.y < camY - 44 || g.y > camY + h + 44) continue;
 
-      const bob = Math.sin(g.bobPhase) * 3.5;
+      const bob = Math.sin(g.bobPhase) * 3.8;
+      const pulse = 1 + Math.sin(g.bobPhase * 1.4) * 0.06;
       const sprite =
         g.tier === 'cyan'
           ? this.assets.gemCyan
           : g.tier === 'gold'
             ? this.assets.gemGold
-            : g.tier === 'pink'
-              ? this.assets.gemPink
-              : g.tier === 'magnet'
-                ? this.assets.itemMagnet
-                : this.assets.itemHeart;
+            : this.assets.gemPink;
 
-      // Ground shadow
-      ctx.fillStyle = 'rgba(42, 74, 24, 0.24)';
+      // Ground contrast shadow
+      ctx.fillStyle = 'rgba(38, 66, 20, 0.34)';
       ctx.beginPath();
-      ctx.ellipse(g.x, g.y + 10, 8, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(g.x, g.y + 13, 10.5, 4.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.drawImage(sprite.canvas, g.x - sprite.w / 2, g.y - sprite.h / 2 + bob);
+      const dw = sprite.w * pulse;
+      const dh = sprite.h * pulse;
+      ctx.drawImage(sprite.canvas, g.x - dw / 2, g.y - dh / 2 + bob, dw, dh);
+    }
+  }
+
+  private drawSpecialDrops(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    camX: number,
+    camY: number,
+    w: number,
+    h: number
+  ): void {
+    for (const g of engine.gems) {
+      if (!g.active) continue;
+      if (g.tier !== 'magnet' && g.tier !== 'heart') continue;
+      if (g.x < camX - 60 || g.x > camX + w + 60 || g.y < camY - 90 || g.y > camY + h + 60) continue;
+
+      const isMagnet = g.tier === 'magnet';
+      const bob = Math.sin(g.bobPhase * 1.3) * 5;
+      const pulse = (Math.sin(g.bobPhase * 1.6) + 1) * 0.5;
+      const sprite = isMagnet ? this.assets.itemMagnet : this.assets.itemHeart;
+
+      ctx.save();
+      // 1. Expanding pulsing ring on ground
+      const ringR = 18 + pulse * 14;
+      ctx.strokeStyle = isMagnet
+        ? `rgba(110, 232, 255, ${(1 - pulse * 0.65).toFixed(2)})`
+        : `rgba(255, 118, 165, ${(1 - pulse * 0.65).toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(g.x, g.y + 14, ringR, ringR * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 2. Soft vertical loot beam rising upward so you spot it instantly across the screen
+      const beamH = 68;
+      const beamGrad = ctx.createLinearGradient(g.x, g.y + 10, g.x, g.y - beamH);
+      beamGrad.addColorStop(0, isMagnet ? 'rgba(120, 236, 255, 0.52)' : 'rgba(255, 130, 178, 0.52)');
+      beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(g.x - 16, g.y + 10);
+      ctx.lineTo(g.x - 8, g.y - beamH);
+      ctx.lineTo(g.x + 8, g.y - beamH);
+      ctx.lineTo(g.x + 16, g.y + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. Crisp ground shadow + breathing medallion token
+      ctx.fillStyle = 'rgba(38, 66, 20, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(g.x, g.y + 16, 15, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const scale = 1 + Math.sin(g.bobPhase * 1.6) * 0.08;
+      const dw = sprite.w * scale;
+      const dh = sprite.h * scale;
+      ctx.drawImage(sprite.canvas, g.x - dw / 2, g.y - dh / 2 - 4 + bob, dw, dh);
+      ctx.restore();
+    }
+  }
+
+  private drawOffscreenItemPointers(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    camX: number,
+    camY: number,
+    w: number,
+    h: number
+  ): void {
+    const padX = 32;
+    const padTop = 104;
+    const padBottom = 42;
+    const cx = w / 2;
+    const cy = h / 2;
+
+    for (const g of engine.gems) {
+      if (!g.active || (g.tier !== 'magnet' && g.tier !== 'heart')) continue;
+      const sx = g.x - camX;
+      const sy = g.y - camY;
+      // Only show edge indicator once the drop actually leaves the visible playfield (no overlap at edge!)
+      if (sx > -6 && sx < w + 6 && sy > 70 && sy < h + 6) continue;
+
+      const angle = Math.atan2(sy - cy, sx - cx);
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const maxX = w / 2 - padX;
+      const maxY = h / 2 - (sin < 0 ? padTop : padBottom);
+      const scale = Math.min(
+        Math.abs(cos) > 0.001 ? maxX / Math.abs(cos) : 9999,
+        Math.abs(sin) > 0.001 ? maxY / Math.abs(sin) : 9999
+      );
+      const px = cx + cos * scale;
+      const py = cy + sin * scale;
+      const isMagnet = g.tier === 'magnet';
+      const spr = isMagnet ? this.assets.itemMagnet : this.assets.itemHeart;
+
+      ctx.save();
+      ctx.translate(px, py);
+
+      // Little directional pointer triangle pointing toward the off-screen item
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.fillStyle = isMagnet ? '#4cd8f7' : '#ff5e8e';
+      ctx.strokeStyle = '#4b2d1b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(26, 0);
+      ctx.lineTo(15, -7);
+      ctx.lineTo(15, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Parchment indicator bubble
+      ctx.fillStyle = '#fff9e6';
+      ctx.strokeStyle = '#4b2d1b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.drawImage(spr.canvas, -15, -15, 30, 30);
+      ctx.restore();
     }
   }
 

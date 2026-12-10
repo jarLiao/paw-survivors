@@ -178,6 +178,9 @@ export interface HudSnapshot {
     evolved: boolean;
     accent: string;
     damage: number;
+    cooldownProgress: number; // 0 = ready / just fired, 1 = waiting
+    evoLinked: boolean; // matching passive owned
+    evoReady: boolean; // lv5 + passive owned, awaiting evolution card
   }>;
   passives: Array<{
     id: PassiveId;

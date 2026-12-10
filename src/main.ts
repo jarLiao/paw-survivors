@@ -127,6 +127,59 @@ function showToast(msg: string, icon: UiIconName): void {
   }, 3400);
 }
 
+// Persistent skill slot DOM refs for smooth 60fps cooldown sweeps without rebuilding DOM
+interface SkillSlotDom {
+  badge: HTMLElement;
+  sweep: HTMLElement;
+  pip: HTMLElement;
+  dots: HTMLElement[];
+}
+const skillSlotDoms = new Map<string, SkillSlotDom>();
+
+function initSkillSlotsDom(): void {
+  skillBadgesEl.innerHTML = '';
+  for (const id of ACTIVE_SKILL_ORDER) {
+    const def = ACTIVE_SKILLS[id];
+    const slot = document.createElement('div');
+    slot.className = 'skill-slot';
+
+    const badge = document.createElement('div');
+    badge.className = 'skill-badge locked';
+    badge.style.background = def.badgeBg;
+    badge.title = def.name;
+    badge.innerHTML = `
+      ${uiIcon(id)}
+      <div class="skill-cd-sweep"></div>
+      <span class="skill-link-dot" title="已集齐对应超武被动"></span>
+      <span class="skill-lv-pip"></span>
+    `;
+
+    const pipsRow = document.createElement('div');
+    pipsRow.className = 'skill-pips-row';
+    const dots: HTMLElement[] = [];
+    for (let i = 0; i < 5; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'skill-pip-dot';
+      pipsRow.appendChild(dot);
+      dots.push(dot);
+    }
+
+    slot.appendChild(badge);
+    slot.appendChild(pipsRow);
+    skillBadgesEl.appendChild(slot);
+
+    skillSlotDoms.set(id, {
+      badge,
+      sweep: badge.querySelector('.skill-cd-sweep') as HTMLElement,
+      pip: badge.querySelector('.skill-lv-pip') as HTMLElement,
+      dots
+    });
+  }
+}
+initSkillSlotsDom();
+
+let lastPassivesKey = '';
+
 function renderHud(hud: HudSnapshot): void {
   const pct = Math.min(100, Math.max(0, (hud.xp / Math.max(1, hud.xpNeeded)) * 100));
   xpFillEl.style.width = `${pct.toFixed(1)}%`;
@@ -134,35 +187,48 @@ function renderHud(hud: HudSnapshot): void {
   timerTextEl.textContent = formatTime(hud.timeSec);
   killsTextEl.textContent = String(hud.kills);
 
-  // 4 Storybook circular animal badges
-  skillBadgesEl.innerHTML = hud.skills
-    .map((sk) => {
-      const def = ACTIVE_SKILLS[sk.id];
-      const cls = ['skill-badge', sk.level === 0 ? 'locked' : '', sk.evolved ? 'evolved' : '']
-        .filter(Boolean)
-        .join(' ');
-      const pip = sk.evolved ? 'MAX' : sk.level > 0 ? String(sk.level) : '';
-      return `
-        <div class="${cls}" style="background:${def.badgeBg}" title="${sk.evolved ? def.evoName : def.name}">
-          ${uiIcon(sk.id)}
-          ${pip ? `<span class="skill-lv-pip">${pip}</span>` : ''}
-        </div>
-      `;
-    })
-    .join('');
+  // Smooth in-place update of 4 circular animal skill medallions + live radial cooldowns + 5-dot level progress
+  for (const sk of hud.skills) {
+    const dom = skillSlotDoms.get(sk.id);
+    if (!dom) continue;
+    const def = ACTIVE_SKILLS[sk.id];
 
-  // Miniature owned passives row
-  passiveBadgesEl.innerHTML = hud.passives
-    .map((p) => {
-      const def = PASSIVES[p.id];
-      return `
-        <div class="passive-mini" style="background:${def.badgeBg}" title="${def.name} Lv.${p.level}">
-          ${uiIcon(p.id)}
-          <span class="passive-mini-lv">${p.level}</span>
-        </div>
-      `;
-    })
-    .join('');
+    dom.badge.classList.toggle('locked', sk.level === 0);
+    dom.badge.classList.toggle('evolved', sk.evolved);
+    dom.badge.classList.toggle('evo-linked', sk.evoLinked && !sk.evolved);
+    dom.badge.classList.toggle('evo-ready', sk.evoReady);
+    dom.badge.title = sk.evolved ? `${def.evoName}（已觉醒）` : `${def.name} Lv.${sk.level}`;
+
+    dom.sweep.style.setProperty('--cd', sk.cooldownProgress.toFixed(3));
+    const pipText = sk.evolved ? '★' : sk.level > 0 ? String(sk.level) : '';
+    dom.pip.textContent = pipText;
+    dom.pip.style.display = pipText ? 'flex' : 'none';
+
+    for (let i = 0; i < 5; i++) {
+      dom.dots[i].className = sk.evolved
+        ? 'skill-pip-dot evo-filled'
+        : i < sk.level
+          ? 'skill-pip-dot filled'
+          : 'skill-pip-dot';
+    }
+  }
+
+  // Only re-render passive medallions when passives change
+  const passivesKey = hud.passives.map((p) => `${p.id}:${p.level}`).join('|');
+  if (passivesKey !== lastPassivesKey) {
+    lastPassivesKey = passivesKey;
+    passiveBadgesEl.innerHTML = hud.passives
+      .map((p) => {
+        const def = PASSIVES[p.id];
+        return `
+          <div class="passive-mini" style="background:${def.badgeBg}" title="${def.name} Lv.${p.level}">
+            ${uiIcon(p.id)}
+            <span class="passive-mini-lv">${p.level}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
 
   if (hud.boss) {
     bossBannerEl.classList.remove('hidden');
@@ -199,6 +265,20 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
       `;
     }
 
+    let starsHtml = '';
+    if (choice.kind === 'active' || choice.kind === 'passive') {
+      const curLv =
+        choice.kind === 'active'
+          ? engine.activeLevels[choice.id as keyof typeof engine.activeLevels]
+          : engine.passiveLevels[choice.id as keyof typeof engine.passiveLevels];
+      const pips = Array.from({ length: 5 }, (_, idx) => {
+        if (idx < curLv) return '<span class="card-star-pip filled"></span>';
+        if (idx === curLv) return '<span class="card-star-pip next"></span>';
+        return '<span class="card-star-pip"></span>';
+      }).join('');
+      starsHtml = `<span class="card-stars">${pips}</span>`;
+    }
+
     btn.innerHTML = `
       <div class="upgrade-main-row">
         <div class="upgrade-icon-circle" style="background:${choice.badgeBg}">
@@ -209,7 +289,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
             <span class="upgrade-title">${choice.title}</span>
             <span class="upgrade-pill" style="background:${choice.accent}">${choice.badgeText}</span>
           </div>
-          <div class="upgrade-sub">${choice.subtitle}</div>
+          <div class="upgrade-sub"><span>${choice.subtitle}</span>${starsHtml}</div>
           <div class="upgrade-desc">${choice.description}</div>
         </div>
       </div>

@@ -775,39 +775,79 @@ function buildYarnBall(): SpriteEntry {
   return { canvas: c, w, h };
 }
 
-function buildGem(topColor: string, midColor: string, strokeColor: string, isStar = false): SpriteEntry {
-  const w = 34;
-  const h = 34;
+function buildGem(
+  topColor: string,
+  midColor: string,
+  strokeColor: string,
+  glowColor: string,
+  shape: 'diamond' | 'star' | 'crystal',
+  scale = 1
+): SpriteEntry {
+  const w = Math.round(48 * scale);
+  const h = Math.round(48 * scale);
   const [c, ctx] = createCanvas(w, h);
   ctx.translate(w / 2, h / 2);
+  ctx.scale(scale, scale);
 
-  const grad = ctx.createLinearGradient(0, -11, 0, 11);
+  // Soft luminous colored outer glow so gems pop off the textured green meadow
+  const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, 21);
+  halo.addColorStop(0, glowColor);
+  halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, 21, 0, Math.PI * 2);
+  ctx.fill();
+
+  const drawShapePath = () => {
+    if (shape === 'star') {
+      drawStar(ctx, 0, 0, 5, 13.5, 6.8);
+    } else if (shape === 'crystal') {
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(10.5, -5);
+      ctx.lineTo(8, 12);
+      ctx.lineTo(0, 15.5);
+      ctx.lineTo(-8, 12);
+      ctx.lineTo(-10.5, -5);
+      ctx.closePath();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(0, -14.5);
+      ctx.lineTo(10.5, -1);
+      ctx.lineTo(0, 14.5);
+      ctx.lineTo(-10.5, -1);
+      ctx.closePath();
+    }
+  };
+
+  // Crisp white sticker halo outer ring for ultra-high readability over grass & swarms!
+  drawShapePath();
+  ctx.strokeStyle = 'rgba(255, 253, 244, 0.95)';
+  ctx.lineWidth = 6.2;
+  ctx.stroke();
+
+  const grad = ctx.createLinearGradient(0, -14, 0, 14);
   grad.addColorStop(0, topColor);
   grad.addColorStop(1, midColor);
   ctx.fillStyle = grad;
-  ctx.strokeStyle = strokeColor;
-  ctx.lineWidth = 2.2;
+  ctx.fill();
 
-  if (isStar) {
-    drawStar(ctx, 0, 0, 5, 11, 5.5);
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // Bright glossy facet specular highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  if (shape === 'star') {
+    ctx.beginPath();
+    ctx.arc(-2.5, -3, 3.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(8.5, -2);
-    ctx.lineTo(0, 12);
-    ctx.lineTo(-8.5, -2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Facet shine
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.beginPath();
-    ctx.moveTo(0, -9);
-    ctx.lineTo(4, -2);
-    ctx.lineTo(0, 1);
-    ctx.lineTo(-4, -2);
+    ctx.moveTo(0, -10.5);
+    ctx.lineTo(5, -2.5);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(-5, -2.5);
     ctx.closePath();
     ctx.fill();
   }
@@ -816,50 +856,114 @@ function buildGem(topColor: string, midColor: string, strokeColor: string, isSta
 }
 
 function buildItemMagnet(): SpriteEntry {
-  const w = 40;
-  const h = 40;
+  const w = 64;
+  const h = 64;
   const [c, ctx] = createCanvas(w, h);
   ctx.translate(w / 2, h / 2);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 8.5;
+
+  // Radiant golden-sky magic badge disc behind magnet so it's impossible to miss
+  const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 30);
+  halo.addColorStop(0, 'rgba(130, 232, 255, 0.85)');
+  halo.addColorStop(0.65, 'rgba(255, 234, 130, 0.45)');
+  halo.addColorStop(1, 'rgba(255, 234, 130, 0)');
+  ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(0, -1, 10, Math.PI, 0, true);
-  ctx.stroke();
-  ctx.strokeStyle = '#ff5268';
-  ctx.lineWidth = 4.5;
-  ctx.stroke();
-  // Silver magnet tips
-  ctx.fillStyle = '#e8f4ff';
+  ctx.arc(0, 0, 30, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Plump cream storybook token backing
+  ctx.fillStyle = '#fff9e6';
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.fillRect(-13, -7, 6, 7);
-  ctx.strokeRect(-13, -7, 6, 7);
-  ctx.fillRect(7, -7, 6, 7);
-  ctx.strokeRect(7, -7, 6, 7);
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner bright cyan ring
+  ctx.strokeStyle = '#5cdbf7';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Bold vivid crimson U-magnet
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 10.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 10.5, Math.PI, 0, true);
+  ctx.stroke();
+  ctx.strokeStyle = '#ff4365';
+  ctx.lineWidth = 5.8;
+  ctx.stroke();
+
+  // Shiny silver magnet tips
+  ctx.fillStyle = '#eef8ff';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(-14.5, -8, 8, 8, 2);
+  ctx.roundRect(6.5, -8, 8, 8, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tiny electric yellow spark on top
+  ctx.fillStyle = '#ffe14d';
+  drawStar(ctx, 0, -12, 4, 5, 2);
+  ctx.fill();
+
   return { canvas: c, w, h };
 }
 
 function buildItemHeart(): SpriteEntry {
-  const w = 38;
-  const h = 38;
+  const w = 62;
+  const h = 62;
   const [c, ctx] = createCanvas(w, h);
-  ctx.translate(w / 2, h / 2 + 2);
-  ctx.fillStyle = '#ff5c8a';
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.5;
+  ctx.translate(w / 2, h / 2);
+
+  // Soft rosy-pink healing aura
+  const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 29);
+  halo.addColorStop(0, 'rgba(255, 130, 175, 0.85)');
+  halo.addColorStop(0.65, 'rgba(255, 210, 228, 0.45)');
+  halo.addColorStop(1, 'rgba(255, 210, 228, 0)');
+  ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.moveTo(0, 10);
-  ctx.bezierCurveTo(-15, 0, -15, -13, -6, -13);
-  ctx.bezierCurveTo(-2, -13, 0, -9, 0, -7);
-  ctx.bezierCurveTo(0, -9, 2, -13, 6, -13);
-  ctx.bezierCurveTo(15, -13, 15, 0, 0, 10);
+  ctx.arc(0, 0, 29, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cream storybook token backing
+  ctx.fillStyle = '#fff5f8';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Plump glossy healing heart
+  ctx.save();
+  ctx.translate(0, 2);
+  const grad = ctx.createRadialGradient(-4, -6, 2, 0, 0, 15);
+  grad.addColorStop(0, '#ff8cb0');
+  grad.addColorStop(1, '#f03e6b');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(0, 11);
+  ctx.bezierCurveTo(-16, 1, -16, -13, -6.5, -13);
+  ctx.bezierCurveTo(-2, -13, 0, -9, 0, -6.8);
+  ctx.bezierCurveTo(0, -9, 2, -13, 6.5, -13);
+  ctx.bezierCurveTo(16, -13, 16, 1, 0, 11);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
   ctx.beginPath();
-  ctx.arc(-5, -7, 2.6, 0, Math.PI * 2);
+  ctx.ellipse(-5.5, -6.5, 3.2, 2, -0.45, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+
   return { canvas: c, w, h };
 }
 
@@ -964,9 +1068,9 @@ export function createStorybookAssets(): StorybookAssets {
     carrot: buildCarrot(),
     bone: buildBone(),
     yarnBall: buildYarnBall(),
-    gemCyan: buildGem('#b8f4ff', '#31b8e8', '#1e5b78', false),
-    gemGold: buildGem('#fff49e', '#f5a623', '#7a4b0b', true),
-    gemPink: buildGem('#ffd1e8', '#ff5c9e', '#7d2049', false),
+    gemCyan: buildGem('#d4fbff', '#1eb2eb', '#184b68', 'rgba(72, 224, 255, 0.72)', 'diamond', 0.85),
+    gemGold: buildGem('#fff8b0', '#f79f1f', '#6b3e06', 'rgba(255, 220, 74, 0.82)', 'star', 0.96),
+    gemPink: buildGem('#ffe0f2', '#f24395', '#6e1740', 'rgba(255, 118, 190, 0.85)', 'crystal', 1.05),
     itemMagnet: buildItemMagnet(),
     itemHeart: buildItemHeart(),
     badgeIcons: {

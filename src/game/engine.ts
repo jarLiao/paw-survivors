@@ -116,6 +116,12 @@ export class GameEngine {
     dog_swirl: 0.6,
     carrot_split: 0.35
   };
+  private skillMaxCds: Record<ActiveSkillId, number> = {
+    cat_claw: 1.38,
+    bear_paw: 2.65,
+    dog_swirl: 1.45,
+    carrot_split: 1.25
+  };
 
   // Dog orbit helper entity state
   dogOrbit: DogOrbitState = {
@@ -310,12 +316,13 @@ export class GameEngine {
       const dist = 160 + (i % 2) * 32;
       this.spawnEnemyAt(i % 2 === 0 ? 'mushroom' : 'bunny', Math.cos(a) * dist, Math.sin(a) * dist, 1);
     }
-    // A few glittering gems on the lawn
+    // A few glittering gems + a glowing magnet & heart on the lawn
     const gemSpots: Array<[number, number, ExpGem['tier']]> = [
       [-115, -75, 'cyan'],
       [120, -60, 'gold'],
       [-95, 105, 'pink'],
-      [115, 95, 'cyan']
+      [115, 95, 'magnet'],
+      [-135, 35, 'heart']
     ];
     for (const [gx, gy, tier] of gemSpots) {
       this.spawnGem(gx, gy, 1, tier);
@@ -385,11 +392,12 @@ export class GameEngine {
     this.dogOrbit.count = 0;
     this.dogOrbit.evolved = false;
 
-    // Welcome ring of cute mushrooms so action begins immediately!
+    // Welcome ring of cute mushrooms so action begins immediately + a glowing magnet nearby to showcase drops
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.3;
       this.spawnEnemyAt('mushroom', Math.cos(a) * 230, Math.sin(a) * 230, 1);
     }
+    this.spawnGem(145, -130, 0, 'magnet');
 
     this.callbacks.onToast('萌宠魔法草坪开战！收集宝石解锁四大动物特效', 'cat_claw');
     this.emitHud();
@@ -697,7 +705,8 @@ export class GameEngine {
         const lv = this.activeLevels.cat_claw;
         const evo = this.evolvedSkills.cat_claw;
         const baseCd = evo ? 0.85 : lv >= 3 ? 1.15 : 1.38;
-        this.skillTimers.cat_claw = baseCd * cdMult;
+        this.skillMaxCds.cat_claw = baseCd * cdMult;
+        this.skillTimers.cat_claw = this.skillMaxCds.cat_claw;
         this.castCatClaw(lv, evo);
       }
     }
@@ -708,7 +717,8 @@ export class GameEngine {
         const lv = this.activeLevels.bear_paw;
         const evo = this.evolvedSkills.bear_paw;
         const baseCd = evo ? 1.85 : lv >= 3 ? 2.25 : 2.65;
-        this.skillTimers.bear_paw = baseCd * cdMult;
+        this.skillMaxCds.bear_paw = baseCd * cdMult;
+        this.skillTimers.bear_paw = this.skillMaxCds.bear_paw;
         this.castBearPaw(lv, evo);
       }
     }
@@ -719,7 +729,8 @@ export class GameEngine {
         const lv = this.activeLevels.carrot_split;
         const evo = this.evolvedSkills.carrot_split;
         const baseCd = evo ? 0.68 : lv >= 5 ? 0.92 : 1.25;
-        this.skillTimers.carrot_split = baseCd * cdMult;
+        this.skillMaxCds.carrot_split = baseCd * cdMult;
+        this.skillTimers.carrot_split = this.skillMaxCds.carrot_split;
         this.castCarrotSplit(lv, evo);
       }
     }
@@ -730,7 +741,8 @@ export class GameEngine {
         const lv = this.activeLevels.dog_swirl;
         const evo = this.evolvedSkills.dog_swirl;
         const baseCd = evo ? 0.95 : 1.45;
-        this.skillTimers.dog_swirl = baseCd * cdMult;
+        this.skillMaxCds.dog_swirl = baseCd * cdMult;
+        this.skillTimers.dog_swirl = this.skillMaxCds.dog_swirl;
         this.castDogBones(lv, evo);
       }
     }
@@ -1330,11 +1342,12 @@ export class GameEngine {
     } else {
       const tier = e.xpValue >= 4 ? 'pink' : e.xpValue >= 2 ? 'gold' : 'cyan';
       this.spawnGem(e.x, e.y, e.xpValue, tier);
+      // Small lucky chance to drop a heart or magnet (slightly more rewarding & visible!)
       const r = Math.random();
-      if (r < 0.009) {
-        this.spawnGem(e.x + 10, e.y, 0, 'magnet');
-      } else if (r < 0.017 && this.player.hp < this.player.maxHp) {
-        this.spawnGem(e.x - 10, e.y, 0, 'heart');
+      if (r < 0.015) {
+        this.spawnGem(e.x + 12, e.y, 0, 'magnet');
+      } else if (r < 0.028 && this.player.hp < this.player.maxHp) {
+        this.spawnGem(e.x - 12, e.y, 0, 'heart');
       }
     }
   }
@@ -1646,13 +1659,23 @@ export class GameEngine {
       kills: this.kills,
       evoCount: this.evoCount,
       rerollsLeft: this.rerollsLeft,
-      skills: ACTIVE_SKILL_ORDER.map((id) => ({
-        id,
-        level: this.activeLevels[id],
-        evolved: this.evolvedSkills[id],
-        accent: ACTIVE_SKILLS[id].accent,
-        damage: Math.round(this.damageBySkill[id])
-      })),
+      skills: ACTIVE_SKILL_ORDER.map((id) => {
+        const lv = this.activeLevels[id];
+        const evolved = this.evolvedSkills[id];
+        const passiveOwned = this.passiveLevels[ACTIVE_SKILLS[id].evoPassive] > 0;
+        const maxCd = Math.max(0.05, this.skillMaxCds[id]);
+        const cdProgress = lv > 0 ? Math.max(0, Math.min(1, this.skillTimers[id] / maxCd)) : 0;
+        return {
+          id,
+          level: lv,
+          evolved,
+          accent: ACTIVE_SKILLS[id].accent,
+          damage: Math.round(this.damageBySkill[id]),
+          cooldownProgress: cdProgress,
+          evoLinked: lv > 0 && passiveOwned,
+          evoReady: lv >= 5 && !evolved && passiveOwned
+        };
+      }),
       passives: PASSIVE_ORDER.filter((pid) => this.passiveLevels[pid] > 0).map((pid) => ({
         id: pid,
         level: this.passiveLevels[pid]
