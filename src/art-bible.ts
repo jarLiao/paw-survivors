@@ -3,6 +3,7 @@ import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './ga
 import { createStorybookAssets } from './game/storybookArt';
 import { uiIcon } from './game/uiIcons';
 import { upgradedSkillIcon } from './game/upgradedSkillIcons';
+import { DOG_DESIGN_OPTIONS, ICON_STYLE_OPTIONS } from './game/iconStyleShowcase';
 
 // Default stage background: sunlit meadow (relative to art-bible.html so it works on both localhost and GitHub Pages subpath!)
 document.documentElement.style.setProperty('--meadow-url', `url("${new URL('./sprites/meadow_tile.webp', window.location.href).href}")`);
@@ -27,6 +28,73 @@ function showCopyToast(text: string): void {
   if (toastTimer !== null) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => copyToast.classList.add('hidden'), 1800);
 }
+
+// 0. Render Interactive A/B/C Art Review Lab
+const iconTrioGrid = document.getElementById('icon-trio-grid')!;
+iconTrioGrid.innerHTML = ICON_STYLE_OPTIONS.map(
+  (opt) => `
+  <article class="trio-card">
+    <div class="trio-top">
+      <span class="trio-title">${opt.name}</span>
+      <span class="trio-tag">${opt.tag}</span>
+    </div>
+    <div class="trio-stage">
+      <div class="trio-pair">
+        <div class="trio-item">
+          <div class="trio-active-big">${opt.activeSvg}</div>
+          <span class="trio-caption">猫爪斩（圆形主动）</span>
+        </div>
+        <div class="trio-item">
+          <div class="trio-passive-big">${opt.passiveSvg}</div>
+          <span class="trio-caption">蜂蜜罐（方形被动）</span>
+        </div>
+      </div>
+      <div class="trio-hud-bar">
+        <span>实战小尺寸预览：</span>
+        <div class="trio-mini-row">
+          <div class="trio-mini-active">${opt.activeSvg}</div>
+          <div class="trio-mini-passive">${opt.passiveSvg}</div>
+        </div>
+      </div>
+    </div>
+    <div class="trio-body">
+      <p>${opt.summary}</p>
+      <div class="trio-pro">${opt.pros}</div>
+    </div>
+  </article>
+`
+).join('');
+
+const dogAbGrid = document.getElementById('dog-ab-grid')!;
+dogAbGrid.innerHTML = DOG_DESIGN_OPTIONS.map(
+  (opt) => `
+  <article class="dog-ab-card">
+    <div class="dog-ab-head">
+      <span class="dog-ab-title">${opt.title}</span>
+      <span class="trio-tag">${opt.tag}</span>
+    </div>
+    <div class="dog-lineup-stage">
+      <div class="lineup-member lineup-ref">
+        <img src="./sprites/cat_hero.webp" alt="橘猫法师" />
+        <span>橘猫法师（定稿）</span>
+      </div>
+      <div class="lineup-member lineup-featured">
+        <div class="dog-svg-wrap">${opt.svg}</div>
+        <span>${opt.title}</span>
+      </div>
+      <div class="lineup-member lineup-ref">
+        <img src="./sprites/rabbit_hero.webp" alt="元气小兔兔" />
+        <span>元气小兔（定稿）</span>
+      </div>
+    </div>
+    <div class="dog-ab-body">
+      <p><strong>造型元素：</strong>${opt.costume}</p>
+      <p><strong>团队气质：</strong>${opt.vibe}</p>
+      <div class="zoomies-box"><strong>疯跑变身联动：</strong>${opt.zoomiesNote}</div>
+    </div>
+  </article>
+`
+).join('');
 
 // 1. B+ Color Palette Swatches
 const PALETTE = [
@@ -87,33 +155,33 @@ const HEROES: HeroSpec[] = [
     img: './sprites/cat_hero.webp',
     status: 'confirmed',
     statusText: '已定稿入游',
-    starter: '猫爪肉垫斩',
+    starter: '猫爪斩',
     trait: '暴击率更高、攻击节奏明快',
-    zoomies: '【闪电巨猫跑酷】体型变大 1.8 倍无敌冲撞，每步炸出巨大粉金猫爪波！'
+    zoomies: '【九尾星光爪】体型变大 1.8 倍无敌冲撞，每步炸出巨大粉金斜斩波！'
   },
   {
     id: 'dog',
     name: '阳光小奶狗',
-    file: 'puppy.webp / puppy_evo.webp',
+    file: 'puppy.webp（旧版待替换直立版）',
     img: './sprites/puppy.webp',
     altImg: './sprites/puppy_evo.webp',
     altLabel: '切换疯跑墨镜态',
-    status: 'confirmed',
-    statusText: '已定稿 · 升级为主角',
-    starter: '旋风骨头阵',
+    status: 'review',
+    statusText: '升级直立主角 · 请在上方选 A/B',
+    starter: '旋风骨',
     trait: '基础移速更快、体力上限更高',
-    zoomies: '【墨镜柴犬漂移】帅气变身墨镜柴犬，拖着彩虹尾迹把怪群像保龄球撞飞！'
+    zoomies: '【彩虹旋风骨】帅气变身墨镜疾风犬，拖着彩虹尾迹把怪群撞飞！'
   },
   {
     id: 'rabbit',
     name: '元气小兔兔',
     file: 'rabbit_hero.webp',
     img: './sprites/rabbit_hero.webp',
-    status: 'review',
-    statusText: '新设计 · 待审稿',
-    starter: '分裂胡萝卜',
+    status: 'confirmed',
+    statusText: '已定稿 · 直立二头身',
+    starter: '飞萝卜',
     trait: '弹幕数量 +1、经验吸取范围更广',
-    zoomies: '【巨兔弹跳萝卜雨】化身巨型蹦蹦兔疯狂连跳，每次落地向四周震出胡萝卜雨！'
+    zoomies: '【飞天萝卜雨】化身巨型蹦蹦兔疯狂连跳，每次落地向四周震出萝卜雨！'
   },
   {
     id: 'bear',
@@ -122,9 +190,9 @@ const HEROES: HeroSpec[] = [
     placeholderIcon: 'bear_paw',
     status: 'pending',
     statusText: '设定已定 · 待生图恢复',
-    starter: '黄金熊掌波',
+    starter: '熊掌拍',
     trait: '技能范围 +20%、抗击退厚血量',
-    zoomies: '【蜂蜜泰坦碾压】变身巨型发光小熊原地拍地连震，留下满地减速金色蜂蜜池！'
+    zoomies: '【蜂蜜大地震】变身巨型发光小熊原地拍地连震，留下满地金色蜂蜜池！'
   }
 ];
 
@@ -229,24 +297,24 @@ ENEMIES.forEach((e) => {
 // 4. Upgraded Skill Icons Comparison (Old flat v1 SVG vs New B+ multi-layered shaded Storybook Icons!)
 const SKILL_NEW_ICONS: Record<string, { title: string; evo: string; note: string }> = {
   cat_claw: {
-    title: '猫爪肉垫斩',
-    evo: '觉醒：九尾星光猫爪',
-    note: '多层水粉渐变肉垫 + 粉金三连斩痕 + 星芒'
+    title: '猫爪斩',
+    evo: '大招：九尾星光爪',
+    note: '将按上方选定的图标风格，改为斜劈三连光刃构图'
   },
   bear_paw: {
-    title: '黄金熊掌波',
-    evo: '觉醒：蜂蜜泰坦地震',
-    note: '琥珀蜂蜜熊掌 + 小爪尖 + 冲击波光环'
+    title: '熊掌拍',
+    evo: '大招：蜂蜜大地震',
+    note: '将突出重砸地面裂纹与金色蜂蜜冲击波'
   },
   carrot_split: {
-    title: '分裂胡萝卜',
-    evo: '觉醒：兔兔萝卜陨石雨',
+    title: '飞萝卜',
+    evo: '大招：飞天萝卜雨',
     note: '大萝卜+分裂小萝卜双体 + 彗星火尾'
   },
   dog_swirl: {
-    title: '旋风骨头阵',
-    evo: '觉醒：彩虹骨风暴',
-    note: '重构升级：纯发光大骨头 + 天青魔法旋风'
+    title: '旋风骨',
+    evo: '大招：彩虹旋风骨',
+    note: '双骨交叉旋转 + 天青闭合旋风轨'
   }
 };
 

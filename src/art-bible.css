@@ -704,7 +704,7 @@ body[data-stage-bg='parchment'] .compare-visuals {
   width: 42px;
   height: 42px;
   padding: 5px;
-  border-radius: 50%;
+  border-radius: 12px;
   border: 2.2px solid var(--ink);
   flex-shrink: 0;
 }
@@ -776,6 +776,303 @@ body[data-stage-bg='parchment'] .drop-stage {
   font-size: 11.5px;
   color: var(--ink-soft);
   font-weight: 600;
+}
+
+/* ==================== 0. 本期美术选稿评审区 ==================== */
+.review-highlight-section {
+  background: linear-gradient(180deg, #fffdf5 0%, #fff2cf 100%);
+  border-color: #d4832b;
+}
+
+.lab-subhead {
+  margin-bottom: 12px;
+}
+
+.lab-subhead h3 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
+.lab-subhead p {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.icon-trio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 940px) {
+  .icon-trio-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.trio-card {
+  background: #fffdf8;
+  border: 2.6px solid var(--ink);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 6px 14px rgba(75, 45, 27, 0.12);
+}
+
+.trio-top,
+.dog-ab-head {
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fdf0cf;
+  border-bottom: 2px solid var(--ink);
+}
+
+.trio-title,
+.dog-ab-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.trio-tag {
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: #ffe37d;
+  border: 1.8px solid var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.trio-stage {
+  padding: 14px 12px 10px;
+  border-bottom: 2px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body[data-stage-bg='meadow'] .trio-stage,
+body[data-stage-bg='meadow'] .dog-lineup-stage {
+  background-image: var(--meadow-url);
+  background-size: 250px 250px;
+}
+
+body[data-stage-bg='checker'] .trio-stage,
+body[data-stage-bg='checker'] .dog-lineup-stage {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #ececec 25%, transparent 25%),
+    linear-gradient(-45deg, #ececec 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ececec 75%),
+    linear-gradient(-45deg, transparent 75%, #ececec 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
+
+body[data-stage-bg='parchment'] .trio-stage,
+body[data-stage-bg='parchment'] .dog-lineup-stage {
+  background: #f9ebc9;
+}
+
+.trio-pair {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 8px;
+}
+
+.trio-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.trio-active-big {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  overflow: hidden;
+  box-shadow: 0 5px 12px rgba(48, 28, 12, 0.28);
+}
+
+.trio-passive-big {
+  width: 82px;
+  height: 82px;
+  border-radius: 20px;
+  border: 3px solid var(--ink);
+  overflow: hidden;
+  box-shadow: 0 5px 12px rgba(48, 28, 12, 0.28);
+}
+
+.trio-active-big svg,
+.trio-passive-big svg,
+.trio-mini-active svg,
+.trio-mini-passive svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.trio-caption {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: rgba(255, 250, 236, 0.94);
+  border: 1.5px solid var(--ink);
+}
+
+.trio-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 250, 236, 0.92);
+  border: 1.8px solid var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.trio-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trio-mini-active {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2.4px solid var(--ink);
+  overflow: hidden;
+}
+
+.trio-mini-passive {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 2.2px solid var(--ink);
+  overflow: hidden;
+}
+
+.trio-body {
+  padding: 12px 13px 14px;
+  font-size: 12.5px;
+  color: #5b3822;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+}
+
+.trio-pro {
+  margin-top: auto;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: #fff6dc;
+  border: 1.5px dashed rgba(182, 113, 54, 0.55);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+/* Dog Hero A/B Lineup Comparison */
+.dog-ab-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 860px) {
+  .dog-ab-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dog-ab-card {
+  background: #fffdf8;
+  border: 2.6px solid var(--ink);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 6px 14px rgba(75, 45, 27, 0.12);
+}
+
+.dog-lineup-stage {
+  padding: 16px 12px 12px;
+  border-bottom: 2px solid var(--ink);
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  align-items: end;
+  gap: 6px;
+}
+
+.lineup-member {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.lineup-member span {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(255, 250, 236, 0.94);
+  border: 1.5px solid var(--ink);
+  white-space: nowrap;
+}
+
+.lineup-ref img {
+  width: 92px;
+  height: 102px;
+  object-fit: contain;
+  opacity: 0.94;
+  filter: drop-shadow(0 6px 5px rgba(42, 68, 22, 0.24));
+}
+
+.dog-svg-wrap {
+  width: 132px;
+  height: 138px;
+  filter: drop-shadow(0 8px 6px rgba(42, 68, 22, 0.28));
+}
+
+.dog-svg-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lineup-featured span {
+  background: #ffe785;
+}
+
+.dog-ab-body {
+  padding: 13px 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #5b3822;
+  font-weight: 600;
+  flex: 1;
 }
 
 /* Toast */

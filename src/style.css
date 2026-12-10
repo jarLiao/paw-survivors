@@ -292,6 +292,10 @@ body {
   transition: transform 0.18s cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 
+.upgrade-icon-circle.is-passive-tile {
+  border-radius: 13px;
+}
+
 .is-rich-icon {
   padding: 2px !important;
   overflow: hidden;
@@ -420,7 +424,7 @@ body {
   position: relative;
   width: 30px;
   height: 30px;
-  border-radius: 50%;
+  border-radius: 9px;
   border: 2.2px solid var(--ink);
   padding: 3.5px;
   box-shadow:

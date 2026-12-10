@@ -290,7 +290,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
 
     btn.innerHTML = `
       <div class="upgrade-main-row">
-        <div class="upgrade-icon-circle ${choice.kind === 'active' || choice.kind === 'evolution' ? 'is-rich-icon' : ''}" style="background:${choice.badgeBg}">
+        <div class="upgrade-icon-circle ${choice.kind === 'active' || choice.kind === 'evolution' ? 'is-rich-icon' : 'is-passive-tile'}" style="background:${choice.badgeBg}">
           ${renderItemIcon(choice.iconKey)}
         </div>
         <div class="upgrade-meta">
