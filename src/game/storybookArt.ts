@@ -24,6 +24,7 @@ export interface StorybookAssets {
   gemPink: SpriteEntry;
   itemMagnet: SpriteEntry;
   itemHeart: SpriteEntry;
+  itemChest: SpriteEntry;
   badgeIcons: Record<ActiveSkillId, string>;
 }
 
@@ -967,6 +968,41 @@ function buildItemHeart(): SpriteEntry {
   return { canvas: c, w, h };
 }
 
+function buildItemChest(): SpriteEntry {
+  const w = 64;
+  const h = 64;
+  const [c, ctx] = createCanvas(w, h);
+  ctx.translate(w / 2, h / 2);
+
+  const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 30);
+  halo.addColorStop(0, 'rgba(255, 232, 110, 0.9)');
+  halo.addColorStop(1, 'rgba(255, 200, 60, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, 30, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm wooden chest body
+  ctx.fillStyle = '#c47632';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-20, -14, 40, 30, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden bands & clasp
+  ctx.fillStyle = '#ffd54a';
+  ctx.fillRect(-14, -14, 5, 30);
+  ctx.fillRect(9, -14, 5, 30);
+  ctx.beginPath();
+  ctx.roundRect(-5, -3, 10, 10, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  return { canvas: c, w, h };
+}
+
 function buildBadgeIcon(id: ActiveSkillId): string {
   const [c, ctx] = createCanvas(64, 64);
   ctx.translate(32, 32);
@@ -1073,6 +1109,7 @@ export function createStorybookAssets(): StorybookAssets {
     gemPink: buildGem('#ffe0f2', '#f24395', '#6e1740', 'rgba(255, 118, 190, 0.85)', 'crystal', 1.05),
     itemMagnet: buildItemMagnet(),
     itemHeart: buildItemHeart(),
+    itemChest: buildItemChest(),
     badgeIcons: {
       cat_claw: buildBadgeIcon('cat_claw'),
       bear_paw: buildBadgeIcon('bear_paw'),
@@ -1141,6 +1178,26 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
       .then((img) => {
         assets.bossShroom = imageToSpriteEntry(img, 146, true);
         assets.chonkMushroom = imageToSpriteEntry(img, 84, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/proj_carrot.webp')
+      .then((img) => {
+        assets.carrot = imageToSpriteEntry(img, 46, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/proj_bone.webp')
+      .then((img) => {
+        assets.bone = imageToSpriteEntry(img, 38, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/proj_yarn.webp')
+      .then((img) => {
+        assets.yarnBall = imageToSpriteEntry(img, 34, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/item_chest.webp')
+      .then((img) => {
+        assets.itemChest = imageToSpriteEntry(img, 54, false);
       })
       .catch(() => {}),
     loadImage('./sprites/meadow_tile.webp')

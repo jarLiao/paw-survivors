@@ -27,7 +27,8 @@ export class StorybookRenderer {
     ctx.save();
     ctx.translate(-camX, -camY);
 
-    // 2. Ground layer VFX: Honey pools, Bear-Paw Golden Stamps, Dog Wind Swirl Ring, Hero Halo
+    // 2. Ground layer VFX: Boss Warning Telegraph, Honey pools, Bear-Paw Stamps, Bone Wind Ring, Hero Halo
+    this.drawBossTelegraph(ctx, engine);
     this.drawBearStamps(ctx, engine);
     this.drawDogWindRing(ctx, engine);
     this.drawHeroAura(ctx, engine);
@@ -44,9 +45,10 @@ export class StorybookRenderer {
     // 4.6 Hero underfoot HP bar drawn above enemy sprites so swarms never occlude it
     this.drawHeroHpBar(ctx, engine);
 
-    // 5. Overhead Luminous Animal VFX: Pink Cat-Paw Slashes, Carrots, Bones, Yarn Balls
+    // 5. Overhead Luminous Animal VFX: Pink Cat-Paw Slashes, Carrots, Bones, Yarn Balls, Boss Spores
     this.drawCatClawVfx(ctx, engine);
     this.drawProjectiles(ctx, engine);
+    this.drawEnemySpores(ctx, engine);
     this.drawParticles(ctx, engine);
     this.drawFloatingTexts(ctx, engine);
 
@@ -350,7 +352,7 @@ export class StorybookRenderer {
   ): void {
     for (const g of engine.gems) {
       if (!g.active) continue;
-      if (g.tier === 'magnet' || g.tier === 'heart') continue; // Rendered in elevated drawSpecialDrops layer
+      if (g.tier === 'magnet' || g.tier === 'heart' || g.tier === 'chest') continue;
       if (g.x < camX - 44 || g.x > camX + w + 44 || g.y < camY - 44 || g.y > camY + h + 44) continue;
 
       const bob = Math.sin(g.bobPhase) * 3.8;
@@ -362,7 +364,6 @@ export class StorybookRenderer {
             ? this.assets.gemGold
             : this.assets.gemPink;
 
-      // Ground contrast shadow
       ctx.fillStyle = 'rgba(38, 66, 20, 0.34)';
       ctx.beginPath();
       ctx.ellipse(g.x, g.y + 13, 10.5, 4.8, 0, 0, Math.PI * 2);
@@ -384,43 +385,54 @@ export class StorybookRenderer {
   ): void {
     for (const g of engine.gems) {
       if (!g.active) continue;
-      if (g.tier !== 'magnet' && g.tier !== 'heart') continue;
-      if (g.x < camX - 60 || g.x > camX + w + 60 || g.y < camY - 90 || g.y > camY + h + 60) continue;
+      if (g.tier !== 'magnet' && g.tier !== 'heart' && g.tier !== 'chest') continue;
+      if (g.x < camX - 60 || g.x > camX + w + 60 || g.y < camY - 100 || g.y > camY + h + 60) continue;
 
+      const isChest = g.tier === 'chest';
       const isMagnet = g.tier === 'magnet';
-      const bob = Math.sin(g.bobPhase * 1.3) * 5;
+      const bob = Math.sin(g.bobPhase * 1.3) * (isChest ? 6 : 5);
       const pulse = (Math.sin(g.bobPhase * 1.6) + 1) * 0.5;
-      const sprite = isMagnet ? this.assets.itemMagnet : this.assets.itemHeart;
+      const sprite = isChest ? this.assets.itemChest : isMagnet ? this.assets.itemMagnet : this.assets.itemHeart;
 
       ctx.save();
       // 1. Expanding pulsing ring on ground
-      const ringR = 18 + pulse * 14;
-      ctx.strokeStyle = isMagnet
-        ? `rgba(110, 232, 255, ${(1 - pulse * 0.65).toFixed(2)})`
-        : `rgba(255, 118, 165, ${(1 - pulse * 0.65).toFixed(2)})`;
-      ctx.lineWidth = 3;
+      const ringR = (isChest ? 24 : 18) + pulse * 16;
+      ctx.strokeStyle = isChest
+        ? `rgba(255, 224, 72, ${(1 - pulse * 0.55).toFixed(2)})`
+        : isMagnet
+          ? `rgba(110, 232, 255, ${(1 - pulse * 0.65).toFixed(2)})`
+          : `rgba(255, 118, 165, ${(1 - pulse * 0.65).toFixed(2)})`;
+      ctx.lineWidth = isChest ? 3.8 : 3;
       ctx.beginPath();
       ctx.ellipse(g.x, g.y + 14, ringR, ringR * 0.5, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 2. Soft vertical loot beam rising upward so you spot it instantly across the screen
-      const beamH = 68;
+      // 2. Soft vertical loot beam rising upward
+      const beamH = isChest ? 96 : 68;
+      const beamW = isChest ? 22 : 16;
       const beamGrad = ctx.createLinearGradient(g.x, g.y + 10, g.x, g.y - beamH);
-      beamGrad.addColorStop(0, isMagnet ? 'rgba(120, 236, 255, 0.52)' : 'rgba(255, 130, 178, 0.52)');
+      beamGrad.addColorStop(
+        0,
+        isChest
+          ? 'rgba(255, 224, 80, 0.68)'
+          : isMagnet
+            ? 'rgba(120, 236, 255, 0.52)'
+            : 'rgba(255, 130, 178, 0.52)'
+      );
       beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
-      ctx.moveTo(g.x - 16, g.y + 10);
-      ctx.lineTo(g.x - 8, g.y - beamH);
-      ctx.lineTo(g.x + 8, g.y - beamH);
-      ctx.lineTo(g.x + 16, g.y + 10);
+      ctx.moveTo(g.x - beamW, g.y + 10);
+      ctx.lineTo(g.x - beamW * 0.45, g.y - beamH);
+      ctx.lineTo(g.x + beamW * 0.45, g.y - beamH);
+      ctx.lineTo(g.x + beamW, g.y + 10);
       ctx.closePath();
       ctx.fill();
 
-      // 3. Crisp ground shadow + breathing medallion token
+      // 3. Ground shadow + breathing sprite
       ctx.fillStyle = 'rgba(38, 66, 20, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(g.x, g.y + 16, 15, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(g.x, g.y + 16, isChest ? 20 : 15, isChest ? 8 : 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const scale = 1 + Math.sin(g.bobPhase * 1.6) * 0.08;
@@ -431,6 +443,69 @@ export class StorybookRenderer {
     }
   }
 
+  private drawEdgePointer(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    sy: number,
+    w: number,
+    h: number,
+    arrowColor: string,
+    bubbleBg: string,
+    sprite: { canvas: HTMLCanvasElement; w: number; h: number },
+    isThreat = false
+  ): void {
+    const padX = 34;
+    const padTop = 108;
+    const padBottom = 42;
+    const cx = w / 2;
+    const cy = h / 2;
+    const angle = Math.atan2(sy - cy, sx - cx);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const maxX = w / 2 - padX;
+    const maxY = h / 2 - (sin < 0 ? padTop : padBottom);
+    const scale = Math.min(
+      Math.abs(cos) > 0.001 ? maxX / Math.abs(cos) : 9999,
+      Math.abs(sin) > 0.001 ? maxY / Math.abs(sin) : 9999
+    );
+    const px = cx + cos * scale;
+    const py = cy + sin * scale;
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    // Directional pointer triangle
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillStyle = arrowColor;
+    ctx.strokeStyle = '#4b2d1b';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(28, 0);
+    ctx.lineTo(16, -7.5);
+    ctx.lineTo(16, 7.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Storybook circular bubble
+    ctx.fillStyle = bubbleBg;
+    ctx.strokeStyle = isThreat ? '#b82436' : '#4b2d1b';
+    ctx.lineWidth = isThreat ? 3 : 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Fit sprite proportionally inside 28x28 box
+    const ratio = 28 / Math.max(sprite.w, sprite.h);
+    const dw = sprite.w * ratio;
+    const dh = sprite.h * ratio;
+    ctx.drawImage(sprite.canvas, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+  }
+
   private drawOffscreenItemPointers(
     ctx: CanvasRenderingContext2D,
     engine: GameEngine,
@@ -439,61 +514,102 @@ export class StorybookRenderer {
     w: number,
     h: number
   ): void {
-    const padX = 32;
-    const padTop = 104;
-    const padBottom = 42;
-    const cx = w / 2;
-    const cy = h / 2;
-
+    // 1. Off-screen Special Drops (Magic Chests, Magnets, Hearts)
     for (const g of engine.gems) {
-      if (!g.active || (g.tier !== 'magnet' && g.tier !== 'heart')) continue;
+      if (!g.active || (g.tier !== 'magnet' && g.tier !== 'heart' && g.tier !== 'chest')) continue;
       const sx = g.x - camX;
       const sy = g.y - camY;
-      // Only show edge indicator once the drop actually leaves the visible playfield (no overlap at edge!)
       if (sx > -6 && sx < w + 6 && sy > 70 && sy < h + 6) continue;
 
-      const angle = Math.atan2(sy - cy, sx - cx);
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const maxX = w / 2 - padX;
-      const maxY = h / 2 - (sin < 0 ? padTop : padBottom);
-      const scale = Math.min(
-        Math.abs(cos) > 0.001 ? maxX / Math.abs(cos) : 9999,
-        Math.abs(sin) > 0.001 ? maxY / Math.abs(sin) : 9999
+      if (g.tier === 'chest') {
+        this.drawEdgePointer(ctx, sx, sy, w, h, '#ffd84d', '#fff8d4', this.assets.itemChest, false);
+      } else if (g.tier === 'magnet') {
+        this.drawEdgePointer(ctx, sx, sy, w, h, '#4cd8f7', '#eefcff', this.assets.itemMagnet, false);
+      } else {
+        this.drawEdgePointer(ctx, sx, sy, w, h, '#ff5e8e', '#fff0f5', this.assets.itemHeart, false);
+      }
+    }
+
+    // 2. Off-screen Crown Elites & Boss Mushroom King!
+    for (const e of engine.enemies) {
+      if (!e.active || (!e.isElite && !e.isBoss)) continue;
+      const sx = e.x - camX;
+      const sy = e.y - camY;
+      if (sx > -16 && sx < w + 16 && sy > 60 && sy < h + 16) continue;
+
+      const spr = e.isBoss ? this.assets.bossShroom : this.assets.chonkMushroom;
+      this.drawEdgePointer(
+        ctx,
+        sx,
+        sy,
+        w,
+        h,
+        e.isBoss ? '#ff3858' : '#ff9838',
+        e.isBoss ? '#ffe0e6' : '#fff0d6',
+        spr,
+        true
       );
-      const px = cx + cos * scale;
-      const py = cy + sin * scale;
-      const isMagnet = g.tier === 'magnet';
-      const spr = isMagnet ? this.assets.itemMagnet : this.assets.itemHeart;
+    }
+  }
 
-      ctx.save();
-      ctx.translate(px, py);
+  private drawBossTelegraph(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const t = engine.bossTelegraph;
+    if (!t.active) return;
+    const p = Math.min(1, t.timer / Math.max(0.01, t.duration));
 
-      // Little directional pointer triangle pointing toward the off-screen item
+    ctx.save();
+    ctx.translate(t.x, t.y);
+
+    // Outer crimson warning boundary
+    ctx.fillStyle = `rgba(255, 58, 92, ${(0.12 + p * 0.16).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, t.radius, t.radius * 0.78, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expanding inner charge circle showing exact slam timing!
+    const innerR = t.radius * p;
+    ctx.fillStyle = `rgba(255, 72, 102, ${(0.24 + p * 0.28).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, innerR, innerR * 0.78, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#ff3858';
+    ctx.lineWidth = 3.2;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, t.radius, t.radius * 0.78, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawEnemySpores(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const sp of engine.enemySpores) {
+      if (!sp.active) continue;
       ctx.save();
-      ctx.rotate(angle);
-      ctx.fillStyle = isMagnet ? '#4cd8f7' : '#ff5e8e';
-      ctx.strokeStyle = '#4b2d1b';
-      ctx.lineWidth = 2.2;
+      ctx.translate(sp.x, sp.y);
+
+      // Luminous warning glow
+      const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, sp.radius * 1.9);
+      halo.addColorStop(0, 'rgba(218, 88, 255, 0.82)');
+      halo.addColorStop(1, 'rgba(180, 48, 255, 0)');
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.moveTo(26, 0);
-      ctx.lineTo(15, -7);
-      ctx.lineTo(15, 7);
-      ctx.closePath();
+      ctx.arc(0, 0, sp.radius * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // High-contrast purple spore core with white rim
+      ctx.fillStyle = '#c842ff';
+      ctx.strokeStyle = '#fff5ff';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, sp.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.restore();
 
-      // Parchment indicator bubble
-      ctx.fillStyle = '#fff9e6';
-      ctx.strokeStyle = '#4b2d1b';
-      ctx.lineWidth = 2.5;
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.arc(-2.5, -2.5, 3.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-
-      ctx.drawImage(spr.canvas, -15, -15, 30, 30);
       ctx.restore();
     }
   }
@@ -710,15 +826,15 @@ export class StorybookRenderer {
 
         ctx.scale(sc, sc);
         const spr = this.assets.carrot;
-        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
       } else if (p.kind === 'bone') {
         const sc = p.radius > 15 ? 1.25 : 0.95;
         ctx.scale(sc, sc);
         const spr = this.assets.bone;
-        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
       } else {
         const spr = this.assets.yarnBall;
-        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
       }
       ctx.restore();
     }
@@ -785,12 +901,40 @@ export class StorybookRenderer {
 
     // Outer soft translucent circle ring
     ctx.fillStyle = 'rgba(255, 250, 232, 0.22)';
-    ctx.strokeStyle = 'rgba(255, 250, 232, 0.88)';
+    ctx.strokeStyle = 'rgba(255, 250, 232, 0.62)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Seamlessly integrated Zoomies Fever Energy Ring around the Paw Joystick outer rim!
+    const isFever = engine.zoomiesTimeLeft > 0;
+    const ratio = isFever
+      ? Math.max(0, Math.min(1, engine.zoomiesTimeLeft / engine.zoomiesDuration))
+      : Math.max(0, Math.min(1, engine.zoomiesCharge / 100));
+
+    if (ratio > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = isFever ? 0.98 : joy.active ? 0.94 : 0.78;
+      const ringGrad = ctx.createLinearGradient(cx - outerR, cy - outerR, cx + outerR, cy + outerR);
+      if (isFever) {
+        ringGrad.addColorStop(0, '#ff549c');
+        ringGrad.addColorStop(0.5, '#ffe14d');
+        ringGrad.addColorStop(1, '#52e5ff');
+      } else {
+        ringGrad.addColorStop(0, '#ff8cc2');
+        ringGrad.addColorStop(0.55, '#ffd447');
+        ringGrad.addColorStop(1, '#6ce6ff');
+      }
+      ctx.strokeStyle = ringGrad;
+      ctx.lineWidth = isFever ? 7.5 : 5.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR + 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 4 directional cute arrows
     ctx.fillStyle = 'rgba(255, 250, 232, 0.88)';

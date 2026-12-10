@@ -374,7 +374,8 @@ const DROPS = [
   { name: '金星经验豆', desc: '高速毛球兔掉落，双倍经验 + 暖金星芒', sprite: artAssets.gemGold },
   { name: '粉晶大宝石', desc: '精英与高阶怪掉落，四倍经验 + 樱粉晶芒', sprite: artAssets.gemPink },
   { name: '全屏星光磁铁', desc: '奶油圆章 + 垂直青光柱 + 离屏方向气泡', sprite: artAssets.itemMagnet },
-  { name: '草坪回血红心', desc: '奶油圆章 + 垂直粉光柱 + 离屏方向气泡', sprite: artAssets.itemHeart }
+  { name: '草坪回血红心', desc: '奶油圆章 + 垂直粉光柱 + 离屏方向气泡', sprite: artAssets.itemHeart },
+  { name: '魔法木宝箱', desc: '皇冠精英掉落 + 黄金光柱 + 老虎机连抽大奖', imgSrc: './sprites/item_chest.webp' }
 ];
 
 const dropsGrid = document.getElementById('drops-grid')!;
@@ -384,10 +385,17 @@ DROPS.forEach((d) => {
   const stage = document.createElement('div');
   stage.className = 'drop-stage';
   const img = document.createElement('img');
-  img.src = d.sprite.canvas.toDataURL();
+  if ('imgSrc' in d && d.imgSrc) {
+    img.src = d.imgSrc;
+    img.style.width = '78px';
+    img.style.height = '78px';
+    img.style.objectFit = 'contain';
+  } else if ('sprite' in d && d.sprite) {
+    img.src = d.sprite.canvas.toDataURL();
+    img.style.width = `${Math.round(d.sprite.w * 1.45)}px`;
+    img.style.height = `${Math.round(d.sprite.h * 1.45)}px`;
+  }
   img.alt = d.name;
-  img.style.width = `${Math.round(d.sprite.w * 1.45)}px`;
-  img.style.height = `${Math.round(d.sprite.h * 1.45)}px`;
   stage.appendChild(img);
 
   const meta = document.createElement('div');

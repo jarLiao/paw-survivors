@@ -4,9 +4,11 @@ import { SpatialHash } from './spatialHash';
 import {
   ActiveSkillId,
   BearStampVfx,
+  BossTelegraph,
   ClawSlashVfx,
   Enemy,
   EnemyKind,
+  EnemySpore,
   ExpGem,
   FloatingText,
   HudSnapshot,
@@ -39,6 +41,7 @@ export interface DogOrbitState {
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
   onLevelUp: (choices: UpgradeChoice[], level: number, rerollsLeft: number) => void;
+  onChestOpen: (rewards: UpgradeChoice[]) => void;
   onGameOver: (victory: boolean, hud: HudSnapshot) => void;
   onToast: (message: string, icon: UiIconName) => void;
 }
@@ -53,7 +56,7 @@ export class GameEngine {
   readonly viewH = 800;
 
   // Game state
-  mode: 'title' | 'playing' | 'levelup' | 'paused' | 'gameover' = 'title';
+  mode: 'title' | 'playing' | 'levelup' | 'chest' | 'paused' | 'gameover' = 'title';
   timeSec = 0;
   kills = 0;
   evoCount = 0;
@@ -148,6 +151,18 @@ export class GameEngine {
   readonly gems: ExpGem[] = [];
   readonly floatingTexts: FloatingText[] = [];
   readonly particles: SparkleParticle[] = [];
+  readonly enemySpores: EnemySpore[] = [];
+
+  bossTelegraph: BossTelegraph = {
+    active: false,
+    x: 0,
+    y: 0,
+    radius: 118,
+    timer: 0,
+    duration: 1.15
+  };
+  private bossSkillCd = 3.2;
+  private waveEventsDone = new Set<string>();
 
   // Input
   readonly keys = new Set<string>();
@@ -295,6 +310,18 @@ export class GameEngine {
         rotSpeed: 2
       });
     }
+    for (let i = 0; i < 64; i++) {
+      this.enemySpores.push({
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        radius: 10,
+        life: 0,
+        damage: 1
+      });
+    }
   }
 
   private clearPools(): void {
@@ -305,6 +332,8 @@ export class GameEngine {
     for (const g of this.gems) g.active = false;
     for (const t of this.floatingTexts) t.active = false;
     for (const s of this.particles) s.active = false;
+    for (const sp of this.enemySpores) sp.active = false;
+    this.bossTelegraph.active = false;
   }
 
   setupTitleScene(): void {
@@ -342,6 +371,8 @@ export class GameEngine {
 
   startNewGame(): void {
     this.sound.unlock();
+    this.sound.startBgm();
+    this.sound.setBgmMode(false, false);
     this.clearPools();
     this.mode = 'playing';
     this.timeSec = 0;
@@ -357,8 +388,10 @@ export class GameEngine {
     this.zoomiesPulseTimer = 0;
     this.ramHitCooldowns.clear();
     this.eliteSpawnedAt.clear();
+    this.waveEventsDone.clear();
     this.bossSpawned = false;
     this.activeBoss = null;
+    this.bossSkillCd = 3.0;
 
     this.damageBySkill = {
       cat_claw: 0,
@@ -439,6 +472,117 @@ export class GameEngine {
     if (this.mode !== 'playing' || this.zoomiesTimeLeft > 0) return;
     this.zoomiesCharge = 100;
     this.triggerZoomies();
+  }
+
+  /** Debug / showcase helper: open a Magic Chest Slot Machine immediately (key C) */
+  debugOpenChest(): void {
+    if (this.mode !== 'playing') return;
+    this.openMagicChest();
+  }
+
+  private openMagicChest(): void {
+    const roll = Math.random();
+    const rewardCount = roll < 0.14 ? 5 : roll < 0.55 ? 3 : 1;
+    const rewards: UpgradeChoice[] = [];
+
+    // Temporarily clone progression levels to roll cohesive non-overflowing chest rewards
+    const simActive = { ...this.activeLevels };
+    const simEvo = { ...this.evolvedSkills };
+    const simPassive = { ...this.passiveLevels };
+
+    for (let r = 0; r < rewardCount; r++) {
+      // 1. Always prioritize any ready Super Evolution!
+      let picked: UpgradeChoice | null = null;
+      for (const id of ACTIVE_SKILL_ORDER) {
+        const def = ACTIVE_SKILLS[id];
+        if (simActive[id] >= 5 && !simEvo[id] && simPassive[def.evoPassive] >= 1) {
+          simEvo[id] = true;
+          picked = {
+            kind: 'evolution',
+            id,
+            title: def.evoName,
+            subtitle: `超武觉醒（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
+            description: def.evoDesc,
+            accent: def.accent,
+            badgeBg: def.badgeBg,
+            badgeText: '超武觉醒',
+            iconKey: id,
+            isEvo: true
+          };
+          break;
+        }
+      }
+
+      if (!picked) {
+        const cands: UpgradeChoice[] = [];
+        for (const id of ACTIVE_SKILL_ORDER) {
+          const lv = simActive[id];
+          if (lv < 5) {
+            const def = ACTIVE_SKILLS[id];
+            cands.push({
+              kind: 'active',
+              id,
+              title: def.name,
+              subtitle: lv === 0 ? '解锁新技能' : `Lv.${lv} → Lv.${lv + 1}`,
+              description: def.levelDescs[lv] ?? def.desc,
+              accent: def.accent,
+              badgeBg: def.badgeBg,
+              badgeText: lv === 0 ? '新技能' : `Lv.${lv + 1}`,
+              iconKey: id
+            });
+          }
+        }
+        for (const pid of PASSIVE_ORDER) {
+          const lv = simPassive[pid];
+          const def = PASSIVES[pid];
+          if (lv < def.maxLevel) {
+            cands.push({
+              kind: 'passive',
+              id: pid,
+              title: def.name,
+              subtitle: lv === 0 ? '萌宠护符' : `Lv.${lv} → Lv.${lv + 1}`,
+              description: def.desc,
+              accent: def.accent,
+              badgeBg: def.badgeBg,
+              badgeText: `被动 ${lv + 1}`,
+              iconKey: pid
+            });
+          }
+        }
+
+        if (cands.length > 0) {
+          picked = cands[Math.floor(Math.random() * cands.length)];
+          if (picked.kind === 'active') simActive[picked.id as ActiveSkillId] += 1;
+          else if (picked.kind === 'passive') simPassive[picked.id as PassiveId] += 1;
+        } else {
+          picked = {
+            kind: 'heal',
+            id: 'snack',
+            title: '香酥小鱼干大餐',
+            subtitle: '宝箱豪华补给',
+            description: '恢复 2 点体力并震飞周围小怪',
+            accent: '#ef5b9c',
+            badgeBg: '#ffe0ed',
+            badgeText: '补给',
+            iconKey: 'snack'
+          };
+        }
+      }
+      rewards.push(picked);
+    }
+
+    this.mode = 'chest';
+    this.sound.setBgmMode(this.zoomiesTimeLeft > 0, true);
+    this.callbacks.onChestOpen(rewards);
+  }
+
+  applyChestRewards(rewards: UpgradeChoice[]): void {
+    for (const r of rewards) {
+      this.applyUpgrade(r, false);
+    }
+    this.mode = 'playing';
+    this.sound.setBgmMode(this.zoomiesTimeLeft > 0, false);
+    this.emitHud();
   }
 
   private addZoomiesCharge(amount: number): void {
@@ -541,8 +685,12 @@ export class GameEngine {
       return;
     }
 
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing') {
+      this.sound.setBgmMode(this.zoomiesTimeLeft > 0, true);
+      return;
+    }
 
+    this.sound.setBgmMode(this.zoomiesTimeLeft > 0, false);
     this.timeSec += safeDt;
     if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - safeDt * 28);
     if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - safeDt * 2.6);
@@ -558,6 +706,8 @@ export class GameEngine {
     this.updateProjectiles(safeDt);
     this.updateVfx(safeDt);
     this.updateEnemies(safeDt);
+    this.updateBossBehavior(safeDt);
+    this.updateEnemySpores(safeDt);
     this.updateGems(safeDt);
     this.updateParticlesAndTexts(safeDt);
 
@@ -624,6 +774,34 @@ export class GameEngine {
 
   private updateSpawner(dt: number): void {
     const t = this.timeSec;
+
+    // Curated 5-minute signature wave events!
+    if (t >= 60 && !this.waveEventsDone.has('ring_60')) {
+      this.waveEventsDone.add('ring_60');
+      const hpScale = 1 + t / 70;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        this.spawnEnemyAt('mushroom', this.player.x + Math.cos(a) * 275, this.player.y + Math.sin(a) * 275, hpScale);
+      }
+      this.callbacks.onToast('蘑菇合围圈来袭！撕开缺口或用疯跑撞飞它们！', 'kills');
+    }
+
+    if (t >= 150 && !this.waveEventsDone.has('bunny_150')) {
+      this.waveEventsDone.add('bunny_150');
+      const hpScale = 1 + t / 70;
+      const side = Math.random() > 0.5 ? 1 : -1;
+      for (let i = 0; i < 16; i++) {
+        const row = i % 4;
+        const col = Math.floor(i / 4);
+        this.spawnEnemyAt(
+          'bunny',
+          this.player.x + side * (290 + col * 36),
+          this.player.y + (row - 1.5) * 68,
+          hpScale
+        );
+      }
+      this.callbacks.onToast('毛球兔极速冲锋潮！注意走位躲避突袭！', 'bolt');
+    }
 
     const eliteTimes = [60, 130, 200];
     for (const et of eliteTimes) {
@@ -1334,6 +1512,101 @@ export class GameEngine {
     }
   }
 
+  private updateBossBehavior(dt: number): void {
+    const boss = this.activeBoss;
+    if (!boss || !boss.active) {
+      this.bossTelegraph.active = false;
+      return;
+    }
+
+    if (this.bossTelegraph.active) {
+      // Boss pauses to charge leap-slam warning circle!
+      boss.vx = 0;
+      boss.vy = 0;
+      this.bossTelegraph.x = boss.x;
+      this.bossTelegraph.y = boss.y;
+      this.bossTelegraph.timer += dt;
+
+      if (this.bossTelegraph.timer >= this.bossTelegraph.duration) {
+        this.bossTelegraph.active = false;
+        this.sound.playBearSlam();
+        this.screenShake = Math.max(this.screenShake, 8);
+        boss.squash = 1.0;
+
+        // Slam AoE check against player
+        const dPlayer = Math.hypot(this.player.x - boss.x, this.player.y - boss.y);
+        if (dPlayer <= this.bossTelegraph.radius && this.zoomiesTimeLeft <= 0 && this.player.invulnTimer <= 0) {
+          this.hurtPlayer(2);
+        }
+
+        // Unleash a dodgeable ring of 10 glowing purple spore orbs!
+        const orbCount = 10;
+        const baseA = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+        for (let i = 0; i < orbCount; i++) {
+          const a = baseA + (i / orbCount) * Math.PI * 2;
+          const sp = this.enemySpores.find((s) => !s.active);
+          if (!sp) break;
+          sp.active = true;
+          sp.x = boss.x + Math.cos(a) * 28;
+          sp.y = boss.y + Math.sin(a) * 28;
+          sp.vx = Math.cos(a) * 145;
+          sp.vy = Math.sin(a) * 145;
+          sp.radius = 10;
+          sp.life = 4.2;
+          sp.damage = 1;
+        }
+      }
+      return;
+    }
+
+    this.bossSkillCd -= dt;
+    if (this.bossSkillCd <= 0) {
+      this.bossSkillCd = 4.6;
+      this.bossTelegraph.active = true;
+      this.bossTelegraph.x = boss.x;
+      this.bossTelegraph.y = boss.y;
+      this.bossTelegraph.radius = 122;
+      this.bossTelegraph.timer = 0;
+      this.bossTelegraph.duration = 1.15;
+    }
+  }
+
+  private updateEnemySpores(dt: number): void {
+    for (const sp of this.enemySpores) {
+      if (!sp.active) continue;
+      sp.life -= dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      if (sp.life <= 0) {
+        sp.active = false;
+        continue;
+      }
+
+      const d = Math.hypot(sp.x - this.player.x, sp.y - this.player.y);
+      if (d <= sp.radius + this.player.radius - 3) {
+        sp.active = false;
+        if (this.zoomiesTimeLeft <= 0 && this.player.invulnTimer <= 0) {
+          this.hurtPlayer(sp.damage);
+        }
+      }
+    }
+  }
+
+  private hurtPlayer(amount: number): void {
+    this.player.hp = Math.max(0, this.player.hp - amount);
+    this.player.invulnTimer = 0.85;
+    this.hpBarHighlightTimer = 2.4;
+    this.screenShake = 8;
+    this.screenFlash = 0.7;
+    this.sound.playPlayerHurt();
+    this.spawnFloatingText(this.player.x, this.player.y - 26, `-${amount}`, '#ff4d6d', '#4b2d1b', true);
+    this.emitHud();
+
+    if (this.player.hp <= 0) {
+      this.finishGame(false);
+    }
+  }
+
   private updateEnemies(dt: number): void {
     for (const e of this.enemies) {
       if (!e.active) continue;
@@ -1397,19 +1670,8 @@ export class GameEngine {
       }
 
       if (dist < e.radius + this.player.radius - 4 && this.player.invulnTimer <= 0) {
-        this.player.hp = Math.max(0, this.player.hp - e.damage);
-        this.player.invulnTimer = 0.85;
-        this.hpBarHighlightTimer = 2.4;
-        this.screenShake = 8;
-        this.screenFlash = 0.7;
-        this.sound.playPlayerHurt();
-        this.spawnFloatingText(this.player.x, this.player.y - 26, `-${e.damage}`, '#ff4d6d', '#4b2d1b', true);
-        this.emitHud();
-
-        if (this.player.hp <= 0) {
-          this.finishGame(false);
-          return;
-        }
+        this.hurtPlayer(e.damage);
+        if (this.player.hp <= 0) return;
       }
     }
   }
@@ -1469,14 +1731,16 @@ export class GameEngine {
     }
 
     if (e.isElite) {
-      this.spawnGem(e.x, e.y, 0, 'magnet');
+      // Crown Elite drops a gleaming Magic Wooden Chest (Slot-Machine Roulette!) + gems!
+      this.spawnGem(e.x, e.y, 0, 'chest');
       if (this.player.hp < this.player.maxHp) {
-        this.spawnGem(e.x + 18, e.y - 12, 0, 'heart');
+        this.spawnGem(e.x + 26, e.y - 14, 0, 'heart');
       }
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        this.spawnGem(e.x + Math.cos(a) * 26, e.y + Math.sin(a) * 26, 4, i % 2 === 0 ? 'gold' : 'pink');
+        this.spawnGem(e.x + Math.cos(a) * 32, e.y + Math.sin(a) * 32, 4, i % 2 === 0 ? 'gold' : 'pink');
       }
+      this.callbacks.onToast('皇冠精英掉落了【魔法木宝箱】！快去捡起抽大奖！', 'trophy');
     } else {
       const tier = e.xpValue >= 4 ? 'pink' : e.xpValue >= 2 ? 'gold' : 'cyan';
       this.spawnGem(e.x, e.y, e.xpValue, tier);
@@ -1514,7 +1778,7 @@ export class GameEngine {
       const dy = this.player.y - g.y;
       const d = Math.hypot(dx, dy) || 1;
 
-      if (d <= pickupR) {
+      if (d <= pickupR && g.tier !== 'chest') {
         g.magnetized = true;
       }
 
@@ -1524,13 +1788,16 @@ export class GameEngine {
         g.y += (dy / d) * pullSpeed * dt;
       }
 
-      if (d <= 24) {
+      if (d <= (g.tier === 'chest' ? 32 : 24)) {
         g.active = false;
-        if (g.tier === 'magnet') {
+        if (g.tier === 'chest') {
+          this.openMagicChest();
+          return;
+        } else if (g.tier === 'magnet') {
           this.sound.playLevelUp(false);
           this.callbacks.onToast('全屏星光磁铁发动！经验宝石统统飞过来啦', 'magnet_event');
           for (const other of this.gems) {
-            if (other.active && other.tier !== 'heart') other.magnetized = true;
+            if (other.active && other.tier !== 'heart' && other.tier !== 'chest') other.magnetized = true;
           }
         } else if (g.tier === 'heart') {
           this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
@@ -1676,7 +1943,7 @@ export class GameEngine {
     return chosen;
   }
 
-  applyUpgrade(choice: UpgradeChoice): void {
+  applyUpgrade(choice: UpgradeChoice, resumePlaying = true): void {
     if (choice.kind === 'evolution') {
       const id = choice.id as ActiveSkillId;
       this.evolvedSkills[id] = true;
@@ -1705,8 +1972,10 @@ export class GameEngine {
       }
     }
 
-    this.mode = 'playing';
-    this.emitHud();
+    if (resumePlaying) {
+      this.mode = 'playing';
+      this.emitHud();
+    }
   }
 
   private spawnFloatingText(

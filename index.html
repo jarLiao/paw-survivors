@@ -68,16 +68,11 @@
             <span id="toast-text"></span>
           </div>
 
-          <!-- 橘猫疯跑能量条（底部轻巧胶囊，满能自动爆发 8 秒巨猫无敌冲撞！） -->
-          <div id="zoomies-hud" class="zoomies-hud">
-            <div class="zoomies-label-row">
-              <span id="zoomies-icon" class="zoomies-icon"></span>
-              <span id="zoomies-text" class="zoomies-text">开心值 · 蓄能中</span>
-              <span id="zoomies-pct" class="zoomies-pct tabular-num">0%</span>
-            </div>
-            <div class="zoomies-track">
-              <div id="zoomies-fill" class="zoomies-fill"></div>
-            </div>
+          <!-- 极简疯跑倒计时微章（仅在 8 秒疯跑无敌时轻巧浮现，蓄能进度无缝融合在摇杆外圈！） -->
+          <div id="fever-mini-pill" class="fever-mini-pill hidden">
+            <span id="zoomies-icon" class="zoomies-icon"></span>
+            <span>疯跑无敌中</span>
+            <span id="zoomies-pct" class="tabular-num">8.0s</span>
           </div>
         </div>
 
@@ -124,6 +119,25 @@
                 <span id="reroll-label">换一批祝福（剩 2 次）</span>
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- 魔法木宝箱 · 老虎机抽奖弹窗 -->
+        <div id="chest-overlay" class="overlay hidden">
+          <div class="parchment-modal chest-modal">
+            <div class="chest-header">
+              <img src="./sprites/item_chest.webp" alt="魔法木宝箱" class="chest-hero-img" onerror="this.style.display='none'" />
+              <h2 id="chest-title" class="modal-heading">魔法木宝箱！</h2>
+              <p id="chest-sub" class="chest-subtitle">幸运轮盘转动中...</p>
+            </div>
+            <div id="slot-stage" class="slot-stage">
+              <div class="slot-reel-window">
+                <div id="slot-reel-icon" class="slot-reel-icon"></div>
+              </div>
+              <div id="slot-reel-name" class="slot-reel-name">正在抽取萌宠祝福...</div>
+            </div>
+            <div id="chest-rewards-list" class="chest-rewards-list hidden"></div>
+            <button id="chest-claim-btn" class="wood-cta-btn small-cta hidden">全部收入囊中！</button>
           </div>
         </div>
 
@@ -194,7 +208,7 @@
         </div>
         <div class="guide-block guide-shortcuts">
           <div class="guide-label">快捷试玩键</div>
-          <p><kbd>Space</kbd> 暂停 ｜ <kbd>L</kbd> 升级 ｜ <kbd>Z</kbd> 疯跑</p>
+          <p><kbd>Space</kbd> 暂停 ｜ <kbd>L</kbd> 升级 ｜ <kbd>Z</kbd> 疯跑 ｜ <kbd>C</kbd> 宝箱</p>
         </div>
       </aside>
     </div>

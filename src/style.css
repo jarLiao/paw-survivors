@@ -599,74 +599,201 @@ body {
   display: inline-flex;
 }
 
-/* 橘猫开心值 / Zoomies 疯跑能量胶囊（贴靠底部上方，不挡摇杆） */
-.zoomies-hud {
-  margin-top: auto;
+/* 极简疯跑倒计时微章（仅疯跑爆发时在顶部轻巧显示，日常草坪 100% 干净） */
+.fever-mini-pill {
   align-self: center;
-  width: 66%;
-  max-width: 268px;
-  margin-bottom: 146px;
-  padding: 5px 10px 6px;
-  border-radius: 14px;
-  background: rgba(255, 248, 228, 0.88);
-  border: 2.2px solid var(--ink);
-  box-shadow: 0 4px 10px rgba(48, 28, 12, 0.22);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-}
-
-.zoomies-hud.is-fever {
-  background: linear-gradient(180deg, #fff5c8 0%, #ffdcf0 100%);
-  border-color: #d96b00;
-  box-shadow:
-    0 0 0 2px var(--ink),
-    0 0 18px rgba(255, 195, 65, 0.85);
-  transform: scale(1.04);
-}
-
-.zoomies-label-row {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-bottom: 3px;
-  font-size: 11px;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #ffe270 0%, #ffc7e4 55%, #b8f2ff 100%);
+  border: 2.2px solid var(--ink);
+  box-shadow: 0 4px 12px rgba(240, 140, 50, 0.36);
+  font-size: 12px;
   font-weight: 900;
   color: var(--ink);
+  animation: feverPop 0.25s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+.fever-mini-pill.hidden {
+  display: none;
+}
+
+@keyframes feverPop {
+  from {
+    opacity: 0;
+    transform: scale(0.85) translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .zoomies-icon {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   display: inline-flex;
   flex-shrink: 0;
 }
 
-.zoomies-pct {
-  margin-left: auto;
-  color: var(--ink-soft);
+/* ==================== 魔法木宝箱老虎机弹窗 ==================== */
+.chest-modal {
+  max-width: 382px;
+  text-align: center;
+  background: linear-gradient(180deg, #fffbe8 0%, #fce5aa 68%, #f2c872 100%);
+  border-color: #d9821e;
 }
 
-.zoomies-hud.is-fever .zoomies-pct {
-  color: #c9386b;
+.chest-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
 }
 
-.zoomies-track {
-  height: 8px;
-  border-radius: 6px;
-  background: #6a3e22;
-  border: 1.5px solid var(--ink);
+.chest-hero-img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  margin-bottom: 4px;
+  filter: drop-shadow(0 6px 8px rgba(75, 45, 27, 0.28));
+  animation: chestBounce 1.4s ease-in-out infinite;
+}
+
+@keyframes chestBounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.04);
+  }
+}
+
+.chest-subtitle {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #9e5312;
+}
+
+.slot-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf6 0%, #f9e8bc 100%);
+  border: 2.8px solid var(--ink);
+  box-shadow: inset 0 3px 10px rgba(130, 72, 24, 0.16);
+}
+
+.slot-stage.hidden {
+  display: none;
+}
+
+.slot-reel-window {
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  border: 3.5px solid var(--ink);
+  background: radial-gradient(circle at 40% 35%, #fffef2 0%, #ffe699 100%);
+  box-shadow:
+    0 0 0 4px rgba(255, 212, 74, 0.45),
+    0 6px 14px rgba(48, 28, 12, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.slot-reel-icon {
+  width: 68px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slot-reel-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.chest-rewards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.chest-rewards-list.hidden {
+  display: none;
+}
+
+.chest-reward-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #fffdf7;
+  border: 2.2px solid var(--ink);
+  text-align: left;
+  animation: cardStagger 0.28s cubic-bezier(0.22, 1.3, 0.36, 1) backwards;
+}
+
+.chest-reward-item.is-evo {
+  background: linear-gradient(135deg, #fff5b8 0%, #ffe0f0 100%);
+  border-color: #d97a00;
+}
+
+.chest-reward-icon {
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 2.2px solid var(--ink);
+  flex-shrink: 0;
   overflow: hidden;
 }
 
-.zoomies-fill {
-  height: 100%;
-  width: 0%;
-  border-radius: 5px;
-  background: linear-gradient(90deg, #ff7db5 0%, #ffbe44 55%, #5ee0ff 100%);
-  transition: width 0.12s ease-out;
+.chest-reward-icon.is-passive {
+  border-radius: 11px;
 }
 
-.zoomies-hud.is-fever .zoomies-fill {
-  background: linear-gradient(90deg, #ff549c 0%, #ffe14d 50%, #52e5ff 100%);
+.chest-reward-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.chest-reward-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.chest-reward-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.chest-reward-desc {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.wood-cta-btn.hidden {
+  display: none;
 }
 
 @keyframes scrollDrop {

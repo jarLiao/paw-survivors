@@ -1,6 +1,7 @@
 /**
- * Zero-asset cute Web Audio synthesizer for juicy Survivors-like feedback:
- * ascending EXP chimes, bouncy hit pops, claw swishes, bear paw thumps, and evolution fanfares.
+ * Zero-asset cute Web Audio synthesizer + Cozy Fairy-Meadow Music-Box BGM sequencer!
+ * Supports dynamic tempo/pitch lift during Cat Zoomies Fever, roulette slot ticks,
+ * chest fanfares, ascending EXP chimes, and soft ducking on modals.
  */
 export class SoundFX {
   private ctx: AudioContext | null = null;
@@ -9,9 +10,17 @@ export class SoundFX {
   private lastGemTime = 0;
   private lastHitTime = 0;
 
+  // BGM sequencer state
+  private bgmRunning = false;
+  private bgmFever = false;
+  private bgmDucked = false;
+  private bgmStep = 0;
+  private bgmTimer: number | null = null;
+
   unlock(): void {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
       }
@@ -34,6 +43,97 @@ export class SoundFX {
     return this.muted;
   }
 
+  startBgm(): void {
+    this.unlock();
+    if (this.bgmRunning) return;
+    this.bgmRunning = true;
+    this.bgmStep = 0;
+    this.scheduleNextBgmStep();
+  }
+
+  stopBgm(): void {
+    this.bgmRunning = false;
+    if (this.bgmTimer !== null) {
+      window.clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  setBgmMode(fever: boolean, ducked: boolean): void {
+    this.bgmFever = fever;
+    this.bgmDucked = ducked;
+  }
+
+  private scheduleNextBgmStep(): void {
+    if (!this.bgmRunning) return;
+    this.playBgmTick();
+    // Cozy 116 BPM eighth-notes (~258ms) normally; bright bouncy 152 BPM (~196ms) during Zoomies Fever!
+    const intervalMs = this.bgmFever ? 196 : 258;
+    this.bgmTimer = window.setTimeout(() => this.scheduleNextBgmStep(), intervalMs);
+  }
+
+  private playBgmTick(): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const step = this.bgmStep % 32;
+    this.bgmStep++;
+
+    // Cheerful C-major / A-minor cozy storybook music-box melody (0 = rest)
+    const melody: number[] = [
+      523.25, 659.25, 783.99, 659.25, 880.0, 0, 783.99, 659.25,
+      587.33, 659.25, 783.99, 587.33, 659.25, 0, 523.25, 0,
+      523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33,
+      659.25, 783.99, 659.25, 587.33, 523.25, 0, 0, 0
+    ];
+
+    // Warm gentle ukulele/marimba bass accompaniment on downbeats
+    const bass: number[] = [
+      261.63, 0, 0, 0, 220.0, 0, 0, 0,
+      293.66, 0, 0, 0, 196.0, 0, 0, 0,
+      261.63, 0, 0, 0, 174.61, 0, 0, 0,
+      196.0, 0, 246.94, 0, 261.63, 0, 0, 0
+    ];
+
+    const transpose = this.bgmFever ? 1.12246 : 1.0; // +2 semitones brighter in Fever!
+    const volScale = this.bgmDucked ? 0.35 : 1.0;
+
+    const mFreq = melody[step];
+    if (mFreq > 0) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = this.bgmFever ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(mFreq * transpose, now);
+
+      const peak = (this.bgmFever ? 0.036 : 0.028) * volScale;
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + (this.bgmFever ? 0.22 : 0.3));
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    }
+
+    const bFreq = bass[step];
+    if (bFreq > 0) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(bFreq * transpose, now);
+
+      const peak = (this.bgmFever ? 0.032 : 0.024) * volScale;
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.42);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.44);
+    }
+  }
+
   playGem(): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -46,7 +146,6 @@ export class SoundFX {
     }
     this.lastGemTime = now;
 
-    // Pentatonic ascending sparkle chime (the soul of Survivors-like!)
     const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
     const freq = pentatonic[this.gemStreak % pentatonic.length] * (this.gemStreak >= 8 ? 1.25 : 1);
 
@@ -142,6 +241,43 @@ export class SoundFX {
     osc.stop(now + 0.18);
   }
 
+  playSlotTick(step = 0): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    const freq = 540 + (step % 7) * 65;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.065, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+
+  playChestJackpot(): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    notes.forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const t = now + idx * 0.06;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.35);
+    });
+  }
+
   playLevelUp(isEvo = false): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -168,7 +304,6 @@ export class SoundFX {
   playZoomiesStart(): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // Joyful sparkling rising arpeggio for Cat Zoomies Fever!
     const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98, 1760.0];
     notes.forEach((freq, idx) => {
       if (!this.ctx) return;

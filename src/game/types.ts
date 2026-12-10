@@ -127,9 +127,29 @@ export interface ExpGem {
   x: number;
   y: number;
   value: number;
-  tier: 'cyan' | 'gold' | 'pink' | 'magnet' | 'heart';
+  tier: 'cyan' | 'gold' | 'pink' | 'magnet' | 'heart' | 'chest';
   magnetized: boolean;
   bobPhase: number;
+}
+
+export interface EnemySpore {
+  active: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+  damage: number;
+}
+
+export interface BossTelegraph {
+  active: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  timer: number;
+  duration: number;
 }
 
 export interface FloatingText {

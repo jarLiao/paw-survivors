@@ -33,10 +33,18 @@ const bossHpFillEl = document.getElementById('boss-hp-fill')!;
 const toastBannerEl = document.getElementById('toast-banner')!;
 const toastIconEl = document.getElementById('toast-icon')!;
 const toastTextEl = document.getElementById('toast-text')!;
-const zoomiesHudEl = document.getElementById('zoomies-hud')!;
-const zoomiesTextEl = document.getElementById('zoomies-text')!;
+const feverMiniPillEl = document.getElementById('fever-mini-pill')!;
 const zoomiesPctEl = document.getElementById('zoomies-pct')!;
-const zoomiesFillEl = document.getElementById('zoomies-fill')!;
+
+// Chest Slot-Machine Modal elements
+const chestOverlay = document.getElementById('chest-overlay')!;
+const chestTitleEl = document.getElementById('chest-title')!;
+const chestSubEl = document.getElementById('chest-sub')!;
+const slotStageEl = document.getElementById('slot-stage')!;
+const slotReelIconEl = document.getElementById('slot-reel-icon')!;
+const slotReelNameEl = document.getElementById('slot-reel-name')!;
+const chestRewardsListEl = document.getElementById('chest-rewards-list')!;
+const chestClaimBtn = document.getElementById('chest-claim-btn')!;
 
 // Overlays & controls
 const startOverlay = document.getElementById('start-overlay')!;
@@ -251,19 +259,11 @@ function renderHud(hud: HudSnapshot): void {
     bossBannerEl.classList.add('hidden');
   }
 
-  // Zoomies Fever energy capsule
+  // Sleek Fever Mini Pill (only shown during 8s Fever; normal charge lives cleanly in the Paw-Joystick outer ring!)
   const isFever = hud.zoomiesTimeLeft > 0;
-  zoomiesHudEl.classList.toggle('is-fever', isFever);
+  feverMiniPillEl.classList.toggle('hidden', !isFever);
   if (isFever) {
-    const remPct = Math.max(0, Math.min(100, (hud.zoomiesTimeLeft / hud.zoomiesDuration) * 100));
-    zoomiesFillEl.style.width = `${remPct.toFixed(1)}%`;
-    zoomiesTextEl.textContent = '橘猫疯跑无敌中！';
     zoomiesPctEl.textContent = `${hud.zoomiesTimeLeft.toFixed(1)}s`;
-  } else {
-    const chg = Math.max(0, Math.min(100, Math.round(hud.zoomiesCharge)));
-    zoomiesFillEl.style.width = `${chg}%`;
-    zoomiesTextEl.textContent = chg >= 80 ? '开心值快满啦！' : '橘猫开心值';
-    zoomiesPctEl.textContent = `${chg}%`;
   }
 }
 
@@ -388,9 +388,82 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
   gameoverOverlay.classList.remove('hidden');
 }
 
+let pendingChestRewards: UpgradeChoice[] = [];
+let slotAnimTimer: number | null = null;
+
+function showChestRoulette(rewards: UpgradeChoice[]): void {
+  pendingChestRewards = rewards;
+  const count = rewards.length;
+  chestTitleEl.textContent =
+    count >= 5 ? '五连超级大奖！！' : count >= 3 ? '三连幸运大奖！' : '魔法木宝箱！';
+  chestSubEl.textContent = '幸运轮盘加速旋转中...';
+  slotStageEl.classList.remove('hidden');
+  chestRewardsListEl.classList.add('hidden');
+  chestClaimBtn.classList.add('hidden');
+  chestOverlay.classList.remove('hidden');
+
+  const reelPool: Array<{ key: UiIconName; label: string }> = [
+    { key: 'cat_claw', label: '猫爪斩' },
+    { key: 'bear_paw', label: '熊掌拍' },
+    { key: 'carrot_split', label: '飞萝卜' },
+    { key: 'dog_swirl', label: '旋风骨' },
+    { key: 'haste', label: '猫薄荷' },
+    { key: 'area', label: '蜂蜜罐' },
+    { key: 'swift', label: '小跑鞋' },
+    { key: 'multishot', label: '幸运草' },
+    { key: 'magnet', label: '招财铃' }
+  ];
+
+  let step = 0;
+  const totalSteps = 14;
+  if (slotAnimTimer !== null) window.clearTimeout(slotAnimTimer);
+
+  const spinTick = () => {
+    const item = step === totalSteps - 1 ? { key: rewards[0].iconKey, label: rewards[0].title } : reelPool[step % reelPool.length];
+    slotReelIconEl.innerHTML = renderItemIcon(item.key, item.label);
+    slotReelNameEl.textContent = item.label;
+    engine.sound.playSlotTick(step);
+    step++;
+
+    if (step < totalSteps) {
+      // Smoothly decelerate from 55ms -> 195ms like a real arcade slot reel!
+      const delay = Math.round(55 + Math.pow(step / totalSteps, 2) * 145);
+      slotAnimTimer = window.setTimeout(spinTick, delay);
+    } else {
+      slotAnimTimer = window.setTimeout(() => {
+        engine.sound.playChestJackpot();
+        slotStageEl.classList.add('hidden');
+        chestSubEl.textContent = `恭喜开出 ${count} 项萌宠祝福！`;
+        chestRewardsListEl.innerHTML = rewards
+          .map(
+            (r, idx) => `
+          <div class="chest-reward-item ${r.isEvo ? 'is-evo' : ''}" style="animation-delay:${idx * 0.07}s">
+            <div class="chest-reward-icon ${r.kind === 'passive' ? 'is-passive' : ''}" style="background:${r.badgeBg}">
+              ${renderItemIcon(r.iconKey, r.title)}
+            </div>
+            <div class="chest-reward-meta">
+              <div class="chest-reward-top">
+                <span class="chest-reward-title">${r.title}</span>
+                <span class="upgrade-pill" style="background:${r.accent}">${r.badgeText}</span>
+              </div>
+              <div class="chest-reward-desc">${r.description}</div>
+            </div>
+          </div>
+        `
+          )
+          .join('');
+        chestRewardsListEl.classList.remove('hidden');
+        chestClaimBtn.classList.remove('hidden');
+      }, 260);
+    }
+  };
+  spinTick();
+}
+
 const engine = new GameEngine({
   onHudUpdate: renderHud,
   onLevelUp: showLevelUpModal,
+  onChestOpen: showChestRoulette,
   onGameOver: showGameOver,
   onToast: showToast
 });
@@ -467,6 +540,8 @@ window.addEventListener('keydown', (e) => {
     engine.debugForceLevelUp();
   } else if (e.code === 'KeyZ') {
     engine.debugTriggerZoomies();
+  } else if (e.code === 'KeyC') {
+    engine.debugOpenChest();
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -478,6 +553,7 @@ function startGame(): void {
   pauseOverlay.classList.add('hidden');
   gameoverOverlay.classList.add('hidden');
   levelupOverlay.classList.add('hidden');
+  chestOverlay.classList.add('hidden');
   hudEl.classList.remove('hidden');
   engine.startNewGame();
 }
@@ -496,6 +572,13 @@ restartBtn.addEventListener('click', startGame);
 restartPauseBtn.addEventListener('click', startGame);
 resumeBtn.addEventListener('click', togglePauseUI);
 pauseBtn.addEventListener('click', togglePauseUI);
+
+chestClaimBtn.addEventListener('click', () => {
+  chestOverlay.classList.add('hidden');
+  const toApply = pendingChestRewards;
+  pendingChestRewards = [];
+  engine.applyChestRewards(toApply);
+});
 
 rerollBtn.addEventListener('click', () => {
   const newChoices = engine.rerollLevelUpChoices();
