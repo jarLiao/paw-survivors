@@ -65,6 +65,17 @@ export class StorybookRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
+    // Cat Zoomies Fever joyful rainbow screen aura border!
+    if (engine.zoomiesTimeLeft > 0) {
+      const pulse = 0.55 + Math.sin(engine.timeSec * 12) * 0.22;
+      const feverGrad = ctx.createRadialGradient(w / 2, h / 2, w * 0.34, w / 2, h / 2, h * 0.58);
+      feverGrad.addColorStop(0, 'rgba(255, 215, 90, 0)');
+      feverGrad.addColorStop(0.82, `rgba(255, 130, 195, ${(0.24 * pulse).toFixed(2)})`);
+      feverGrad.addColorStop(1, `rgba(255, 224, 92, ${(0.46 * pulse).toFixed(2)})`);
+      ctx.fillStyle = feverGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     // 7. Off-screen directional pointer bubbles for Magnets & Hearts
     if (engine.mode === 'playing') {
       this.drawOffscreenItemPointers(ctx, engine, camX, camY, w, h);
@@ -93,56 +104,63 @@ export class StorybookRenderer {
 
   private drawHeroAura(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const { x, y, walkPhase } = engine.player;
-    const pulse = 1 + Math.sin(walkPhase * 0.7) * 0.06;
+    const isFever = engine.zoomiesTimeLeft > 0;
+    const pulse = (1 + Math.sin(walkPhase * (isFever ? 1.6 : 0.7)) * 0.08) * engine.heroScale;
 
-    // Warm golden-sunlight positioning halo under the orange cat mage (straight from B+!)
-    const grad = ctx.createRadialGradient(x, y + 18, 6, x, y + 18, 36 * pulse);
-    grad.addColorStop(0, 'rgba(255, 246, 170, 0.62)');
-    grad.addColorStop(0.65, 'rgba(255, 220, 102, 0.34)');
-    grad.addColorStop(1, 'rgba(255, 220, 102, 0)');
+    // Warm golden (or vibrant sakura-gold Zoomies Fever!) positioning halo under the orange cat mage
+    const grad = ctx.createRadialGradient(x, y + 18 * engine.heroScale, 6, x, y + 18 * engine.heroScale, 38 * pulse);
+    if (isFever) {
+      grad.addColorStop(0, 'rgba(255, 246, 170, 0.85)');
+      grad.addColorStop(0.55, 'rgba(255, 118, 192, 0.55)');
+      grad.addColorStop(1, 'rgba(110, 232, 255, 0)');
+    } else {
+      grad.addColorStop(0, 'rgba(255, 246, 170, 0.62)');
+      grad.addColorStop(0.65, 'rgba(255, 220, 102, 0.34)');
+      grad.addColorStop(1, 'rgba(255, 220, 102, 0)');
+    }
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.ellipse(x, y + 18, 36 * pulse, 18 * pulse, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 18 * engine.heroScale, 38 * pulse, 19 * pulse, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 244, 155, 0.85)';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = isFever ? 'rgba(255, 130, 200, 0.95)' : 'rgba(255, 244, 155, 0.85)';
+    ctx.lineWidth = isFever ? 3.2 : 2.4;
     ctx.beginPath();
-    ctx.ellipse(x, y + 18, 25 * pulse, 11 * pulse, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 18 * engine.heroScale, 26 * pulse, 12 * pulse, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   private drawDogWindRing(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const dog = engine.dogOrbit;
-    if (dog.count <= 0) return;
+    const orbit = engine.dogOrbit;
+    if (orbit.count <= 0) return;
 
     const { x, y } = engine.player;
     ctx.save();
     ctx.translate(x, y);
 
-    // Turquoise (or Rainbow Evo) sweeping wind arcs around the hero!
-    for (let i = 0; i < dog.count; i++) {
-      const a = dog.angle + i * Math.PI;
-      const trailLen = dog.evolved ? 2.4 : 1.9;
+    // Turquoise (or Rainbow Evo) sweeping wind arcs for Spinning Bones!
+    const arcCount = Math.min(orbit.count, 3);
+    for (let i = 0; i < arcCount; i++) {
+      const a = orbit.angle + (i * Math.PI * 2) / arcCount;
+      const trailLen = orbit.evolved ? 2.1 : 1.55;
 
-      // Soft glowing turquoise ribbon
-      ctx.strokeStyle = dog.evolved ? 'rgba(255, 130, 195, 0.42)' : 'rgba(92, 232, 255, 0.36)';
-      ctx.lineWidth = dog.evolved ? 22 : 16;
+      ctx.strokeStyle = orbit.evolved ? 'rgba(255, 130, 195, 0.38)' : 'rgba(92, 232, 255, 0.32)';
+      ctx.lineWidth = orbit.evolved ? 20 : 14;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, dog.radius, a - trailLen, a);
+      ctx.arc(0, 0, orbit.radius, a - trailLen, a);
       ctx.stroke();
 
-      ctx.strokeStyle = dog.evolved ? 'rgba(90, 236, 255, 0.85)' : 'rgba(130, 242, 255, 0.82)';
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = orbit.evolved ? 'rgba(90, 236, 255, 0.85)' : 'rgba(130, 242, 255, 0.82)';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(0, 0, dog.radius - 4, a - trailLen * 0.85, a);
+      ctx.arc(0, 0, orbit.radius - 3, a - trailLen * 0.85, a);
       ctx.stroke();
 
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(0, 0, dog.radius + 4, a - trailLen * 0.65, a - 0.1);
+      ctx.arc(0, 0, orbit.radius + 4, a - trailLen * 0.65, a - 0.1);
       ctx.stroke();
     }
     ctx.restore();
@@ -507,28 +525,32 @@ export class StorybookRenderer {
       draw: () => this.drawHero(ctx, engine)
     });
 
-    // Running Orbiting Puppies
+    // Pure Orbiting Spinning Glowing Bones (refactored from orbiting dog!)
     if (engine.dogOrbit.count > 0) {
-      for (let i = 0; i < engine.dogOrbit.count; i++) {
-        const a = engine.dogOrbit.angle + i * Math.PI;
+      const count = engine.dogOrbit.count;
+      const boneSpr = this.assets.bone;
+      for (let i = 0; i < count; i++) {
+        const a = engine.dogOrbit.angle + (i * Math.PI * 2) / count;
         const px = engine.player.x + Math.cos(a) * engine.dogOrbit.radius;
         const py = engine.player.y + Math.sin(a) * engine.dogOrbit.radius;
-        const tangentX = -Math.sin(a);
-        const hop = Math.abs(Math.sin(engine.timeSec * 14 + i * 2)) * 6;
+        const spinAngle = engine.dogOrbit.angle * 3.2 + i * 1.4;
+        const sc = engine.dogOrbit.evolved ? 1.24 : 0.96;
         list.push({
           y: py,
           draw: () => {
-            const spr = engine.dogOrbit.evolved ? this.assets.puppyEvo : this.assets.puppy;
             ctx.save();
             ctx.translate(px, py);
-            ctx.fillStyle = 'rgba(42, 74, 24, 0.26)';
+            // Soft cyan/rainbow glow behind orbiting bone
+            ctx.fillStyle = engine.dogOrbit.evolved
+              ? 'rgba(255, 190, 90, 0.38)'
+              : 'rgba(110, 232, 255, 0.36)';
             ctx.beginPath();
-            ctx.ellipse(0, 16, 18, 7, 0, 0, Math.PI * 2);
+            ctx.arc(0, 0, 18 * sc, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.translate(0, -hop);
-            if (tangentX < 0) ctx.scale(-1, 1);
-            ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+            ctx.rotate(spinAngle);
+            ctx.scale(sc, sc);
+            ctx.drawImage(boneSpr.canvas, -boneSpr.w / 2, -boneSpr.h / 2, boneSpr.w, boneSpr.h);
             ctx.restore();
           }
         });
@@ -544,9 +566,10 @@ export class StorybookRenderer {
   private drawHero(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const p = engine.player;
     const spr = this.assets.catHero;
+    const sc = engine.heroScale;
     const moving = Math.hypot(p.vx, p.vy) > 10;
-    const bob = moving ? Math.abs(Math.sin(p.walkPhase)) * 5 : Math.sin(p.walkPhase) * 1.6;
-    const tilt = moving ? Math.sin(p.walkPhase) * 0.08 : 0;
+    const bob = moving ? Math.abs(Math.sin(p.walkPhase)) * 5 * sc : Math.sin(p.walkPhase) * 1.6;
+    const tilt = moving ? Math.sin(p.walkPhase) * (engine.zoomiesTimeLeft > 0 ? 0.13 : 0.08) : 0;
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -554,17 +577,17 @@ export class StorybookRenderer {
     // Soft grounded shadow
     ctx.fillStyle = 'rgba(54, 88, 28, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(0, 22, 22, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 22 * sc, 22 * sc, 9 * sc, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Invulnerability blink
-    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 18) % 2 === 0) {
+    // Invulnerability blink (skip during Zoomies Fever)
+    if (engine.zoomiesTimeLeft <= 0 && p.invulnTimer > 0 && Math.floor(p.invulnTimer * 18) % 2 === 0) {
       ctx.globalAlpha = 0.45;
     }
 
     ctx.translate(0, -bob);
     ctx.rotate(tilt);
-    if (p.facing < 0) ctx.scale(-1, 1);
+    ctx.scale(p.facing < 0 ? -sc : sc, sc);
 
     ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2 - 12, spr.w, spr.h);
     ctx.restore();
@@ -578,7 +601,7 @@ export class StorybookRenderer {
     const bw = 48;
     const bh = 7;
     const bx = p.x - bw / 2;
-    const by = p.y + 30;
+    const by = p.y + 30 * engine.heroScale;
     const pct = Math.max(0, p.hp / p.maxHp);
 
     ctx.save();

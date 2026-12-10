@@ -172,6 +172,9 @@ export interface HudSnapshot {
   kills: number;
   evoCount: number;
   rerollsLeft: number;
+  zoomiesCharge: number; // 0..100
+  zoomiesTimeLeft: number; // >0 when Zoomies Fever is active!
+  zoomiesDuration: number;
   skills: Array<{
     id: ActiveSkillId;
     level: number;

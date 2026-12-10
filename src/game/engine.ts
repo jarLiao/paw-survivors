@@ -62,6 +62,14 @@ export class GameEngine {
   screenFlash = 0;
   hpBarHighlightTimer = 0;
 
+  // Hero #1 (Orange Tabby Cat Mage) Zoomies Fever State
+  zoomiesCharge = 0; // 0..100
+  zoomiesTimeLeft = 0;
+  readonly zoomiesDuration = 8.0;
+  heroScale = 1.0;
+  private zoomiesPulseTimer = 0;
+  private ramHitCooldowns = new Map<number, number>();
+
   // Per-animal damage stats for the Adventure Journal
   damageBySkill: Record<ActiveSkillId, number> = {
     cat_claw: 0,
@@ -305,7 +313,10 @@ export class GameEngine {
     this.player.x = 0;
     this.player.y = 0;
     this.player.facing = 1;
-    this.dogOrbit.count = 1;
+    this.heroScale = 1.0;
+    this.zoomiesTimeLeft = 0;
+    // Ambient glowing spinning bones gently orbiting the Cat Mage on title showcase
+    this.dogOrbit.count = 2;
     this.dogOrbit.evolved = false;
     this.dogOrbit.radius = 84;
     this.dogOrbit.angle = 0.6;
@@ -340,6 +351,11 @@ export class GameEngine {
     this.screenShake = 0;
     this.screenFlash = 0;
     this.hpBarHighlightTimer = 0;
+    this.zoomiesCharge = 0;
+    this.zoomiesTimeLeft = 0;
+    this.heroScale = 1.0;
+    this.zoomiesPulseTimer = 0;
+    this.ramHitCooldowns.clear();
     this.eliteSpawnedAt.clear();
     this.bossSpawned = false;
     this.activeBoss = null;
@@ -418,6 +434,47 @@ export class GameEngine {
     this.checkLevelUp();
   }
 
+  /** Debug / showcase helper: trigger Cat Zoomies Fever immediately (key Z) */
+  debugTriggerZoomies(): void {
+    if (this.mode !== 'playing' || this.zoomiesTimeLeft > 0) return;
+    this.zoomiesCharge = 100;
+    this.triggerZoomies();
+  }
+
+  private addZoomiesCharge(amount: number): void {
+    if (this.zoomiesTimeLeft > 0) return;
+    this.zoomiesCharge = Math.min(100, this.zoomiesCharge + amount);
+    if (this.zoomiesCharge >= 100) {
+      this.triggerZoomies();
+    }
+  }
+
+  private triggerZoomies(): void {
+    this.zoomiesCharge = 0;
+    this.zoomiesTimeLeft = this.zoomiesDuration;
+    this.zoomiesPulseTimer = 0.12;
+    this.screenShake = 8;
+    this.sound.playZoomiesStart();
+    this.callbacks.onToast('橘猫疯跑时刻！体型暴涨无敌冲撞，把蘑菇群统统撞飞！', 'sparkle');
+    // Burst celebratory rainbow sparkles around the cat
+    const colors = ['#ff7db5', '#ffe14d', '#54e0ff', '#9c7bff', '#ffffff'];
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const spd = 85 + Math.random() * 110;
+      this.spawnParticle(
+        this.player.x,
+        this.player.y,
+        Math.cos(a) * spd,
+        Math.sin(a) * spd,
+        7 + Math.random() * 4,
+        colors[i % colors.length],
+        0.65,
+        'star'
+      );
+    }
+    this.emitHud();
+  }
+
   rerollLevelUpChoices(): UpgradeChoice[] | null {
     if (this.mode !== 'levelup' || this.rerollsLeft <= 0) return null;
     this.rerollsLeft -= 1;
@@ -441,7 +498,8 @@ export class GameEngine {
     return Math.floor((this.passiveLevels.multishot + 1) / 2);
   }
   getMoveSpeed(): number {
-    return this.player.baseSpeed * (1 + this.passiveLevels.swift * 0.1);
+    const feverMult = this.zoomiesTimeLeft > 0 ? 1.38 : 1;
+    return this.player.baseSpeed * (1 + this.passiveLevels.swift * 0.1) * feverMult;
   }
   getCritChance(): number {
     const base = 0.16 + this.passiveLevels.swift * 0.05;
@@ -492,6 +550,7 @@ export class GameEngine {
     if (this.player.invulnTimer > 0) this.player.invulnTimer = Math.max(0, this.player.invulnTimer - safeDt);
 
     this.updatePlayerMovement(safeDt);
+    this.updateZoomies(safeDt);
     this.updateSpawner(safeDt);
     this.rebuildSpatialHash();
     this.updateSkills(safeDt);
@@ -970,6 +1029,69 @@ export class GameEngine {
     }
   }
 
+  private updateZoomies(dt: number): void {
+    const targetScale = this.zoomiesTimeLeft > 0 ? 1.72 : 1.0;
+    this.heroScale += (targetScale - this.heroScale) * Math.min(1, dt * 8.5);
+
+    for (const [eid, cd] of this.ramHitCooldowns) {
+      if (cd - dt <= 0) this.ramHitCooldowns.delete(eid);
+      else this.ramHitCooldowns.set(eid, cd - dt);
+    }
+
+    if (this.zoomiesTimeLeft <= 0) return;
+
+    this.zoomiesTimeLeft = Math.max(0, this.zoomiesTimeLeft - dt);
+
+    // Rainbow stardust trail while zooming!
+    if (Math.random() < 0.75) {
+      const colors = ['#ff7db5', '#ffe14d', '#54e0ff', '#a884ff'];
+      this.spawnParticle(
+        this.player.x + (Math.random() - 0.5) * 34,
+        this.player.y + 12 + (Math.random() - 0.5) * 18,
+        -this.player.vx * 0.25 + (Math.random() - 0.5) * 40,
+        -this.player.vy * 0.25 + (Math.random() - 0.5) * 40,
+        6 + Math.random() * 4,
+        colors[Math.floor(Math.random() * colors.length)],
+        0.48,
+        'star'
+      );
+    }
+
+    // Periodic 360-degree giant pink-gold cat paw fever burst!
+    this.zoomiesPulseTimer -= dt;
+    if (this.zoomiesPulseTimer <= 0) {
+      this.zoomiesPulseTimer = 0.58;
+      this.sound.playClaw();
+      const baseAngle = this.timeSec * 3.1;
+      const dmg = Math.round((34 + this.player.level * 6) * this.getDamageMult());
+      const radius = 128 * this.getAreaMult();
+      for (let i = 0; i < 3; i++) {
+        const ang = baseAngle + (i * Math.PI * 2) / 3;
+        const cx = this.player.x + Math.cos(ang) * (radius * 0.52);
+        const cy = this.player.y + Math.sin(ang) * (radius * 0.52);
+        const vfx = this.clawVfx.find((v) => !v.active);
+        if (vfx) {
+          vfx.active = true;
+          vfx.x = cx;
+          vfx.y = cy;
+          vfx.angle = ang;
+          vfx.radius = radius * 0.68;
+          vfx.maxLife = 0.34;
+          vfx.life = 0.34;
+          vfx.isEvo = true;
+          vfx.clawCount = 3;
+        }
+        const nearby = this.hash.query(cx, cy, radius * 0.72 + 30);
+        for (const e of nearby) {
+          if (!e.active) continue;
+          if (Math.hypot(e.x - cx, e.y - cy) <= radius * 0.72 + e.radius) {
+            this.damageEnemy(e, dmg, true, Math.cos(ang) * 200, Math.sin(ang) * 200, 'cat_claw');
+          }
+        }
+      }
+    }
+  }
+
   private updateDogOrbit(dt: number): void {
     const lv = this.activeLevels.dog_swirl;
     if (lv <= 0) {
@@ -978,9 +1100,10 @@ export class GameEngine {
     }
     const evo = this.evolvedSkills.dog_swirl;
     this.dogOrbit.evolved = evo;
-    this.dogOrbit.count = evo ? 2 : 1;
-    this.dogOrbit.radius = (evo ? 96 : 74 + lv * 5) * this.getAreaMult();
-    const angSpeed = evo ? 4.4 : 2.8 + lv * 0.25;
+    // Pure orbiting glowing bones (2 -> 3 -> 4 evolved rainbow bones!), no orbiting dog!
+    this.dogOrbit.count = evo ? 4 : lv >= 3 ? 3 : 2;
+    this.dogOrbit.radius = (evo ? 102 : 76 + lv * 5) * this.getAreaMult();
+    const angSpeed = evo ? 4.8 : 3.0 + lv * 0.28;
     this.dogOrbit.angle += angSpeed * dt;
 
     for (const [eid, cd] of this.dogOrbit.hitCooldowns) {
@@ -988,36 +1111,36 @@ export class GameEngine {
       else this.dogOrbit.hitCooldowns.set(eid, cd - dt);
     }
 
-    const dmg = Math.round((14 + lv * 6) * (evo ? 1.65 : 1) * this.getDamageMult());
+    const dmg = Math.round((15 + lv * 6) * (evo ? 1.65 : 1) * this.getDamageMult());
     for (let i = 0; i < this.dogOrbit.count; i++) {
-      const a = this.dogOrbit.angle + i * Math.PI;
+      const a = this.dogOrbit.angle + (i * Math.PI * 2) / this.dogOrbit.count;
       const px = this.player.x + Math.cos(a) * this.dogOrbit.radius;
       const py = this.player.y + Math.sin(a) * this.dogOrbit.radius;
 
-      if (Math.random() < 0.45) {
+      if (Math.random() < 0.35) {
         const colors = evo ? ['#ff78b4', '#ffd84d', '#54e0ff', '#9c7bff'] : ['#7ceeff', '#ffffff'];
         this.spawnParticle(
-          px + (Math.random() - 0.5) * 14,
-          py + (Math.random() - 0.5) * 14,
-          -Math.sin(a) * 28,
-          Math.cos(a) * 28,
-          4 + Math.random() * 3,
+          px + (Math.random() - 0.5) * 10,
+          py + (Math.random() - 0.5) * 10,
+          -Math.sin(a) * 26,
+          Math.cos(a) * 26,
+          4 + Math.random() * 2.5,
           colors[Math.floor(Math.random() * colors.length)],
-          0.35,
+          0.32,
           'star'
         );
       }
 
-      const nearby = this.hash.query(px, py, 46);
+      const nearby = this.hash.query(px, py, 44);
       for (const e of nearby) {
         if (!e.active) continue;
         if (this.dogOrbit.hitCooldowns.has(e.id)) continue;
         const dx = e.x - px;
         const dy = e.y - py;
         const d = Math.hypot(dx, dy);
-        if (d <= 28 + e.radius) {
-          this.dogOrbit.hitCooldowns.set(e.id, 0.35);
-          const push = d > 1 ? 150 / d : 0;
+        if (d <= 24 + e.radius) {
+          this.dogOrbit.hitCooldowns.set(e.id, 0.3);
+          const push = d > 1 ? 160 / d : 0;
           this.damageEnemy(e, dmg, false, dx * push, dy * push, 'dog_swirl');
         }
       }
@@ -1259,6 +1382,20 @@ export class GameEngine {
         continue;
       }
 
+      // During Zoomies Fever: Giant Cat is invincible & rams enemies away like bowling pins!
+      if (this.zoomiesTimeLeft > 0) {
+        const ramRadius = this.player.radius * this.heroScale + e.radius + 6;
+        if (dist < ramRadius && !this.ramHitCooldowns.has(e.id)) {
+          this.ramHitCooldowns.set(e.id, 0.25);
+          const ramDmg = Math.round((46 + this.player.level * 8) * this.getDamageMult());
+          const nx = -dx / dist;
+          const ny = -dy / dist;
+          this.screenShake = Math.max(this.screenShake, 3.6);
+          this.damageEnemy(e, ramDmg, true, nx * 360, ny * 360, 'cat_claw');
+        }
+        continue;
+      }
+
       if (dist < e.radius + this.player.radius - 4 && this.player.invulnTimer <= 0) {
         this.player.hp = Math.max(0, this.player.hp - e.damage);
         this.player.invulnTimer = 0.85;
@@ -1313,6 +1450,7 @@ export class GameEngine {
   private killEnemy(e: Enemy): void {
     e.active = false;
     this.kills += 1;
+    this.addZoomiesCharge(e.isElite ? 16 : 2.3);
 
     const burstColor = e.kind === 'bunny' ? '#928de8' : '#ff8a75';
     for (let i = 0; i < (e.isElite ? 14 : 6); i++) {
@@ -1402,6 +1540,7 @@ export class GameEngine {
         } else {
           this.sound.playGem();
           this.player.xp += g.value * xpMult;
+          this.addZoomiesCharge(3.2);
           this.checkLevelUp();
         }
       }
@@ -1659,6 +1798,9 @@ export class GameEngine {
       kills: this.kills,
       evoCount: this.evoCount,
       rerollsLeft: this.rerollsLeft,
+      zoomiesCharge: this.zoomiesCharge,
+      zoomiesTimeLeft: this.zoomiesTimeLeft,
+      zoomiesDuration: this.zoomiesDuration,
       skills: ACTIVE_SKILL_ORDER.map((id) => {
         const lv = this.activeLevels[id];
         const evolved = this.evolvedSkills[id];

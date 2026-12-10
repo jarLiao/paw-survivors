@@ -52,6 +52,13 @@ code {
   display: block;
 }
 
+.painted-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 /* ==================== Top Header ==================== */
 .bible-topbar {
   position: sticky;
@@ -701,12 +708,13 @@ body[data-stage-bg='parchment'] .compare-visuals {
 }
 
 .passive-icon-wrap {
-  width: 42px;
-  height: 42px;
-  padding: 5px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  border-radius: 13px;
   border: 2.2px solid var(--ink);
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .passive-title {

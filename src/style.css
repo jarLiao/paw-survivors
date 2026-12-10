@@ -66,6 +66,14 @@ body {
   display: block;
 }
 
+.painted-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
 #app {
   width: 100%;
   height: 100%;
@@ -294,10 +302,11 @@ body {
 
 .upgrade-icon-circle.is-passive-tile {
   border-radius: 13px;
+  padding: 4px;
 }
 
 .is-rich-icon {
-  padding: 2px !important;
+  padding: 3px !important;
   overflow: hidden;
 }
 
@@ -422,11 +431,11 @@ body {
 
 .passive-mini {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 9px;
   border: 2.2px solid var(--ink);
-  padding: 3.5px;
+  padding: 2.5px;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.78),
     0 3px 5px rgba(48, 28, 12, 0.28);
@@ -588,6 +597,76 @@ body {
   height: 22px;
   flex-shrink: 0;
   display: inline-flex;
+}
+
+/* 橘猫开心值 / Zoomies 疯跑能量胶囊（贴靠底部上方，不挡摇杆） */
+.zoomies-hud {
+  margin-top: auto;
+  align-self: center;
+  width: 66%;
+  max-width: 268px;
+  margin-bottom: 146px;
+  padding: 5px 10px 6px;
+  border-radius: 14px;
+  background: rgba(255, 248, 228, 0.88);
+  border: 2.2px solid var(--ink);
+  box-shadow: 0 4px 10px rgba(48, 28, 12, 0.22);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.zoomies-hud.is-fever {
+  background: linear-gradient(180deg, #fff5c8 0%, #ffdcf0 100%);
+  border-color: #d96b00;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 18px rgba(255, 195, 65, 0.85);
+  transform: scale(1.04);
+}
+
+.zoomies-label-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.zoomies-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.zoomies-pct {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.zoomies-hud.is-fever .zoomies-pct {
+  color: #c9386b;
+}
+
+.zoomies-track {
+  height: 8px;
+  border-radius: 6px;
+  background: #6a3e22;
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+
+.zoomies-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #ff7db5 0%, #ffbe44 55%, #5ee0ff 100%);
+  transition: width 0.12s ease-out;
+}
+
+.zoomies-hud.is-fever .zoomies-fill {
+  background: linear-gradient(90deg, #ff549c 0%, #ffe14d 50%, #52e5ff 100%);
 }
 
 @keyframes scrollDrop {

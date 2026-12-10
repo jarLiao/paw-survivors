@@ -2,7 +2,7 @@ import './art-bible.css';
 import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './game/config';
 import { createStorybookAssets } from './game/storybookArt';
 import { uiIcon } from './game/uiIcons';
-import { upgradedSkillIcon } from './game/upgradedSkillIcons';
+import { paintedIconHtml } from './game/upgradedSkillIcons';
 import { DOG_DESIGN_OPTIONS, ICON_STYLE_OPTIONS } from './game/iconStyleShowcase';
 
 // Default stage background: sunlit meadow (relative to art-bible.html so it works on both localhost and GitHub Pages subpath!)
@@ -162,15 +162,15 @@ const HEROES: HeroSpec[] = [
   {
     id: 'dog',
     name: '阳光小奶狗',
-    file: 'puppy.webp',
-    img: './sprites/puppy.webp',
-    altImg: './sprites/puppy_evo.webp',
-    altLabel: '切换疯跑墨镜态',
-    status: 'review',
-    statusText: '旧版 · 上方选直立 A/B',
+    file: 'dog_explorer.webp',
+    img: './sprites/dog_explorer.webp',
+    altImg: './sprites/dog_knight.webp',
+    altLabel: '对比备选红披风',
+    status: 'confirmed',
+    statusText: '暂定方案 A · 探险小帽',
     starter: '旋风骨',
     trait: '基础移速更快、体力上限更高',
-    zoomies: '【彩虹旋风骨】帅气变身墨镜疾风犬，拖着彩虹尾迹把怪群撞飞！'
+    zoomies: '【彩虹旋风骨】拉下护目镜化身疾风犬，拖着彩虹尾迹把怪群撞飞！'
   },
   {
     id: 'rabbit',
@@ -209,8 +209,8 @@ HEROES.forEach((h) => {
   const stageVisual = h.img
     ? `<img src="${h.img}" alt="${h.name}" />`
     : `<div class="pending-art-slot">
-         <div class="pending-emblem">${upgradedSkillIcon(h.placeholderIcon ?? 'bear_paw')}</div>
-         <div class="pending-note">焦糖小熊 + 红领巾 + 发光蜂蜜罐<br/>生图服务恢复后一键补齐原画</div>
+         <div class="pending-emblem">${paintedIconHtml(h.placeholderIcon ?? 'bear_paw', h.name)}</div>
+         <div class="pending-note">待补齐原画</div>
        </div>`;
 
   card.innerHTML = `
@@ -294,27 +294,27 @@ ENEMIES.forEach((e) => {
   enemiesGrid.appendChild(card);
 });
 
-// 4. Upgraded Skill Icons Comparison (Old flat v1 SVG vs New B+ multi-layered shaded Storybook Icons!)
+// 4. Upgraded Skill Icons Comparison (Old flat v1 SVG vs Final Style 1 B+ Gouache WebP Icons!)
 const SKILL_NEW_ICONS: Record<string, { title: string; evo: string; note: string }> = {
   cat_claw: {
     title: '猫爪斩',
     evo: '大招：九尾星光爪',
-    note: '将按上方选定的图标风格，改为斜劈三连光刃构图'
+    note: '三道粉金斜劈光刃，彻底告别静态肉垫'
   },
   bear_paw: {
     title: '熊掌拍',
     evo: '大招：蜂蜜大地震',
-    note: '将突出重砸地面裂纹与金色蜂蜜冲击波'
+    note: '毛绒大熊拳俯冲重砸 + 裂地金波与蜂蜜水花'
   },
   carrot_split: {
     title: '飞萝卜',
     evo: '大招：飞天萝卜雨',
-    note: '大萝卜+分裂小萝卜双体 + 彗星火尾'
+    note: '大萝卜领飞 + 扇形裂变双小萝卜彗星尾'
   },
   dog_swirl: {
     title: '旋风骨',
     evo: '大招：彩虹旋风骨',
-    note: '双骨交叉旋转 + 天青闭合旋风轨'
+    note: '纯双骨高速飞旋 + 天青魔法旋风闭环'
   }
 };
 
@@ -337,28 +337,28 @@ ACTIVE_SKILL_ORDER.forEach((id) => {
       <div class="compare-arrow">→</div>
       <div class="icon-col">
         <div class="new-circle" style="background:${def.badgeBg}">
-          ${upgradedSkillIcon(id)}
+          ${paintedIconHtml(id, info.title)}
         </div>
-        <span class="icon-col-label">新版 B+ 精绘</span>
+        <span class="icon-col-label">定稿 · 样式 1</span>
       </div>
     </div>
     <div class="hud-preview-strip">
       <span>42px 实战槽位：${info.note}</span>
       <div class="mini-hud-medallion" style="background:${def.badgeBg}">
-        ${upgradedSkillIcon(id)}
+        ${paintedIconHtml(id, info.title)}
       </div>
     </div>
   `;
   skillCompareGrid.appendChild(card);
 });
 
-// Passive props family
+// Passive props family (all 5 real Style 1 B+ Gouache WebP icons inside rounded-square charm frames!)
 const passiveGrid = document.getElementById('passive-grid')!;
 passiveGrid.innerHTML = PASSIVE_ORDER.map((pid) => {
   const p = PASSIVES[pid];
   return `
     <div class="passive-card">
-      <div class="passive-icon-wrap" style="background:${p.badgeBg}">${uiIcon(pid)}</div>
+      <div class="passive-icon-wrap" style="background:${p.badgeBg}">${paintedIconHtml(pid, p.name)}</div>
       <div>
         <div class="passive-title">${p.name}</div>
         <div class="passive-desc">${p.desc}</div>

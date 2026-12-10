@@ -5,12 +5,11 @@ import { StorybookRenderer } from './game/renderer';
 import { createStorybookAssets, loadHandPaintedSprites } from './game/storybookArt';
 import { HudSnapshot, UpgradeChoice } from './game/types';
 import { uiIcon, UiIconName } from './game/uiIcons';
-import { upgradedSkillIcon } from './game/upgradedSkillIcons';
-import { ActiveSkillId } from './game/types';
+import { isPaintedIconKey, paintedIconHtml } from './game/upgradedSkillIcons';
 
-function renderItemIcon(key: UiIconName): string {
-  if (key === 'cat_claw' || key === 'bear_paw' || key === 'dog_swirl' || key === 'carrot_split') {
-    return upgradedSkillIcon(key as ActiveSkillId);
+function renderItemIcon(key: UiIconName, alt = ''): string {
+  if (isPaintedIconKey(key)) {
+    return paintedIconHtml(key, alt);
   }
   return uiIcon(key);
 }
@@ -34,6 +33,10 @@ const bossHpFillEl = document.getElementById('boss-hp-fill')!;
 const toastBannerEl = document.getElementById('toast-banner')!;
 const toastIconEl = document.getElementById('toast-icon')!;
 const toastTextEl = document.getElementById('toast-text')!;
+const zoomiesHudEl = document.getElementById('zoomies-hud')!;
+const zoomiesTextEl = document.getElementById('zoomies-text')!;
+const zoomiesPctEl = document.getElementById('zoomies-pct')!;
+const zoomiesFillEl = document.getElementById('zoomies-fill')!;
 
 // Overlays & controls
 const startOverlay = document.getElementById('start-overlay')!;
@@ -77,6 +80,7 @@ function initStaticIcons(): void {
   mount('reroll-icon', 'reroll');
   mount('pause-emblem', 'cat_claw');
   mount('guide-icon', 'sparkle');
+  mount('zoomies-icon', 'sparkle');
 
   muteBtn.innerHTML = uiIcon('sound_on');
   pauseBtn.innerHTML = uiIcon('pause');
@@ -102,9 +106,9 @@ function initStaticIcons(): void {
       const def = ACTIVE_SKILLS[id];
       return `
         <div class="guide-recipe-row">
-          <span class="guide-recipe-icon">${renderItemIcon(id)}</span>
+          <span class="guide-recipe-icon">${renderItemIcon(id, def.name)}</span>
           <span>+</span>
-          <span class="guide-recipe-icon">${uiIcon(def.evoPassive)}</span>
+          <span class="guide-recipe-icon">${renderItemIcon(def.evoPassive, PASSIVES[def.evoPassive].name)}</span>
           <span class="guide-recipe-evo">${def.evoName}</span>
         </div>
       `;
@@ -231,7 +235,7 @@ function renderHud(hud: HudSnapshot): void {
         const def = PASSIVES[p.id];
         return `
           <div class="passive-mini" style="background:${def.badgeBg}" title="${def.name} Lv.${p.level}">
-            ${uiIcon(p.id)}
+            ${renderItemIcon(p.id, def.name)}
             <span class="passive-mini-lv">${p.level}</span>
           </div>
         `;
@@ -245,6 +249,21 @@ function renderHud(hud: HudSnapshot): void {
     bossHpFillEl.style.width = `${Math.max(0, (hud.boss.hp / hud.boss.maxHp) * 100).toFixed(1)}%`;
   } else {
     bossBannerEl.classList.add('hidden');
+  }
+
+  // Zoomies Fever energy capsule
+  const isFever = hud.zoomiesTimeLeft > 0;
+  zoomiesHudEl.classList.toggle('is-fever', isFever);
+  if (isFever) {
+    const remPct = Math.max(0, Math.min(100, (hud.zoomiesTimeLeft / hud.zoomiesDuration) * 100));
+    zoomiesFillEl.style.width = `${remPct.toFixed(1)}%`;
+    zoomiesTextEl.textContent = '橘猫疯跑无敌中！';
+    zoomiesPctEl.textContent = `${hud.zoomiesTimeLeft.toFixed(1)}s`;
+  } else {
+    const chg = Math.max(0, Math.min(100, Math.round(hud.zoomiesCharge)));
+    zoomiesFillEl.style.width = `${chg}%`;
+    zoomiesTextEl.textContent = chg >= 80 ? '开心值快满啦！' : '橘猫开心值';
+    zoomiesPctEl.textContent = `${chg}%`;
   }
 }
 
@@ -263,11 +282,11 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
       recipeHtml = `
         <div class="evo-recipe-strip">
           <span class="recipe-chip ${h.activeOwned ? 'owned' : ''}">
-            <span class="recipe-chip-icon">${renderItemIcon(h.activeId)}</span>${aDef.shortName}
+            <span class="recipe-chip-icon">${renderItemIcon(h.activeId, aDef.name)}</span>${aDef.shortName}
           </span>
           <span>+</span>
           <span class="recipe-chip ${h.passiveOwned ? 'owned' : ''}">
-            <span class="recipe-chip-icon">${uiIcon(h.passiveId)}</span>${pDef.shortName}
+            <span class="recipe-chip-icon">${renderItemIcon(h.passiveId, pDef.name)}</span>${pDef.shortName}
           </span>
           <span class="recipe-result">→ ${h.evoName}</span>
         </div>
@@ -446,6 +465,8 @@ window.addEventListener('keydown', (e) => {
     }
   } else if (e.code === 'KeyL') {
     engine.debugForceLevelUp();
+  } else if (e.code === 'KeyZ') {
+    engine.debugTriggerZoomies();
   }
 });
 window.addEventListener('keyup', (e) => {
