@@ -977,3 +977,76 @@ export function createStorybookAssets(): StorybookAssets {
     }
   };
 }
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.src = src;
+  });
+}
+
+function imageToSpriteEntry(img: HTMLImageElement, logicalMax: number, withFlash: boolean): SpriteEntry {
+  const [c, ctx] = createCanvas(img.naturalWidth, img.naturalHeight);
+  ctx.drawImage(img, 0, 0);
+  const scale = logicalMax / Math.max(img.naturalWidth, img.naturalHeight);
+  const w = Math.round(img.naturalWidth * scale);
+  const h = Math.round(img.naturalHeight * scale);
+  return {
+    canvas: c,
+    flashCanvas: withFlash ? makeWhiteFlash(c) : undefined,
+    w,
+    h
+  };
+}
+
+/**
+ * Loads high-craft 2x Retina B+ hand-painted WebP sprites from ./sprites/ and hot-swaps them
+ * into the live assets object (with automatic pure-white hit-flash silhouette generation).
+ */
+export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<void> {
+  const jobs: Array<Promise<void>> = [
+    loadImage('./sprites/cat_hero.webp')
+      .then((img) => {
+        assets.catHero = imageToSpriteEntry(img, 86, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/puppy.webp')
+      .then((img) => {
+        assets.puppy = imageToSpriteEntry(img, 64, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/puppy_evo.webp')
+      .then((img) => {
+        assets.puppyEvo = imageToSpriteEntry(img, 70, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/mushroom.webp')
+      .then((img) => {
+        assets.mushroom = imageToSpriteEntry(img, 58, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/bunny.webp')
+      .then((img) => {
+        assets.bunny = imageToSpriteEntry(img, 56, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/boss_shroom.webp')
+      .then((img) => {
+        assets.bossShroom = imageToSpriteEntry(img, 146, true);
+        assets.chonkMushroom = imageToSpriteEntry(img, 84, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/meadow_tile.webp')
+      .then((img) => {
+        const [c, ctx] = createCanvas(img.naturalWidth, img.naturalHeight);
+        ctx.drawImage(img, 0, 0);
+        assets.meadowTile = c;
+      })
+      .catch(() => {})
+  ];
+
+  await Promise.all(jobs);
+}

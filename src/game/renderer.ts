@@ -396,7 +396,7 @@ export class StorybookRenderer {
 
             ctx.translate(0, -hop);
             if (tangentX < 0) ctx.scale(-1, 1);
-            ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2);
+            ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
             ctx.restore();
           }
         });
@@ -434,7 +434,7 @@ export class StorybookRenderer {
     ctx.rotate(tilt);
     if (p.facing < 0) ctx.scale(-1, 1);
 
-    ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2 - 12);
+    ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2 - 12, spr.w, spr.h);
     ctx.restore();
   }
 
@@ -518,7 +518,7 @@ export class StorybookRenderer {
     ctx.scale(e.facing * sx, sy);
 
     const img = e.hitFlash > 0 && spr.flashCanvas ? spr.flashCanvas : spr.canvas;
-    ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 6);
+    ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 6, spr.w, spr.h);
     ctx.restore();
 
     // Mini HP bar for Elite enemies

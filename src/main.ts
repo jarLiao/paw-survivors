@@ -2,7 +2,7 @@ import './style.css';
 import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES } from './game/config';
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
-import { createStorybookAssets } from './game/storybookArt';
+import { createStorybookAssets, loadHandPaintedSprites } from './game/storybookArt';
 import { HudSnapshot, UpgradeChoice } from './game/types';
 import { uiIcon, UiIconName } from './game/uiIcons';
 
@@ -105,6 +105,7 @@ function initStaticIcons(): void {
 initStaticIcons();
 
 const assets = createStorybookAssets();
+void loadHandPaintedSprites(assets);
 const renderer = new StorybookRenderer(assets);
 
 let toastTimeout: number | null = null;
