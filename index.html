@@ -7,132 +7,180 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#7cb853" />
-    <title>萌宠大乱斗 · 绘本割草原型</title>
+    <title>萌宠魔法草坪 · 绘本割草肉鸽</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=ZCOOL+KuaiLe&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="app">
       <div class="stage-frame">
         <canvas id="game-canvas"></canvas>
 
-        <!-- 顶部 B+ 暖木手绘 HUD -->
+        <!-- 顶部 B+ 暖木雕手绘 HUD -->
         <div id="hud" class="hud hidden">
-          <div class="xp-wood-bar">
-            <div class="xp-fill-track">
-              <div id="xp-fill" class="xp-fill"></div>
+          <div class="xp-wood-shell">
+            <span id="xp-leaf-l" class="xp-leaf xp-leaf-l"></span>
+            <span id="xp-leaf-r" class="xp-leaf xp-leaf-r"></span>
+            <div class="xp-wood-bar">
+              <div class="xp-level-crest" id="level-text">Lv.1</div>
+              <div class="xp-fill-track">
+                <div id="xp-fill" class="xp-fill"></div>
+              </div>
             </div>
-            <div class="xp-level-pill" id="level-text">Lv.1</div>
+            <!-- 吊挂式羊皮纸计时牌 -->
+            <div class="timer-plaque" id="timer-text">00:00</div>
           </div>
 
           <div class="hud-subrow">
-            <div class="skill-badges" id="skill-badges"></div>
+            <div class="hud-left-stack">
+              <div class="skill-badges" id="skill-badges"></div>
+              <div class="passive-badges" id="passive-badges"></div>
+            </div>
 
-            <div class="timer-tag" id="timer-text">00:00</div>
-
-            <div class="stats-pill">
-              <span class="stat-item" title="生命值" id="hp-hearts"></span>
-              <span class="stat-kills" id="kills-text">🐾 0</span>
-              <button id="mute-btn" class="icon-btn" title="音效开关" aria-label="音效开关">🔊</button>
-              <button id="pause-btn" class="icon-btn" title="暂停" aria-label="暂停">⏸</button>
+            <div class="hud-right-controls">
+              <div class="kills-plaque" title="击败小怪">
+                <span id="kills-icon"></span>
+                <span id="kills-text" class="tabular-num">0</span>
+              </div>
+              <button id="mute-btn" class="wood-circle-btn" title="音效开关" aria-label="音效开关"></button>
+              <button id="pause-btn" class="wood-circle-btn" title="暂停" aria-label="暂停"></button>
             </div>
           </div>
 
-          <!-- Boss 警告条 -->
+          <!-- Boss 皇冠红丝带血条 -->
           <div id="boss-banner" class="boss-banner hidden">
-            <div class="boss-name" id="boss-name">巨型暴躁菇王</div>
+            <div class="boss-title-row">
+              <span id="boss-crown-icon"></span>
+              <span class="boss-name" id="boss-name">巨型暴躁菇王</span>
+            </div>
             <div class="boss-hp-track">
               <div id="boss-hp-fill" class="boss-hp-fill"></div>
             </div>
           </div>
 
-          <!-- 突发事件提示条 -->
-          <div id="toast-banner" class="toast-banner hidden"></div>
-        </div>
-
-        <!-- 标题/开始覆盖层 -->
-        <div id="start-overlay" class="overlay">
-          <div class="storybook-card start-card">
-            <div class="ribbon-badge">方案 B+ · 鲜艳明快绘本风 MVP</div>
-            <h1 class="game-title">萌宠魔法草坪</h1>
-            <p class="game-subtitle">单手划屏走位 · 动物特效自动释放 · 5分钟爽感割草</p>
-
-            <div class="preview-skills">
-              <div class="preview-chip chip-pink">🐾 猫爪肉垫斩</div>
-              <div class="preview-chip chip-gold">🐻 黄金熊掌波</div>
-              <div class="preview-chip chip-cyan">🐶 旋风骨头犬</div>
-              <div class="preview-chip chip-orange">🥕 分裂胡萝卜</div>
-            </div>
-
-            <button id="start-btn" class="wood-btn primary-btn">开始割草冒险</button>
-            <p class="controls-hint">手机：单指拖动摇杆 ｜ 电脑：WASD / 方向键 / 鼠标拖拽</p>
+          <!-- 羊皮纸事件卷轴横幅 -->
+          <div id="toast-banner" class="toast-scroll hidden">
+            <span id="toast-icon" class="toast-icon"></span>
+            <span id="toast-text"></span>
           </div>
         </div>
 
-        <!-- 升级三选一羊皮纸弹窗 -->
+        <!-- 开放式实景标题页（不遮挡中央小橘猫与奔跑小狗！） -->
+        <div id="start-overlay" class="title-stage">
+          <div class="title-signboard">
+            <div class="sign-cat-ears" aria-hidden="true">
+              <span class="cat-ear ear-l"></span>
+              <span class="cat-ear ear-r"></span>
+            </div>
+            <div class="sign-wood-plaque">
+              <span id="title-leaf-l" class="sign-leaf sign-leaf-l"></span>
+              <span id="title-leaf-r" class="sign-leaf sign-leaf-r"></span>
+              <h1 class="game-title">萌宠魔法草坪</h1>
+            </div>
+            <div class="sign-ribbon-sub">单手划屏割草 · 召唤四大动物特效</div>
+          </div>
+
+          <div class="title-bottom-dock">
+            <div class="title-skill-showcase" id="title-skill-showcase"></div>
+            <button id="start-btn" class="wood-cta-btn">
+              <span id="start-play-icon"></span>
+              <span>开始割草冒险</span>
+            </button>
+            <p class="title-hint">手机单指划屏移动 · 电脑 WASD 或鼠标拖拽</p>
+          </div>
+        </div>
+
+        <!-- 升级三选一 · 绘本祝福抽卡弹窗 -->
         <div id="levelup-overlay" class="overlay hidden">
-          <div class="storybook-card levelup-card">
-            <div class="levelup-header">
-              <span class="sparkle-icon">✨</span>
-              <h2 id="levelup-title">升级啦！选择一项萌宠祝福</h2>
-              <span class="sparkle-icon">✨</span>
+          <div class="parchment-modal levelup-modal">
+            <div class="modal-scroll-header">
+              <span id="levelup-sparkle-l" class="header-ornament"></span>
+              <h2 id="levelup-title">Lv.2 挑选一份萌宠祝福</h2>
+              <span id="levelup-sparkle-r" class="header-ornament"></span>
             </div>
             <div id="upgrade-cards" class="upgrade-cards"></div>
+            <div class="levelup-footer">
+              <button id="reroll-btn" class="wood-pill-btn">
+                <span id="reroll-icon"></span>
+                <span id="reroll-label">换一批祝福（剩 2 次）</span>
+              </button>
+            </div>
           </div>
         </div>
 
         <!-- 暂停弹窗 -->
         <div id="pause-overlay" class="overlay hidden">
-          <div class="storybook-card small-card">
-            <h2 class="modal-title">暂停休息中</h2>
-            <p class="modal-desc">小橘猫正在草坪上打了个哈欠～</p>
+          <div class="parchment-modal compact-modal">
+            <div class="modal-emblem" id="pause-emblem"></div>
+            <h2 class="modal-heading">小憩片刻</h2>
+            <p class="modal-sub">小橘猫正在阳光草坪上伸懒腰</p>
             <div class="modal-actions">
-              <button id="resume-btn" class="wood-btn primary-btn">继续冒险</button>
-              <button id="restart-pause-btn" class="wood-btn secondary-btn">重新开始</button>
+              <button id="resume-btn" class="wood-cta-btn small-cta">继续冒险</button>
+              <button id="restart-pause-btn" class="wood-secondary-btn">重新开局</button>
             </div>
           </div>
         </div>
 
-        <!-- 结算弹窗（胜利 / 失败） -->
+        <!-- 结算页 · 草坪冒险手账（含萌宠伤害贡献榜） -->
         <div id="gameover-overlay" class="overlay hidden">
-          <div class="storybook-card small-card">
-            <div id="result-badge" class="ribbon-badge">冒险结束</div>
-            <h2 id="result-title" class="modal-title">草坪守护成功！</h2>
-            <div class="result-grid">
-              <div class="result-box">
-                <div class="result-label">存活时间</div>
-                <div id="res-time" class="result-val">00:00</div>
+          <div class="parchment-modal journal-modal">
+            <div class="journal-header">
+              <div class="journal-seal" id="result-seal"></div>
+              <h2 id="result-title" class="modal-heading">草坪守护成功！</h2>
+              <p id="result-sub" class="journal-subtitle">今日份阳光草坪冒险手账已记录</p>
+            </div>
+
+            <div class="journal-stats-strip">
+              <div class="j-stat">
+                <span class="j-stat-val tabular-num" id="res-time">00:00</span>
+                <span class="j-stat-label">存活时间</span>
               </div>
-              <div class="result-box">
-                <div class="result-label">击败小怪</div>
-                <div id="res-kills" class="result-val">0</div>
+              <div class="j-stat">
+                <span class="j-stat-val tabular-num" id="res-kills">0</span>
+                <span class="j-stat-label">击败小怪</span>
               </div>
-              <div class="result-box">
-                <div class="result-label">达成等级</div>
-                <div id="res-level" class="result-val">Lv.1</div>
+              <div class="j-stat">
+                <span class="j-stat-val tabular-num" id="res-level">Lv.1</span>
+                <span class="j-stat-label">达成等级</span>
               </div>
-              <div class="result-box">
-                <div class="result-label">最高连击</div>
-                <div id="res-evo" class="result-val">0</div>
+              <div class="j-stat">
+                <span class="j-stat-val tabular-num" id="res-evo">0</span>
+                <span class="j-stat-label">觉醒超武</span>
               </div>
             </div>
-            <button id="restart-btn" class="wood-btn primary-btn">再来一局！</button>
+
+            <div class="journal-damage-section">
+              <div class="journal-section-title">萌宠伤害贡献榜</div>
+              <div id="damage-bars" class="damage-bars"></div>
+            </div>
+
+            <button id="restart-btn" class="wood-cta-btn small-cta">再来一局！</button>
           </div>
         </div>
       </div>
 
-      <!-- PC 宽屏旁侧操作提示（移动端自动隐藏） -->
-      <aside class="pc-side-tip">
-        <h3>🌿 方案 B+ 试玩指南</h3>
-        <ul>
-          <li><strong>移动</strong>：WASD / 方向键 / 鼠标按住拖拽</li>
-          <li><strong>升级</strong>：拾取宝石升级，凑齐 Lv.5 技能 + 对应被动触发 <b>超武觉醒</b>！</li>
-          <li><strong>4 大超武组合</strong>：
-            <br />🐾 猫爪 + 攻速 = <b>九尾星光猫爪</b>
-            <br />🐻 熊掌 + 范围 = <b>蜂蜜泰坦地震</b>
-            <br />🐶 骨头犬 + 移速 = <b>柴犬彩虹漂移</b>
-            <br />🥕 胡萝卜 + 数量 = <b>兔兔萝卜陨石雨</b>
-          </li>
-          <li><strong>快捷测试</strong>：按 <code>Space</code> 暂停，按 <code>L</code> 快速升一级体验满级特效！</li>
-        </ul>
+      <!-- PC 宽屏旁侧《草坪冒险图鉴》 -->
+      <aside class="pc-field-guide">
+        <div class="guide-header">
+          <span id="guide-icon"></span>
+          <h3>草坪冒险图鉴</h3>
+        </div>
+        <div class="guide-block">
+          <div class="guide-label">操作方式</div>
+          <p>WASD / 方向键 / 鼠标按住拖拽移动，技能自动施放。</p>
+        </div>
+        <div class="guide-block">
+          <div class="guide-label">四大超武合成配方</div>
+          <div id="guide-recipes" class="guide-recipes"></div>
+        </div>
+        <div class="guide-block guide-shortcuts">
+          <div class="guide-label">快捷试玩键</div>
+          <p><kbd>Space</kbd> 暂停 ｜ <kbd>L</kbd> 一键升级试超武</p>
+        </div>
       </aside>
     </div>
     <script type="module" src="/src/main.ts"></script>

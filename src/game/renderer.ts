@@ -38,6 +38,9 @@ export class StorybookRenderer {
     // 4. Y-sorted Characters (Enemies + Hero + Orbiting Puppies) for crisp storybook depth
     this.drawCharactersSorted(ctx, engine, camX, camY, w, h);
 
+    // 4.5 Hero underfoot HP bar drawn above enemy sprites so swarms never occlude it
+    this.drawHeroHpBar(ctx, engine);
+
     // 5. Overhead Luminous Animal VFX: Pink Cat-Paw Slashes, Carrots, Bones, Yarn Balls
     this.drawCatClawVfx(ctx, engine);
     this.drawProjectiles(ctx, engine);
@@ -435,6 +438,51 @@ export class StorybookRenderer {
     ctx.restore();
   }
 
+  private drawHeroHpBar(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    if (engine.mode !== 'playing' && engine.mode !== 'levelup' && engine.mode !== 'paused') return;
+    const p = engine.player;
+    const fullHp = p.hp >= p.maxHp;
+    const barAlpha = fullHp && engine.hpBarHighlightTimer <= 0 ? 0.56 : 1;
+    const bw = 48;
+    const bh = 7;
+    const bx = p.x - bw / 2;
+    const by = p.y + 30;
+    const pct = Math.max(0, p.hp / p.maxHp);
+
+    ctx.save();
+    ctx.globalAlpha = barAlpha;
+    ctx.fillStyle = '#4b2d1b';
+    ctx.beginPath();
+    ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 5);
+    ctx.fill();
+
+    ctx.fillStyle = '#6c3b29';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 3.5);
+    ctx.fill();
+
+    if (pct > 0) {
+      const hpColor = pct > 0.5 ? '#58db6d' : pct > 0.25 ? '#ffc940' : '#ff5268';
+      ctx.fillStyle = hpColor;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw * pct, bh, 3.5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fillRect(bx + 2, by + 1, Math.max(0, bw * pct - 4), 2);
+    }
+
+    ctx.strokeStyle = 'rgba(75, 45, 27, 0.55)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < p.maxHp; i++) {
+      const sx = bx + (bw * i) / p.maxHp;
+      ctx.beginPath();
+      ctx.moveTo(sx, by);
+      ctx.lineTo(sx, by + bh);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy): void {
     const spr =
       e.kind === 'mushroom'
@@ -559,7 +607,7 @@ export class StorybookRenderer {
       const alpha = Math.min(1, (f.life / f.maxLife) * 1.6);
       const pop = f.life > f.maxLife * 0.8 ? 1.22 : 1;
       ctx.globalAlpha = Math.max(0, alpha);
-      ctx.font = `900 ${Math.round(18 * f.scale * pop)}px "Nunito", "PingFang SC", "Microsoft YaHei", sans-serif`;
+      ctx.font = `700 ${Math.round(19 * f.scale * pop)}px "Fredoka", "ZCOOL KuaiLe", "PingFang SC", sans-serif`;
       ctx.lineWidth = 4.2;
       ctx.strokeStyle = f.stroke;
       ctx.strokeText(f.text, f.x, f.y);

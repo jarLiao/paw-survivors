@@ -4,6 +4,7 @@ export type PassiveId = 'haste' | 'area' | 'swift' | 'multishot' | 'magnet';
 export interface ActiveSkillDef {
   id: ActiveSkillId;
   name: string;
+  shortName: string;
   evoName: string;
   evoPassive: PassiveId;
   iconKey: ActiveSkillId;
@@ -17,10 +18,20 @@ export interface ActiveSkillDef {
 export interface PassiveDef {
   id: PassiveId;
   name: string;
-  emoji: string;
+  shortName: string;
+  evoFor: ActiveSkillId | null;
   accent: string;
+  badgeBg: string;
   desc: string;
   maxLevel: number;
+}
+
+export interface EvoFormulaHint {
+  activeId: ActiveSkillId;
+  passiveId: PassiveId;
+  activeOwned: boolean;
+  passiveOwned: boolean;
+  evoName: string;
 }
 
 export interface UpgradeChoice {
@@ -30,10 +41,11 @@ export interface UpgradeChoice {
   subtitle: string;
   description: string;
   accent: string;
+  badgeBg: string;
   badgeText: string;
-  iconKey?: ActiveSkillId;
-  emoji?: string;
+  iconKey: ActiveSkillId | PassiveId | 'snack';
   isEvo?: boolean;
+  evoHint?: EvoFormulaHint;
 }
 
 export type EnemyKind = 'mushroom' | 'bunny' | 'chonk_mushroom' | 'boss_shroom';
@@ -53,9 +65,9 @@ export interface Enemy {
   damage: number;
   xpValue: number;
   hitFlash: number;
-  squash: number; // >0 compresses Y and widens X for jelly bounce
+  squash: number;
   animPhase: number;
-  facing: number; // 1 right, -1 left
+  facing: number;
   slowTimer: number;
   knockVx: number;
   knockVy: number;
@@ -66,6 +78,7 @@ export interface Enemy {
 export interface Projectile {
   active: boolean;
   kind: 'carrot' | 'mini_carrot' | 'bone' | 'yarn_ball';
+  sourceSkill: ActiveSkillId;
   x: number;
   y: number;
   vx: number;
@@ -80,7 +93,6 @@ export interface Projectile {
   crit: boolean;
   splitCount: number;
   hitIds: Set<number>;
-  // For bone boomerang
   returnToPlayer?: boolean;
   age: number;
 }
@@ -159,11 +171,17 @@ export interface HudSnapshot {
   maxHp: number;
   kills: number;
   evoCount: number;
+  rerollsLeft: number;
   skills: Array<{
     id: ActiveSkillId;
     level: number;
     evolved: boolean;
     accent: string;
+    damage: number;
+  }>;
+  passives: Array<{
+    id: PassiveId;
+    level: number;
   }>;
   boss: {
     name: string;

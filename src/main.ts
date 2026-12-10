@@ -1,9 +1,10 @@
 import './style.css';
-import { ACTIVE_SKILLS } from './game/config';
+import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES } from './game/config';
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
 import { createStorybookAssets } from './game/storybookArt';
 import { HudSnapshot, UpgradeChoice } from './game/types';
+import { uiIcon, UiIconName } from './game/uiIcons';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -13,8 +14,8 @@ const hudEl = document.getElementById('hud')!;
 const xpFillEl = document.getElementById('xp-fill')!;
 const levelTextEl = document.getElementById('level-text')!;
 const skillBadgesEl = document.getElementById('skill-badges')!;
+const passiveBadgesEl = document.getElementById('passive-badges')!;
 const timerTextEl = document.getElementById('timer-text')!;
-const hpHeartsEl = document.getElementById('hp-hearts')!;
 const killsTextEl = document.getElementById('kills-text')!;
 const muteBtn = document.getElementById('mute-btn')!;
 const pauseBtn = document.getElementById('pause-btn')!;
@@ -22,25 +23,86 @@ const bossBannerEl = document.getElementById('boss-banner')!;
 const bossNameEl = document.getElementById('boss-name')!;
 const bossHpFillEl = document.getElementById('boss-hp-fill')!;
 const toastBannerEl = document.getElementById('toast-banner')!;
+const toastIconEl = document.getElementById('toast-icon')!;
+const toastTextEl = document.getElementById('toast-text')!;
 
-// Overlays
+// Overlays & controls
 const startOverlay = document.getElementById('start-overlay')!;
 const levelupOverlay = document.getElementById('levelup-overlay')!;
 const levelupTitleEl = document.getElementById('levelup-title')!;
 const upgradeCardsEl = document.getElementById('upgrade-cards')!;
+const rerollBtn = document.getElementById('reroll-btn') as HTMLButtonElement;
+const rerollLabelEl = document.getElementById('reroll-label')!;
 const pauseOverlay = document.getElementById('pause-overlay')!;
 const gameoverOverlay = document.getElementById('gameover-overlay')!;
-const resultBadgeEl = document.getElementById('result-badge')!;
+const resultSealEl = document.getElementById('result-seal')!;
 const resultTitleEl = document.getElementById('result-title')!;
+const resultSubEl = document.getElementById('result-sub')!;
 const resTimeEl = document.getElementById('res-time')!;
 const resKillsEl = document.getElementById('res-kills')!;
 const resLevelEl = document.getElementById('res-level')!;
 const resEvoEl = document.getElementById('res-evo')!;
+const damageBarsEl = document.getElementById('damage-bars')!;
 
 const startBtn = document.getElementById('start-btn')!;
 const resumeBtn = document.getElementById('resume-btn')!;
 const restartPauseBtn = document.getElementById('restart-pause-btn')!;
 const restartBtn = document.getElementById('restart-btn')!;
+
+// Mount all static hand-drawn SVG ornaments & icons (zero system emoji!)
+function initStaticIcons(): void {
+  const mount = (id: string, name: UiIconName) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = uiIcon(name);
+  };
+
+  mount('xp-leaf-l', 'leaf_left');
+  mount('xp-leaf-r', 'leaf_right');
+  mount('title-leaf-l', 'leaf_left');
+  mount('title-leaf-r', 'leaf_right');
+  mount('kills-icon', 'kills');
+  mount('boss-crown-icon', 'crown');
+  mount('start-play-icon', 'play');
+  mount('levelup-sparkle-l', 'sparkle');
+  mount('levelup-sparkle-r', 'sparkle');
+  mount('reroll-icon', 'reroll');
+  mount('pause-emblem', 'cat_claw');
+  mount('guide-icon', 'sparkle');
+
+  muteBtn.innerHTML = uiIcon('sound_on');
+  pauseBtn.innerHTML = uiIcon('pause');
+
+  // Title bottom 4-animal emblem strip
+  const showcaseEl = document.getElementById('title-skill-showcase');
+  if (showcaseEl) {
+    showcaseEl.innerHTML = ACTIVE_SKILL_ORDER.map((id) => {
+      const def = ACTIVE_SKILLS[id];
+      return `
+        <div class="title-pet-pill">
+          <div class="title-pet-circle" style="background:${def.badgeBg}">${uiIcon(id)}</div>
+          <span class="title-pet-name">${def.shortName}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // PC field guide recipes
+  const recipesEl = document.getElementById('guide-recipes');
+  if (recipesEl) {
+    recipesEl.innerHTML = ACTIVE_SKILL_ORDER.map((id) => {
+      const def = ACTIVE_SKILLS[id];
+      return `
+        <div class="guide-recipe-row">
+          <span class="guide-recipe-icon">${uiIcon(id)}</span>
+          <span>+</span>
+          <span class="guide-recipe-icon">${uiIcon(def.evoPassive)}</span>
+          <span class="guide-recipe-evo">${def.evoName}</span>
+        </div>
+      `;
+    }).join('');
+  }
+}
+initStaticIcons();
 
 const assets = createStorybookAssets();
 const renderer = new StorybookRenderer(assets);
@@ -54,8 +116,9 @@ function formatTime(sec: number): string {
   return `${mm}:${ss}`;
 }
 
-function showToast(msg: string): void {
-  toastBannerEl.textContent = msg;
+function showToast(msg: string, icon: UiIconName): void {
+  toastIconEl.innerHTML = uiIcon(icon);
+  toastTextEl.textContent = msg;
   toastBannerEl.classList.remove('hidden');
   if (toastTimeout !== null) window.clearTimeout(toastTimeout);
   toastTimeout = window.setTimeout(() => {
@@ -68,10 +131,7 @@ function renderHud(hud: HudSnapshot): void {
   xpFillEl.style.width = `${pct.toFixed(1)}%`;
   levelTextEl.textContent = `Lv.${hud.level}`;
   timerTextEl.textContent = formatTime(hud.timeSec);
-  killsTextEl.textContent = `🐾 ${hud.kills}`;
-
-  // Compact crisp HP pill (prevents multi-row wrapping on narrow 9:16 portrait screens)
-  hpHeartsEl.textContent = `❤️ ${hud.hp}/${hud.maxHp}`;
+  killsTextEl.textContent = String(hud.kills);
 
   // 4 Storybook circular animal badges
   skillBadgesEl.innerHTML = hud.skills
@@ -80,11 +140,24 @@ function renderHud(hud: HudSnapshot): void {
       const cls = ['skill-badge', sk.level === 0 ? 'locked' : '', sk.evolved ? 'evolved' : '']
         .filter(Boolean)
         .join(' ');
-      const pip = sk.evolved ? '★' : sk.level > 0 ? String(sk.level) : '';
+      const pip = sk.evolved ? 'MAX' : sk.level > 0 ? String(sk.level) : '';
       return `
         <div class="${cls}" style="background:${def.badgeBg}" title="${sk.evolved ? def.evoName : def.name}">
-          <img src="${assets.badgeIcons[sk.id]}" alt="${def.name}" />
+          ${uiIcon(sk.id)}
           ${pip ? `<span class="skill-lv-pip">${pip}</span>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+
+  // Miniature owned passives row
+  passiveBadgesEl.innerHTML = hud.passives
+    .map((p) => {
+      const def = PASSIVES[p.id];
+      return `
+        <div class="passive-mini" style="background:${def.badgeBg}" title="${def.name} Lv.${p.level}">
+          ${uiIcon(p.id)}
+          <span class="passive-mini-lv">${p.level}</span>
         </div>
       `;
     })
@@ -99,31 +172,49 @@ function renderHud(hud: HudSnapshot): void {
   }
 }
 
-function showLevelUpModal(choices: UpgradeChoice[], level: number): void {
-  levelupTitleEl.textContent = `Lv.${level} 升级啦！选择一项萌宠祝福`;
+function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void {
   upgradeCardsEl.innerHTML = '';
 
   choices.forEach((choice) => {
     const btn = document.createElement('button');
     btn.className = `upgrade-option ${choice.isEvo ? 'evo-option' : ''}`;
-    const iconHtml = choice.iconKey
-      ? `<img src="${assets.badgeIcons[choice.iconKey]}" alt="${choice.title}" />`
-      : `<span>${choice.emoji ?? '✨'}</span>`;
 
-    const bgColor = choice.iconKey ? ACTIVE_SKILLS[choice.iconKey].badgeBg : '#fff2cc';
-    btn.innerHTML = `
-      <div class="upgrade-icon-circle" style="background:${bgColor}">
-        ${iconHtml}
-      </div>
-      <div class="upgrade-meta">
-        <div class="upgrade-top-line">
-          <span class="upgrade-title">${choice.title}</span>
-          <span class="upgrade-pill" style="background:${choice.accent}">${choice.badgeText}</span>
+    let recipeHtml = '';
+    if (choice.evoHint) {
+      const h = choice.evoHint;
+      const aDef = ACTIVE_SKILLS[h.activeId];
+      const pDef = PASSIVES[h.passiveId];
+      recipeHtml = `
+        <div class="evo-recipe-strip">
+          <span class="recipe-chip ${h.activeOwned ? 'owned' : ''}">
+            <span class="recipe-chip-icon">${uiIcon(h.activeId)}</span>${aDef.shortName}
+          </span>
+          <span>+</span>
+          <span class="recipe-chip ${h.passiveOwned ? 'owned' : ''}">
+            <span class="recipe-chip-icon">${uiIcon(h.passiveId)}</span>${pDef.shortName}
+          </span>
+          <span class="recipe-result">→ ${h.evoName}</span>
         </div>
-        <div class="upgrade-sub">${choice.subtitle}</div>
-        <div class="upgrade-desc">${choice.description}</div>
+      `;
+    }
+
+    btn.innerHTML = `
+      <div class="upgrade-main-row">
+        <div class="upgrade-icon-circle" style="background:${choice.badgeBg}">
+          ${uiIcon(choice.iconKey)}
+        </div>
+        <div class="upgrade-meta">
+          <div class="upgrade-top-line">
+            <span class="upgrade-title">${choice.title}</span>
+            <span class="upgrade-pill" style="background:${choice.accent}">${choice.badgeText}</span>
+          </div>
+          <div class="upgrade-sub">${choice.subtitle}</div>
+          <div class="upgrade-desc">${choice.description}</div>
+        </div>
       </div>
+      ${recipeHtml}
     `;
+
     btn.addEventListener('click', () => {
       levelupOverlay.classList.add('hidden');
       engine.applyUpgrade(choice);
@@ -131,16 +222,60 @@ function showLevelUpModal(choices: UpgradeChoice[], level: number): void {
     upgradeCardsEl.appendChild(btn);
   });
 
+  rerollBtn.disabled = rerollsLeft <= 0;
+  rerollLabelEl.textContent =
+    rerollsLeft > 0 ? `换一批祝福（剩 ${rerollsLeft} 次）` : '本局刷新次数已用完';
+}
+
+function showLevelUpModal(choices: UpgradeChoice[], level: number, rerollsLeft: number): void {
+  levelupTitleEl.textContent = `Lv.${level} 挑选一份萌宠祝福`;
+  renderUpgradeCards(choices, rerollsLeft);
   levelupOverlay.classList.remove('hidden');
 }
 
 function showGameOver(victory: boolean, hud: HudSnapshot): void {
-  resultBadgeEl.textContent = victory ? '🏆 5分钟守护大胜利' : '🐾 冒险暂告一段落';
-  resultTitleEl.textContent = victory ? '草坪和平回来啦！' : '小橘猫累趴在草坪上啦';
+  resultSealEl.innerHTML = uiIcon(victory ? 'trophy' : 'cat_claw');
+  resultTitleEl.textContent = victory ? '草坪守护大胜利！' : '草坪冒险暂告段落';
+  resultSubEl.textContent = victory
+    ? '阳光草坪恢复和平啦，来看看萌宠们的战绩手账吧'
+    : '小橘猫打了个滚儿，歇会儿再来一局吧';
   resTimeEl.textContent = formatTime(hud.timeSec);
   resKillsEl.textContent = String(hud.kills);
   resLevelEl.textContent = `Lv.${hud.level}`;
   resEvoEl.textContent = `${hud.evoCount} 个`;
+
+  // Per-animal damage breakdown bar chart (sorted highest first)
+  const totalDmg = hud.skills.reduce((sum, s) => sum + s.damage, 0);
+  const sorted = [...hud.skills].sort((a, b) => b.damage - a.damage);
+  const maxDmg = Math.max(1, sorted[0]?.damage ?? 1);
+
+  damageBarsEl.innerHTML = sorted
+    .map((sk, idx) => {
+      const def = ACTIVE_SKILLS[sk.id];
+      const pct = totalDmg > 0 ? Math.round((sk.damage / totalDmg) * 100) : 0;
+      const barW = totalDmg > 0 ? Math.max(4, Math.round((sk.damage / maxDmg) * 100)) : 0;
+      const isMvp = idx === 0 && sk.damage > 0;
+      const labelName = sk.evolved ? def.evoName : def.name;
+      return `
+        <div class="dmg-row">
+          <div class="dmg-icon" style="background:${def.badgeBg}">${uiIcon(sk.id)}</div>
+          <div class="dmg-info">
+            <div class="dmg-top">
+              <span class="dmg-name">
+                ${labelName}
+                ${isMvp ? `<span class="mvp-crown" title="本局输出MVP">${uiIcon('crown')}</span>` : ''}
+              </span>
+              <span class="dmg-nums">${sk.damage.toLocaleString()} (${pct}%)</span>
+            </div>
+            <div class="dmg-track">
+              <div class="dmg-fill" style="width:${barW}%; background:${def.accent}"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
   gameoverOverlay.classList.remove('hidden');
 }
 
@@ -151,7 +286,6 @@ const engine = new GameEngine({
   onToast: showToast
 });
 
-// High-DPI logical 9:16 canvas scaling
 function resizeCanvas(): void {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(engine.viewW * dpr);
@@ -161,7 +295,6 @@ function resizeCanvas(): void {
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);
 
-// Pointer / Touch virtual paw-joystick anywhere on the canvas
 function clientToLogical(clientX: number, clientY: number): { x: number; y: number } {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -214,7 +347,6 @@ const releaseJoystick = (e: PointerEvent) => {
 canvas.addEventListener('pointerup', releaseJoystick);
 canvas.addEventListener('pointercancel', releaseJoystick);
 
-// Keyboard controls
 window.addEventListener('keydown', (e) => {
   engine.keys.add(e.code);
   if (e.code === 'Space') {
@@ -230,7 +362,6 @@ window.addEventListener('keyup', (e) => {
   engine.keys.delete(e.code);
 });
 
-// UI Button handlers
 function startGame(): void {
   startOverlay.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
@@ -254,12 +385,19 @@ restartBtn.addEventListener('click', startGame);
 restartPauseBtn.addEventListener('click', startGame);
 resumeBtn.addEventListener('click', togglePauseUI);
 pauseBtn.addEventListener('click', togglePauseUI);
-muteBtn.addEventListener('click', () => {
-  const muted = engine.sound.toggleMute();
-  muteBtn.textContent = muted ? '🔇' : '🔊';
+
+rerollBtn.addEventListener('click', () => {
+  const newChoices = engine.rerollLevelUpChoices();
+  if (newChoices) {
+    renderUpgradeCards(newChoices, engine.rerollsLeft);
+  }
 });
 
-// Main 60fps loop
+muteBtn.addEventListener('click', () => {
+  const muted = engine.sound.toggleMute();
+  muteBtn.innerHTML = uiIcon(muted ? 'sound_off' : 'sound_on');
+});
+
 let lastTs = performance.now();
 function loop(now: number): void {
   const dt = (now - lastTs) / 1000;

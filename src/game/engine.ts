@@ -1,5 +1,5 @@
 import { SoundFX } from './audio';
-import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, GAME_DURATION_SEC, PASSIVES } from './config';
+import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, GAME_DURATION_SEC, PASSIVES, PASSIVE_ORDER } from './config';
 import { SpatialHash } from './spatialHash';
 import {
   ActiveSkillId,
@@ -15,6 +15,7 @@ import {
   SparkleParticle,
   UpgradeChoice
 } from './types';
+import { UiIconName } from './uiIcons';
 
 export interface JoystickState {
   active: boolean;
@@ -37,9 +38,9 @@ export interface DogOrbitState {
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
-  onLevelUp: (choices: UpgradeChoice[], level: number) => void;
+  onLevelUp: (choices: UpgradeChoice[], level: number, rerollsLeft: number) => void;
   onGameOver: (victory: boolean, hud: HudSnapshot) => void;
-  onToast: (message: string) => void;
+  onToast: (message: string, icon: UiIconName) => void;
 }
 
 export class GameEngine {
@@ -56,8 +57,18 @@ export class GameEngine {
   timeSec = 0;
   kills = 0;
   evoCount = 0;
+  rerollsLeft = 2;
   screenShake = 0;
   screenFlash = 0;
+  hpBarHighlightTimer = 0;
+
+  // Per-animal damage stats for the Adventure Journal
+  damageBySkill: Record<ActiveSkillId, number> = {
+    cat_claw: 0,
+    bear_paw: 0,
+    dog_swirl: 0,
+    carrot_split: 0
+  };
 
   // Player state (world coordinates)
   player = {
@@ -144,6 +155,7 @@ export class GameEngine {
   private activeBoss: Enemy | null = null;
   private hudTimer = 0;
   private sparkleTrailTimer = 0;
+  private titleTime = 0;
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks;
@@ -182,6 +194,7 @@ export class GameEngine {
       this.projectiles.push({
         active: false,
         kind: 'carrot',
+        sourceSkill: 'carrot_split',
         x: 0,
         y: 0,
         vx: 0,
@@ -280,16 +293,32 @@ export class GameEngine {
     for (const s of this.particles) s.active = false;
   }
 
-  private setupTitleScene(): void {
+  setupTitleScene(): void {
     this.clearPools();
     this.mode = 'title';
     this.player.x = 0;
     this.player.y = 0;
-    // Ambient decorative mushrooms & bunnies around the sunlit meadow
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const dist = 140 + (i % 3) * 45;
+    this.player.facing = 1;
+    this.dogOrbit.count = 1;
+    this.dogOrbit.evolved = false;
+    this.dogOrbit.radius = 84;
+    this.dogOrbit.angle = 0.6;
+
+    // Lively outer ring of storybook mushrooms & bunnies in the sunny meadow
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.25;
+      const dist = 160 + (i % 2) * 32;
       this.spawnEnemyAt(i % 2 === 0 ? 'mushroom' : 'bunny', Math.cos(a) * dist, Math.sin(a) * dist, 1);
+    }
+    // A few glittering gems on the lawn
+    const gemSpots: Array<[number, number, ExpGem['tier']]> = [
+      [-115, -75, 'cyan'],
+      [120, -60, 'gold'],
+      [-95, 105, 'pink'],
+      [115, 95, 'cyan']
+    ];
+    for (const [gx, gy, tier] of gemSpots) {
+      this.spawnGem(gx, gy, 1, tier);
     }
   }
 
@@ -300,11 +329,20 @@ export class GameEngine {
     this.timeSec = 0;
     this.kills = 0;
     this.evoCount = 0;
+    this.rerollsLeft = 2;
     this.screenShake = 0;
     this.screenFlash = 0;
+    this.hpBarHighlightTimer = 0;
     this.eliteSpawnedAt.clear();
     this.bossSpawned = false;
     this.activeBoss = null;
+
+    this.damageBySkill = {
+      cat_claw: 0,
+      bear_paw: 0,
+      dog_swirl: 0,
+      carrot_split: 0
+    };
 
     this.player.x = 0;
     this.player.y = 0;
@@ -353,7 +391,7 @@ export class GameEngine {
       this.spawnEnemyAt('mushroom', Math.cos(a) * 230, Math.sin(a) * 230, 1);
     }
 
-    this.callbacks.onToast('🐾 萌宠魔法草坪开战！拾取宝石解锁 4 大动物特效');
+    this.callbacks.onToast('萌宠魔法草坪开战！收集宝石解锁四大动物特效', 'cat_claw');
     this.emitHud();
   }
 
@@ -370,6 +408,15 @@ export class GameEngine {
     if (this.mode !== 'playing') return;
     this.player.xp = this.player.xpNeeded;
     this.checkLevelUp();
+  }
+
+  rerollLevelUpChoices(): UpgradeChoice[] | null {
+    if (this.mode !== 'levelup' || this.rerollsLeft <= 0) return null;
+    this.rerollsLeft -= 1;
+    this.sound.playGem();
+    const choices = this.buildUpgradeChoices();
+    this.emitHud();
+    return choices;
   }
 
   // Computed multipliers
@@ -400,11 +447,31 @@ export class GameEngine {
     const safeDt = Math.min(dt, 0.05);
 
     if (this.mode === 'title') {
-      this.player.walkPhase += safeDt * 2.5;
+      this.titleTime += safeDt;
+      this.player.walkPhase += safeDt * 3.4;
+      this.dogOrbit.angle += safeDt * 2.1;
       for (const e of this.enemies) {
         if (!e.active) continue;
-        e.animPhase += safeDt * 3;
+        e.animPhase += safeDt * 4.5;
       }
+      for (const g of this.gems) {
+        if (!g.active) continue;
+        g.bobPhase += safeDt * 3.6;
+      }
+      if (Math.random() < 0.25) {
+        const a = this.dogOrbit.angle;
+        this.spawnParticle(
+          Math.cos(a) * this.dogOrbit.radius + (Math.random() - 0.5) * 10,
+          Math.sin(a) * this.dogOrbit.radius + (Math.random() - 0.5) * 10,
+          -Math.sin(a) * 20,
+          Math.cos(a) * 20,
+          4.5,
+          Math.random() > 0.5 ? '#80efff' : '#fff5a5',
+          0.42,
+          'star'
+        );
+      }
+      this.updateParticlesAndTexts(safeDt);
       return;
     }
 
@@ -413,6 +480,7 @@ export class GameEngine {
     this.timeSec += safeDt;
     if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - safeDt * 28);
     if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - safeDt * 2.6);
+    if (this.hpBarHighlightTimer > 0) this.hpBarHighlightTimer = Math.max(0, this.hpBarHighlightTimer - safeDt);
     if (this.player.invulnTimer > 0) this.player.invulnTimer = Math.max(0, this.player.invulnTimer - safeDt);
 
     this.updatePlayerMovement(safeDt);
@@ -426,7 +494,6 @@ export class GameEngine {
     this.updateGems(safeDt);
     this.updateParticlesAndTexts(safeDt);
 
-    // Victory check if boss died or survived full 5 minutes without boss
     if (this.bossSpawned && this.activeBoss && !this.activeBoss.active) {
       this.finishGame(true);
       return;
@@ -470,7 +537,6 @@ export class GameEngine {
     const moving = Math.hypot(ix, iy) > 0.08;
     this.player.walkPhase += dt * (moving ? 11 : 3.2);
 
-    // Subtle wand star trail when walking
     if (moving) {
       this.sparkleTrailTimer -= dt;
       if (this.sparkleTrailTimer <= 0) {
@@ -492,7 +558,6 @@ export class GameEngine {
   private updateSpawner(dt: number): void {
     const t = this.timeSec;
 
-    // 5-minute curated wave milestones
     const eliteTimes = [60, 130, 200];
     for (const et of eliteTimes) {
       if (t >= et && !this.eliteSpawnedAt.has(et)) {
@@ -501,21 +566,19 @@ export class GameEngine {
         const dist = 340;
         const scale = 1 + t / 120;
         this.spawnEnemyAt('chonk_mushroom', this.player.x + Math.cos(angle) * dist, this.player.y + Math.sin(angle) * dist, scale);
-        this.callbacks.onToast('👑 皇冠精英菇出没！击败必掉全屏磁铁与大量宝石');
+        this.callbacks.onToast('皇冠精英菇出没！击败必掉全屏磁铁与大量宝石', 'crown');
       }
     }
 
-    // Final Boss at 4:20 (260s) or 5:00 climax
     if (t >= GAME_DURATION_SEC - 40 && !this.bossSpawned) {
       this.bossSpawned = true;
       const boss = this.spawnEnemyAt('boss_shroom', this.player.x, this.player.y - 360, 1);
       this.activeBoss = boss;
       this.screenShake = 9;
-      this.callbacks.onToast('🔥 最终 Boss【巨型暴躁菇王】驾到！击败它守护草坪！');
+      this.callbacks.onToast('最终 Boss「巨型暴躁菇王」驾到！击败它守护草坪', 'crown');
       this.emitHud();
     }
 
-    // Dynamic spawn density scaling over 5 minutes
     const activeCount = this.countActiveEnemies();
     const maxAllowed = Math.min(210, Math.floor(24 + t * 0.72));
     const spawnInterval = Math.max(0.14, 0.85 - t * 0.0024);
@@ -628,7 +691,6 @@ export class GameEngine {
   private updateSkills(dt: number): void {
     const cdMult = this.getCooldownMult();
 
-    // 1. 猫爪肉垫斩 (Cat Claw Slash)
     if (this.activeLevels.cat_claw > 0) {
       this.skillTimers.cat_claw -= dt;
       if (this.skillTimers.cat_claw <= 0) {
@@ -640,7 +702,6 @@ export class GameEngine {
       }
     }
 
-    // 2. 黄金熊掌波 (Bear Paw Honey Stamp)
     if (this.activeLevels.bear_paw > 0) {
       this.skillTimers.bear_paw -= dt;
       if (this.skillTimers.bear_paw <= 0) {
@@ -652,7 +713,6 @@ export class GameEngine {
       }
     }
 
-    // 3. 分裂胡萝卜 (Splitting Carrot Missiles)
     if (this.activeLevels.carrot_split > 0) {
       this.skillTimers.carrot_split -= dt;
       if (this.skillTimers.carrot_split <= 0) {
@@ -664,7 +724,6 @@ export class GameEngine {
       }
     }
 
-    // 4. 旋风骨头犬 - 抛射发光骨头 (Dog Swirl Bone Throw)
     if (this.activeLevels.dog_swirl > 0) {
       this.skillTimers.dog_swirl -= dt;
       if (this.skillTimers.dog_swirl <= 0) {
@@ -714,7 +773,6 @@ export class GameEngine {
         vfx.clawCount = evo ? 4 : 3;
       }
 
-      // Hit enemies inside claw arc
       const hitRadius = radius * 0.76;
       const nearby = this.hash.query(cx, cy, hitRadius + 40);
       for (const e of nearby) {
@@ -722,11 +780,17 @@ export class GameEngine {
         const d = Math.hypot(e.x - cx, e.y - cy);
         if (d <= hitRadius + e.radius) {
           const isCrit = Math.random() < this.getCritChance();
-          this.damageEnemy(e, isCrit ? Math.round(dmg * 1.65) : dmg, isCrit, Math.cos(ang) * 120, Math.sin(ang) * 120);
+          this.damageEnemy(
+            e,
+            isCrit ? Math.round(dmg * 1.65) : dmg,
+            isCrit,
+            Math.cos(ang) * 120,
+            Math.sin(ang) * 120,
+            'cat_claw'
+          );
         }
       }
 
-      // Sparkles along claw
       for (let s = 0; s < (evo ? 8 : 5); s++) {
         const sa = ang + (Math.random() - 0.5) * 1.1;
         const sd = radius * (0.25 + Math.random() * 0.65);
@@ -743,12 +807,12 @@ export class GameEngine {
       }
     }
 
-    // Evolved Cat Claw bursts cute bouncing yarn balls!
     if (evo) {
       for (let i = 0; i < 3; i++) {
         const a = baseAngle + ((i - 1) * Math.PI) / 3;
         this.spawnProjectile({
           kind: 'yarn_ball',
+          sourceSkill: 'cat_claw',
           x: this.player.x,
           y: this.player.y,
           vx: Math.cos(a) * 320,
@@ -773,7 +837,6 @@ export class GameEngine {
     this.sound.playBearSlam();
     this.screenShake = Math.max(this.screenShake, evo ? 6.5 : 4.2);
 
-    // Gather candidate enemies within visible screen
     const visible: Enemy[] = [];
     for (const e of this.enemies) {
       if (!e.active) continue;
@@ -815,11 +878,10 @@ export class GameEngine {
           const push = d > 1 ? 160 / d : 0;
           e.slowTimer = Math.max(e.slowTimer, evo ? 2.6 : 1.6);
           const isCrit = Math.random() < this.getCritChance() * 0.8;
-          this.damageEnemy(e, isCrit ? Math.round(dmg * 1.5) : dmg, isCrit, dx * push, dy * push);
+          this.damageEnemy(e, isCrit ? Math.round(dmg * 1.5) : dmg, isCrit, dx * push, dy * push, 'bear_paw');
         }
       }
 
-      // Golden honey burst sparkles
       for (let s = 0; s < 10; s++) {
         const a = (s / 10) * Math.PI * 2 + Math.random() * 0.3;
         const spd = 65 + Math.random() * 75;
@@ -854,6 +916,7 @@ export class GameEngine {
       const a = baseAngle + offset;
       this.spawnProjectile({
         kind: 'carrot',
+        sourceSkill: 'carrot_split',
         x: this.player.x + Math.cos(a) * 18,
         y: this.player.y + Math.sin(a) * 18,
         vx: Math.cos(a) * speed,
@@ -879,6 +942,7 @@ export class GameEngine {
       const speed = evo ? 330 : 270;
       this.spawnProjectile({
         kind: 'bone',
+        sourceSkill: 'dog_swirl',
         x: dogX,
         y: dogY,
         vx: Math.cos(a) * speed,
@@ -907,7 +971,6 @@ export class GameEngine {
     const angSpeed = evo ? 4.4 : 2.8 + lv * 0.25;
     this.dogOrbit.angle += angSpeed * dt;
 
-    // Decay hit cooldowns
     for (const [eid, cd] of this.dogOrbit.hitCooldowns) {
       if (cd - dt <= 0) this.dogOrbit.hitCooldowns.delete(eid);
       else this.dogOrbit.hitCooldowns.set(eid, cd - dt);
@@ -919,7 +982,6 @@ export class GameEngine {
       const px = this.player.x + Math.cos(a) * this.dogOrbit.radius;
       const py = this.player.y + Math.sin(a) * this.dogOrbit.radius;
 
-      // Turquoise / rainbow wind sparkles behind puppy
       if (Math.random() < 0.45) {
         const colors = evo ? ['#ff78b4', '#ffd84d', '#54e0ff', '#9c7bff'] : ['#7ceeff', '#ffffff'];
         this.spawnParticle(
@@ -944,7 +1006,7 @@ export class GameEngine {
         if (d <= 28 + e.radius) {
           this.dogOrbit.hitCooldowns.set(e.id, 0.35);
           const push = d > 1 ? 150 / d : 0;
-          this.damageEnemy(e, dmg, false, dx * push, dy * push);
+          this.damageEnemy(e, dmg, false, dx * push, dy * push, 'dog_swirl');
         }
       }
     }
@@ -952,6 +1014,7 @@ export class GameEngine {
 
   private spawnProjectile(opts: {
     kind: Projectile['kind'];
+    sourceSkill: ActiveSkillId;
     x: number;
     y: number;
     vx: number;
@@ -968,6 +1031,7 @@ export class GameEngine {
     if (!p) return;
     p.active = true;
     p.kind = opts.kind;
+    p.sourceSkill = opts.sourceSkill;
     p.x = opts.x;
     p.y = opts.y;
     p.vx = opts.vx;
@@ -996,7 +1060,6 @@ export class GameEngine {
         continue;
       }
 
-      // Boomerang return curve for upgraded dog bones
       if (p.returnToPlayer && p.age > 0.42) {
         const dx = this.player.x - p.x;
         const dy = this.player.y - p.y;
@@ -1019,7 +1082,6 @@ export class GameEngine {
         p.angle = Math.atan2(p.vy, p.vx);
       }
 
-      // Fiery carrot sparkle tail
       if (p.kind === 'carrot' && Math.random() < 0.42) {
         this.spawnParticle(
           p.x - Math.cos(p.angle) * 14,
@@ -1042,9 +1104,8 @@ export class GameEngine {
           const finalDmg = p.crit ? Math.round(p.damage * 1.55) : p.damage;
           const kb = p.kind === 'bone' ? 140 : 65;
           const vlen = Math.hypot(p.vx, p.vy) || 1;
-          this.damageEnemy(e, finalDmg, p.crit, (p.vx / vlen) * kb, (p.vy / vlen) * kb);
+          this.damageEnemy(e, finalDmg, p.crit, (p.vx / vlen) * kb, (p.vy / vlen) * kb, p.sourceSkill);
 
-          // Carrot splitting!
           if (p.kind === 'carrot' && p.splitCount > 0) {
             const baseA = Math.atan2(p.vy, p.vx);
             const splits = p.splitCount;
@@ -1053,6 +1114,7 @@ export class GameEngine {
               const sa = baseA + delta;
               this.spawnProjectile({
                 kind: 'mini_carrot',
+                sourceSkill: 'carrot_split',
                 x: p.x,
                 y: p.y,
                 vx: Math.cos(sa) * 320,
@@ -1068,7 +1130,6 @@ export class GameEngine {
             p.splitCount = 0;
           }
 
-          // Yarn ball bounce toward another enemy!
           if (p.kind === 'yarn_ball' && p.pierce > 1) {
             const next = this.findOtherEnemy(p.x, p.y, p.hitIds, 260);
             if (next) {
@@ -1123,10 +1184,9 @@ export class GameEngine {
             if (!e.active) continue;
             if (Math.hypot(e.x - b.x, e.y - b.y) <= b.radius + e.radius) {
               e.slowTimer = Math.max(e.slowTimer, 0.9);
-              this.damageEnemy(e, b.damagePerTick, false, 0, 0);
+              this.damageEnemy(e, b.damagePerTick, false, 0, 0, 'bear_paw');
             }
           }
-          // Honey pop bubble
           const a = Math.random() * Math.PI * 2;
           const r = Math.random() * b.radius * 0.75;
           this.spawnParticle(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, 0, -25, 6, '#ffd859', 0.45, 'ring');
@@ -1153,7 +1213,6 @@ export class GameEngine {
       const dist = Math.hypot(dx, dy) || 1;
       const slowMult = e.slowTimer > 0 ? 0.45 : 1;
 
-      // Soft separation from neighbors via spatial hash
       let sepX = 0;
       let sepY = 0;
       const neighbors = this.hash.query(e.x, e.y, e.radius * 2.1);
@@ -1183,16 +1242,15 @@ export class GameEngine {
       e.y += e.vy * dt;
       if (Math.abs(dx) > 4) e.facing = dx > 0 ? 1 : -1;
 
-      // Despawn very far non-boss enemies so hordes stay dense around player
       if (!e.isBoss && dist > 680) {
         e.active = false;
         continue;
       }
 
-      // Player contact damage
       if (dist < e.radius + this.player.radius - 4 && this.player.invulnTimer <= 0) {
         this.player.hp = Math.max(0, this.player.hp - e.damage);
         this.player.invulnTimer = 0.85;
+        this.hpBarHighlightTimer = 2.4;
         this.screenShake = 8;
         this.screenFlash = 0.7;
         this.sound.playPlayerHurt();
@@ -1207,10 +1265,20 @@ export class GameEngine {
     }
   }
 
-  private damageEnemy(e: Enemy, amount: number, crit: boolean, knockX: number, knockY: number): void {
+  private damageEnemy(
+    e: Enemy,
+    amount: number,
+    crit: boolean,
+    knockX: number,
+    knockY: number,
+    source: ActiveSkillId
+  ): void {
+    const dealt = Math.min(Math.max(0, e.hp), amount);
+    this.damageBySkill[source] += dealt;
+
     e.hp -= amount;
-    e.hitFlash = 0.1; // Crisp pure-white cartoon flash!
-    e.squash = 1.0; // Jelly bounce squash!
+    e.hitFlash = 0.1;
+    e.squash = 1.0;
     const kbResist = e.isBoss ? 0.06 : e.isElite ? 0.25 : 1;
     e.knockVx += knockX * kbResist;
     e.knockVy += knockY * kbResist;
@@ -1234,7 +1302,6 @@ export class GameEngine {
     e.active = false;
     this.kills += 1;
 
-    // Cute pop burst particles
     const burstColor = e.kind === 'bunny' ? '#928de8' : '#ff8a75';
     for (let i = 0; i < (e.isElite ? 14 : 6); i++) {
       const a = Math.random() * Math.PI * 2;
@@ -1252,7 +1319,6 @@ export class GameEngine {
     }
 
     if (e.isElite) {
-      // Drop magnet + cluster of gold/pink gems!
       this.spawnGem(e.x, e.y, 0, 'magnet');
       if (this.player.hp < this.player.maxHp) {
         this.spawnGem(e.x + 18, e.y - 12, 0, 'heart');
@@ -1264,7 +1330,6 @@ export class GameEngine {
     } else {
       const tier = e.xpValue >= 4 ? 'pink' : e.xpValue >= 2 ? 'gold' : 'cyan';
       this.spawnGem(e.x, e.y, e.xpValue, tier);
-      // Small lucky chance to drop a heart or magnet
       const r = Math.random();
       if (r < 0.009) {
         this.spawnGem(e.x + 10, e.y, 0, 'magnet');
@@ -1312,14 +1377,15 @@ export class GameEngine {
         g.active = false;
         if (g.tier === 'magnet') {
           this.sound.playLevelUp(false);
-          this.callbacks.onToast('🧲 全屏星光磁铁发动！经验宝石统统吸过来～');
+          this.callbacks.onToast('全屏星光磁铁发动！经验宝石统统飞过来啦', 'magnet_event');
           for (const other of this.gems) {
             if (other.active && other.tier !== 'heart') other.magnetized = true;
           }
         } else if (g.tier === 'heart') {
           this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
+          this.hpBarHighlightTimer = 2.0;
           this.sound.playLevelUp(false);
-          this.spawnFloatingText(this.player.x, this.player.y - 26, '+1 ❤', '#ff6ca8', '#4b2d1b', true);
+          this.spawnFloatingText(this.player.x, this.player.y - 26, '+1 体力', '#ff6ca8', '#4b2d1b', true);
         } else {
           this.sound.playGem();
           this.player.xp += g.value * xpMult;
@@ -1333,7 +1399,6 @@ export class GameEngine {
     if (this.player.xp < this.player.xpNeeded) return;
     this.player.xp -= this.player.xpNeeded;
     this.player.level += 1;
-    // Fast early levels so player unlocks all 4 cute animals within the first minute!
     this.player.xpNeeded = Math.round(5 + this.player.level * 4.2 + Math.pow(this.player.level, 1.32));
 
     const choices = this.buildUpgradeChoices();
@@ -1341,13 +1406,12 @@ export class GameEngine {
     this.sound.playLevelUp(hasEvo);
     this.mode = 'levelup';
     this.emitHud();
-    this.callbacks.onLevelUp(choices, this.player.level);
+    this.callbacks.onLevelUp(choices, this.player.level, this.rerollsLeft);
   }
 
   private buildUpgradeChoices(): UpgradeChoice[] {
     const pool: UpgradeChoice[] = [];
 
-    // 1. Check Super Evolution candidates first (Lv.5 Active + Matching Passive >= 1)
     for (const id of ACTIVE_SKILL_ORDER) {
       const def = ACTIVE_SKILLS[id];
       if (
@@ -1358,10 +1422,11 @@ export class GameEngine {
         pool.push({
           kind: 'evolution',
           id,
-          title: `★ ${def.evoName}`,
+          title: def.evoName,
           subtitle: `超武觉醒（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
           description: def.evoDesc,
           accent: def.accent,
+          badgeBg: def.badgeBg,
           badgeText: '超武觉醒',
           iconKey: id,
           isEvo: true
@@ -1369,7 +1434,6 @@ export class GameEngine {
       }
     }
 
-    // 2. Active animal skills (Lv.0 -> Lv.5)
     for (const id of ACTIVE_SKILL_ORDER) {
       const lv = this.activeLevels[id];
       if (lv < 5) {
@@ -1378,34 +1442,51 @@ export class GameEngine {
           kind: 'active',
           id,
           title: def.name,
-          subtitle: lv === 0 ? '新萌宠技能！' : `Lv.${lv} → Lv.${lv + 1}`,
+          subtitle: lv === 0 ? '解锁新萌宠技能' : `Lv.${lv} → Lv.${lv + 1}`,
           description: def.levelDescs[lv] ?? def.desc,
           accent: def.accent,
-          badgeText: lv === 0 ? 'NEW' : `Lv.${lv + 1}`,
-          iconKey: id
+          badgeBg: def.badgeBg,
+          badgeText: lv === 0 ? '新萌宠' : `Lv.${lv + 1}`,
+          iconKey: id,
+          evoHint: {
+            activeId: id,
+            passiveId: def.evoPassive,
+            activeOwned: true,
+            passiveOwned: this.passiveLevels[def.evoPassive] > 0,
+            evoName: def.evoName
+          }
         });
       }
     }
 
-    // 3. Passives
-    for (const pid of Object.keys(PASSIVES) as PassiveId[]) {
+    for (const pid of PASSIVE_ORDER) {
       const def = PASSIVES[pid];
       const lv = this.passiveLevels[pid];
       if (lv < def.maxLevel) {
+        const evoActive = def.evoFor;
         pool.push({
           kind: 'passive',
           id: pid,
           title: def.name,
-          subtitle: lv === 0 ? '萌宠被动道具' : `Lv.${lv} → Lv.${lv + 1}`,
+          subtitle: lv === 0 ? '萌宠祝福道具' : `Lv.${lv} → Lv.${lv + 1}`,
           description: def.desc,
           accent: def.accent,
+          badgeBg: def.badgeBg,
           badgeText: `被动 ${lv + 1}`,
-          emoji: def.emoji
+          iconKey: pid,
+          evoHint: evoActive
+            ? {
+                activeId: evoActive,
+                passiveId: pid,
+                activeOwned: this.activeLevels[evoActive] > 0,
+                passiveOwned: true,
+                evoName: ACTIVE_SKILLS[evoActive].evoName
+              }
+            : undefined
         });
       }
     }
 
-    // Prioritize any available Evolution, and in levels 2-4 prioritize unlocking the remaining cute animals!
     const chosen: UpgradeChoice[] = [];
     const evos = pool.filter((c) => c.kind === 'evolution');
     if (evos.length > 0) {
@@ -1413,7 +1494,7 @@ export class GameEngine {
     }
 
     if (this.player.level <= 4) {
-      const newActives = pool.filter((c) => c.kind === 'active' && c.badgeText === 'NEW');
+      const newActives = pool.filter((c) => c.kind === 'active' && c.badgeText === '新萌宠');
       if (newActives.length > 0 && chosen.length < 3) {
         const pick = newActives[Math.floor(Math.random() * newActives.length)];
         chosen.push(pick);
@@ -1426,17 +1507,17 @@ export class GameEngine {
       chosen.push(remaining.splice(idx, 1)[0]);
     }
 
-    // Fallback heal / golden snack if everything is maxed!
     while (chosen.length < 3) {
       chosen.push({
         kind: 'heal',
         id: 'snack',
-        title: '美味小鱼干大餐',
-        subtitle: '状态全满恢复',
-        description: '恢复 2 点生命值，并获得一圈星光冲击波震开周围小怪！',
-        accent: '#ff6ca8',
+        title: '香酥小鱼干大餐',
+        subtitle: '草坪补给点心',
+        description: '恢复 2 点体力，并用星光冲击波震开贴身小怪',
+        accent: '#ef5b9c',
+        badgeBg: '#ffe0ed',
         badgeText: '补给',
-        emoji: '🐟'
+        iconKey: 'snack'
       });
     }
 
@@ -1449,18 +1530,17 @@ export class GameEngine {
       this.evolvedSkills[id] = true;
       this.evoCount += 1;
       this.screenShake = 8;
-      this.callbacks.onToast(`✨ 超武觉醒！【${ACTIVE_SKILLS[id].evoName}】全屏特效拉满！`);
+      this.callbacks.onToast(`超武觉醒！「${ACTIVE_SKILLS[id].evoName}」全屏特效拉满！`, 'sparkle');
     } else if (choice.kind === 'active') {
       const id = choice.id as ActiveSkillId;
       this.activeLevels[id] = Math.min(5, this.activeLevels[id] + 1);
-      // Fire right away so player immediately sees their new animal VFX!
       this.skillTimers[id] = 0.08;
     } else if (choice.kind === 'passive') {
       const pid = choice.id as PassiveId;
       this.passiveLevels[pid] = Math.min(PASSIVES[pid].maxLevel, this.passiveLevels[pid] + 1);
     } else {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
-      // Push enemies back
+      this.hpBarHighlightTimer = 2.0;
       for (const e of this.enemies) {
         if (!e.active) continue;
         const dx = e.x - this.player.x;
@@ -1565,16 +1645,22 @@ export class GameEngine {
       maxHp: this.player.maxHp,
       kills: this.kills,
       evoCount: this.evoCount,
+      rerollsLeft: this.rerollsLeft,
       skills: ACTIVE_SKILL_ORDER.map((id) => ({
         id,
         level: this.activeLevels[id],
         evolved: this.evolvedSkills[id],
-        accent: ACTIVE_SKILLS[id].accent
+        accent: ACTIVE_SKILLS[id].accent,
+        damage: Math.round(this.damageBySkill[id])
+      })),
+      passives: PASSIVE_ORDER.filter((pid) => this.passiveLevels[pid] > 0).map((pid) => ({
+        id: pid,
+        level: this.passiveLevels[pid]
       })),
       boss:
         this.activeBoss && this.activeBoss.active
           ? {
-              name: '👑 巨型暴躁菇王',
+              name: '巨型暴躁菇王',
               hp: Math.max(0, this.activeBoss.hp),
               maxHp: this.activeBoss.maxHp
             }
