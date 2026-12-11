@@ -1,5 +1,17 @@
 export type ActiveSkillId = 'cat_claw' | 'bear_paw' | 'dog_swirl' | 'carrot_split';
 export type PassiveId = 'haste' | 'area' | 'swift' | 'multishot' | 'magnet';
+export type AuroraFusionId = 'star_rainbow_claw' | 'honey_meteor_rain';
+export type RarityTier = 'common' | 'rare' | 'epic' | 'legendary' | 'aurora';
+
+export interface AuroraFusionDef {
+  id: AuroraFusionId;
+  name: string;
+  skills: [ActiveSkillId, ActiveSkillId];
+  primaryIcon: ActiveSkillId;
+  accent: string;
+  badgeBg: string;
+  desc: string;
+}
 
 export interface ActiveSkillDef {
   id: ActiveSkillId;
@@ -35,7 +47,7 @@ export interface EvoFormulaHint {
 }
 
 export interface UpgradeChoice {
-  kind: 'active' | 'passive' | 'evolution' | 'heal';
+  kind: 'active' | 'passive' | 'evolution' | 'aurora' | 'heal';
   id: string;
   title: string;
   subtitle: string;
@@ -44,7 +56,11 @@ export interface UpgradeChoice {
   badgeBg: string;
   badgeText: string;
   iconKey: ActiveSkillId | PassiveId | 'snack';
+  rarity?: RarityTier;
+  levelBadge?: string;
+  bonusLevels?: number;
   isEvo?: boolean;
+  isAurora?: boolean;
   evoHint?: EvoFormulaHint;
 }
 
@@ -124,6 +140,13 @@ export interface BearStampVfx {
 }
 
 export type ChestTier = 'wood' | 'silver' | 'gold';
+
+export interface ChestOpenPayload {
+  originalTier: ChestTier;
+  finalTier: ChestTier;
+  didUpgrade: boolean;
+  rewards: UpgradeChoice[];
+}
 
 export interface ExpGem {
   active: boolean;
@@ -211,6 +234,8 @@ export interface HudSnapshot {
   maxHp: number;
   kills: number;
   evoCount: number;
+  auroraCount: number;
+  auroraFusions: Record<AuroraFusionId, boolean>;
   rerollsLeft: number;
   zoomiesCharge: number; // 0..100
   zoomiesTimeLeft: number; // >0 when Zoomies Fever is active!
@@ -219,6 +244,7 @@ export interface HudSnapshot {
     id: ActiveSkillId;
     level: number;
     evolved: boolean;
+    auroraFused: boolean;
     accent: string;
     damage: number;
     cooldownProgress: number; // 0 = ready / just fired, 1 = waiting

@@ -5,7 +5,7 @@ import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './ga
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
 import { createStorybookAssets, loadHandPaintedSprites, SpriteEntry } from './game/storybookArt';
-import { ActiveSkillId, ChestTier, PassiveId } from './game/types';
+import { ActiveSkillId, ChestTier, PassiveId, RarityTier } from './game/types';
 import { uiIcon } from './game/uiIcons';
 import { paintedIconHtml } from './game/upgradedSkillIcons';
 import { DOG_DESIGN_OPTIONS, ICON_STYLE_OPTIONS } from './game/iconStyleShowcase';
@@ -739,57 +739,60 @@ function initVfxLab(): void {
     key: ActiveSkillId | PassiveId;
     title: string;
     sub: string;
+    levelBadge: string;
     effect: string;
     bg: string;
     isPassive: boolean;
-    rarity: 'common' | 'rare' | 'evo';
+    rarity: RarityTier;
     isEvo?: boolean;
+    isAurora?: boolean;
   }> = [
-    { key: 'cat_claw', title: '九尾星光爪', sub: '魔法进化', effect: '★ 全屏粉金新月爆发', bg: '#ffd6e8', isPassive: false, rarity: 'evo', isEvo: true },
-    { key: 'bear_paw', title: '熊掌拍', sub: 'Lv.4 → Lv.5', effect: '重砸范围+25% 伤害大增', bg: '#ffefc2', isPassive: false, rarity: 'rare' },
-    { key: 'dog_swirl', title: '旋风骨', sub: 'Lv.1 → Lv.2', effect: '环绕骨头+1 转速提升', bg: '#d2f5ff', isPassive: false, rarity: 'common' },
-    { key: 'carrot_split', title: '飞萝卜', sub: 'Lv.3 → Lv.4', effect: '穿透+1 裂变双发强化', bg: '#ffe2cc', isPassive: false, rarity: 'rare' },
-    { key: 'haste', title: '猫薄荷', sub: '强化宝物', effect: '全技能冷却缩短 12%', bg: '#dff7dc', isPassive: true, rarity: 'common' },
-    { key: 'area', title: '蜂蜜罐', sub: '强化宝物', effect: '技能攻击范围 +16%', bg: '#fff0c4', isPassive: true, rarity: 'common' },
-    { key: 'swift', title: '小跑鞋', sub: '强化宝物', effect: '移动速度 +10% 暴击+5%', bg: '#d6f4ff', isPassive: true, rarity: 'common' },
-    { key: 'multishot', title: '幸运草', sub: '强化宝物', effect: '全技能弹幕数量 +1', bg: '#dcf8dd', isPassive: true, rarity: 'rare' },
-    { key: 'magnet', title: '招财铃', sub: '强化宝物', effect: '经验吸取范围 +35%', bg: '#ece0ff', isPassive: true, rarity: 'common' }
+    { key: 'cat_claw', title: '星虹风暴爪', sub: '双进化极光合体', levelBadge: '🌈 极光合体', effect: '6 道极光星刃环身 + 六向回旋星刃！', bg: '#ffe2f5', isPassive: false, rarity: 'aurora', isEvo: true, isAurora: true },
+    { key: 'cat_claw', title: '九尾星光爪', sub: '魔法进化', levelBadge: '★ 魔法进化', effect: '全屏粉金新月爆发 + 三向星光毛球', bg: '#ffd6e8', isPassive: false, rarity: 'legendary', isEvo: true },
+    { key: 'bear_paw', title: '熊掌拍', sub: 'Lv.4 → Lv.5', levelBadge: 'MAX Lv.5', effect: '重砸范围+25% 伤害大增', bg: '#ffefc2', isPassive: false, rarity: 'epic' },
+    { key: 'dog_swirl', title: '旋风骨', sub: 'Lv.1 → Lv.2', levelBadge: 'Lv.1→2', effect: '环绕骨头+1 转速提升', bg: '#d2f5ff', isPassive: false, rarity: 'common' },
+    { key: 'carrot_split', title: '飞萝卜', sub: 'Lv.3 → Lv.4', levelBadge: 'Lv.3→4', effect: '穿透+1 裂变双发强化', bg: '#ffe2cc', isPassive: false, rarity: 'rare' },
+    { key: 'haste', title: '猫薄荷', sub: '强化宝物', levelBadge: 'NEW!', effect: '全技能冷却缩短 12%', bg: '#dff7dc', isPassive: true, rarity: 'rare' },
+    { key: 'area', title: '蜂蜜罐', sub: '幸运连升！', levelBadge: '+2 暴击!', effect: '技能攻击范围连升两级！', bg: '#fff0c4', isPassive: true, rarity: 'legendary' },
+    { key: 'swift', title: '小跑鞋', sub: '强化宝物', levelBadge: 'Lv.1→2', effect: '移动速度 +10% 暴击+5%', bg: '#d6f4ff', isPassive: true, rarity: 'common' },
+    { key: 'multishot', title: '幸运草', sub: 'Lv.4 → Lv.5', levelBadge: 'MAX Lv.5', effect: '全技能弹幕数量 +1', bg: '#dcf8dd', isPassive: true, rarity: 'epic' },
+    { key: 'magnet', title: '招财铃', sub: '强化宝物', levelBadge: 'Lv.2→3', effect: '经验吸取范围 +35%', bg: '#ece0ff', isPassive: true, rarity: 'rare' }
   ];
 
-  function openDemoChest(tier: ChestTier, count: number): void {
+  function openDemoChest(originalTier: ChestTier, mode: 'normal' | 'upgrade' | 'aurora'): void {
     labEngine.sound.unlock();
-    // Always include 1 Super Evolution when previewing 5-lane Gold so user can inspect the spotlight climax lane!
-    const evoSample = samplePool[0];
-    const others = samplePool.slice(1).sort(() => Math.random() - 0.5);
-    const picked =
-      count >= 5 ? [evoSample, ...others.slice(0, 4)] : [...others].slice(0, count);
+    const didUpgrade = mode === 'upgrade';
+    const finalTier: ChestTier = didUpgrade ? (originalTier === 'wood' ? 'silver' : 'gold') : originalTier;
+    const count = finalTier === 'gold' ? 5 : finalTier === 'silver' ? 3 : 1;
 
-    chestBox.dataset.tier = tier;
-    chestImg.src =
-      tier === 'gold'
-        ? './sprites/chest_gold.webp'
-        : tier === 'silver'
-          ? './sprites/chest_silver.webp'
-          : './sprites/chest_wood.webp';
-    chestTitle.textContent =
-      tier === 'gold'
-        ? '皇家金宝箱 · 五路超级大奖！'
-        : tier === 'silver'
-          ? '星辉银宝箱 · 三路幸运大奖！'
-          : '魔法木宝箱！';
+    const auroraSample = samplePool[0];
+    const evoSample = samplePool[1];
+    const regularPool = samplePool.slice(2).sort(() => Math.random() - 0.5);
+    const picked =
+      mode === 'aurora'
+        ? [regularPool[0], regularPool[1], regularPool[2], evoSample, auroraSample]
+        : count >= 5
+          ? [regularPool[0], regularPool[1], regularPool[2], regularPool[3], evoSample]
+          : regularPool.slice(0, count);
+
+    chestBox.dataset.tier = finalTier;
     closeBtn.classList.add('hidden');
     chestBackdrop.classList.remove('hidden');
 
     bibleRoulette.start({
-      tier,
+      originalTier,
+      finalTier,
+      didUpgrade,
       rewards: picked.map((r) => ({
         iconKey: r.key,
         title: r.title,
         subtitle: r.sub,
+        levelBadge: r.levelBadge,
         effectText: r.effect,
         badgeBg: r.bg,
         isPassive: r.isPassive,
         isEvo: r.isEvo,
+        isAurora: r.isAurora,
         rarity: r.rarity
       })),
       candidatePool: samplePool.map((s) => ({
@@ -797,7 +800,8 @@ function initVfxLab(): void {
         title: s.title,
         badgeBg: s.bg,
         isPassive: s.isPassive,
-        rarity: s.rarity
+        rarity: s.rarity,
+        levelBadge: s.levelBadge
       })),
       sound: labEngine.sound,
       modalBoxEl: chestBox,
@@ -805,6 +809,8 @@ function initVfxLab(): void {
       subLabelEl: chestSub,
       critBannerEl: critBanner,
       skipHintEl: skipHint,
+      chestImgEl: chestImg,
+      ribbonTextEl: chestTitle,
       onComplete: () => {
         closeBtn.classList.remove('hidden');
       }
@@ -814,8 +820,8 @@ function initVfxLab(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-chest-tier]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tier = (btn.dataset.chestTier ?? 'wood') as ChestTier;
-      const count = Number(btn.dataset.chest ?? '1');
-      openDemoChest(tier, count);
+      const mode = (btn.dataset.chestMode ?? 'normal') as 'normal' | 'upgrade' | 'aurora';
+      openDemoChest(tier, mode);
     });
   });
   const closeBibleChest = () => {

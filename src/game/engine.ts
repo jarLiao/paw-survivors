@@ -1,10 +1,20 @@
 import { SoundFX } from './audio';
-import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, GAME_DURATION_SEC, PASSIVES, PASSIVE_ORDER } from './config';
+import {
+  ACTIVE_SKILLS,
+  ACTIVE_SKILL_ORDER,
+  AURORA_FUSIONS,
+  AURORA_FUSION_ORDER,
+  GAME_DURATION_SEC,
+  PASSIVES,
+  PASSIVE_ORDER
+} from './config';
 import { SpatialHash } from './spatialHash';
 import {
   ActiveSkillId,
+  AuroraFusionId,
   BearStampVfx,
   BossTelegraph,
+  ChestOpenPayload,
   ChestTier,
   ClawSlashVfx,
   Enemy,
@@ -16,6 +26,7 @@ import {
   LawnProp,
   PassiveId,
   Projectile,
+  RarityTier,
   SparkleParticle,
   UpgradeChoice
 } from './types';
@@ -43,7 +54,7 @@ export interface DogOrbitState {
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
   onLevelUp: (choices: UpgradeChoice[], level: number, rerollsLeft: number) => void;
-  onChestOpen: (rewards: UpgradeChoice[], tier: ChestTier) => void;
+  onChestOpen: (payload: ChestOpenPayload) => void;
   onGameOver: (victory: boolean, hud: HudSnapshot) => void;
   onToast: (message: string, icon: UiIconName) => void;
 }
@@ -62,6 +73,7 @@ export class GameEngine {
   timeSec = 0;
   kills = 0;
   evoCount = 0;
+  auroraCount = 0;
   rerollsLeft = 2;
   screenShake = 0;
   screenFlash = 0;
@@ -119,6 +131,10 @@ export class GameEngine {
     bear_paw: false,
     dog_swirl: false,
     carrot_split: false
+  };
+  auroraFusions: Record<AuroraFusionId, boolean> = {
+    star_rainbow_claw: false,
+    honey_meteor_rain: false
   };
   passiveLevels: Record<PassiveId, number> = {
     haste: 0,
@@ -408,6 +424,7 @@ export class GameEngine {
     this.timeSec = 0;
     this.kills = 0;
     this.evoCount = 0;
+    this.auroraCount = 0;
     this.rerollsLeft = 2;
     this.screenShake = 0;
     this.screenFlash = 0;
@@ -535,6 +552,7 @@ export class GameEngine {
     this.dogOrbit.count = 0;
     this.activeLevels = { cat_claw: 0, bear_paw: 0, dog_swirl: 0, carrot_split: 0 };
     this.evolvedSkills = { cat_claw: false, bear_paw: false, dog_swirl: false, carrot_split: false };
+    this.auroraFusions = { star_rainbow_claw: false, honey_meteor_rain: false };
     this.respawnSandboxTargets();
   }
 
@@ -690,73 +708,179 @@ export class GameEngine {
 
   /** Debug / showcase helper: cycle Wood -> Silver -> Gold Magic Chest Slot Machine (key C) */
   private debugChestCycle = 0;
+  private debugAuroraToggle = 0;
 
   debugOpenChest(): void {
     if (this.mode !== 'playing') return;
     const tiers: ChestTier[] = ['wood', 'silver', 'gold'];
     const tier = tiers[this.debugChestCycle % tiers.length];
     this.debugChestCycle += 1;
-    this.openMagicChest(tier);
+    this.openMagicChest(tier, false);
   }
 
-  private openMagicChest(tier: ChestTier): void {
-    const roll = Math.random();
-    const rewardCount =
-      tier === 'gold'
-        ? 5
-        : tier === 'silver'
-          ? roll < 0.14
-            ? 5
-            : 3
-          : roll < 0.16
-            ? 3
-            : 1;
+  /** Debug / showcase helper (key A in ?dev=1): alternates guaranteed Aurora 5-lane Gold Chest & Wood->Silver Pre-Upgrade! */
+  debugTriggerAuroraChest(): void {
+    if (this.mode !== 'playing') return;
+    const step = this.debugAuroraToggle % 2;
+    this.debugAuroraToggle += 1;
+    if (step === 0) {
+      // Ensure Cat Claw + Dog Swirl are evolved so the 5-lane Gold Chest guarantees 「🌈 星虹风暴爪」!
+      this.activeLevels.cat_claw = 5;
+      this.passiveLevels.haste = Math.max(1, this.passiveLevels.haste);
+      this.evolvedSkills.cat_claw = true;
+      this.activeLevels.dog_swirl = 5;
+      this.passiveLevels.swift = Math.max(1, this.passiveLevels.swift);
+      this.evolvedSkills.dog_swirl = true;
+      this.evoCount = Math.max(this.evoCount, 2);
+      this.auroraFusions.star_rainbow_claw = false;
+      this.emitHud();
+      this.openMagicChest('gold', false);
+    } else {
+      // Force Wood -> Silver Pre-Upgrade dramatic golden reveal BEFORE reels spin!
+      this.openMagicChest('wood', true);
+    }
+  }
+
+  private computeChoiceRarity(
+    kind: 'active' | 'passive',
+    currentLv: number,
+    id: string,
+    maxLv: number,
+    bonusLevels = 1,
+    activeSnapshot: Record<ActiveSkillId, number> = this.activeLevels,
+    passiveSnapshot: Record<PassiveId, number> = this.passiveLevels
+  ): RarityTier {
+    if (bonusLevels >= 2) return 'legendary';
+    const nextLv = Math.min(maxLv, currentLv + bonusLevels);
+    if (nextLv >= maxLv) return 'epic';
+    // Picking the missing puzzle piece that links an Evolution pair feels exciting -> Epic!
+    if (kind === 'active') {
+      const def = ACTIVE_SKILLS[id as ActiveSkillId];
+      if (currentLv === 0 && passiveSnapshot[def.evoPassive] > 0) return 'epic';
+    } else {
+      const def = PASSIVES[id as PassiveId];
+      if (currentLv === 0 && def.evoFor && activeSnapshot[def.evoFor] > 0) return 'epic';
+    }
+    if (currentLv === 0 || nextLv >= 3) return 'rare';
+    return 'common';
+  }
+
+  private formatLevelBadge(currentLv: number, maxLv: number, bonusLevels = 1): string {
+    const nextLv = Math.min(maxLv, currentLv + bonusLevels);
+    if (bonusLevels >= 2) return `+${bonusLevels} 暴击!`;
+    if (currentLv === 0) return 'NEW!';
+    if (nextLv >= maxLv) return `MAX Lv.${maxLv}`;
+    return `Lv.${currentLv}→${nextLv}`;
+  }
+
+  private openMagicChest(originalTier: ChestTier, forceUpgrade?: boolean): void {
+    // Pre-Spin Lucky Chest Upgrade: upgrade happens DURING the opening chest animation, NEVER after reels stop!
+    let finalTier: ChestTier = originalTier;
+    if (forceUpgrade === true) {
+      finalTier = originalTier === 'wood' ? 'silver' : 'gold';
+    } else if (forceUpgrade === undefined) {
+      const roll = Math.random();
+      if (originalTier === 'wood') {
+        if (roll < 0.04) finalTier = 'gold';
+        else if (roll < 0.20) finalTier = 'silver';
+      } else if (originalTier === 'silver') {
+        if (roll < 0.16) finalTier = 'gold';
+      }
+    }
+    const didUpgrade = finalTier !== originalTier;
+    const rewardCount = finalTier === 'gold' ? 5 : finalTier === 'silver' ? 3 : 1;
     const rewards: UpgradeChoice[] = [];
 
     // Temporarily clone progression levels to roll cohesive non-overflowing chest rewards
     const simActive = { ...this.activeLevels };
     const simEvo = { ...this.evolvedSkills };
+    const simAurora = { ...this.auroraFusions };
     const simPassive = { ...this.passiveLevels };
 
     for (let r = 0; r < rewardCount; r++) {
-      // 1. Always prioritize any ready Super Evolution!
       let picked: UpgradeChoice | null = null;
-      for (const id of ACTIVE_SKILL_ORDER) {
-        const def = ACTIVE_SKILLS[id];
-        if (simActive[id] >= 5 && !simEvo[id] && simPassive[def.evoPassive] >= 1) {
-          simEvo[id] = true;
+
+      // 1. TOP PRIORITY: Dual-Evolution Mythic Aurora Fusion (🌈 极光合体)!
+      for (const aid of AURORA_FUSION_ORDER) {
+        const def = AURORA_FUSIONS[aid];
+        if (!simAurora[aid] && simEvo[def.skills[0]] && simEvo[def.skills[1]]) {
+          simAurora[aid] = true;
+          const s1 = ACTIVE_SKILLS[def.skills[0]].evoName;
+          const s2 = ACTIVE_SKILLS[def.skills[1]].evoName;
           picked = {
-            kind: 'evolution',
-            id,
-            title: def.evoName,
-            subtitle: `魔法进化（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
-            description: def.evoDesc,
+            kind: 'aurora',
+            id: aid,
+            title: def.name,
+            subtitle: `双进化极光合体（${s1} × ${s2}）`,
+            description: def.desc,
             accent: def.accent,
             badgeBg: def.badgeBg,
-            badgeText: '魔法进化',
-            iconKey: id,
-            isEvo: true
+            badgeText: '极光合体',
+            iconKey: def.primaryIcon,
+            rarity: 'aurora',
+            levelBadge: '🌈 极光合体',
+            isEvo: true,
+            isAurora: true
           };
           break;
         }
       }
 
+      // 2. Next priority: Ready Magic Evolution (🟡 鎏金传说)!
       if (!picked) {
-        const cands: UpgradeChoice[] = [];
+        for (const id of ACTIVE_SKILL_ORDER) {
+          const def = ACTIVE_SKILLS[id];
+          if (simActive[id] >= 5 && !simEvo[id] && simPassive[def.evoPassive] >= 1) {
+            simEvo[id] = true;
+            picked = {
+              kind: 'evolution',
+              id,
+              title: def.evoName,
+              subtitle: `魔法进化（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
+              description: def.evoDesc,
+              accent: def.accent,
+              badgeBg: def.badgeBg,
+              badgeText: '魔法进化',
+              iconKey: id,
+              rarity: 'legendary',
+              levelBadge: '★ 魔法进化',
+              isEvo: true
+            };
+            break;
+          }
+        }
+      }
+
+      // 3. Regular Skills & Passives (with ~14% Lucky +2 Double-Level Legendary Crit!)
+      if (!picked) {
+        const cands: Array<UpgradeChoice & { _nextLv?: number }> = [];
         for (const id of ACTIVE_SKILL_ORDER) {
           const lv = simActive[id];
           if (lv < 5) {
             const def = ACTIVE_SKILLS[id];
+            const bonusLevels = lv >= 1 && lv <= 3 && Math.random() < 0.14 ? 2 : 1;
+            const nextLv = Math.min(5, lv + bonusLevels);
+            const rarity = this.computeChoiceRarity('active', lv, id, 5, bonusLevels, simActive, simPassive);
+            const levelBadge = this.formatLevelBadge(lv, 5, bonusLevels);
             cands.push({
               kind: 'active',
               id,
               title: def.name,
-              subtitle: lv === 0 ? '解锁新技能' : `Lv.${lv} → Lv.${lv + 1}`,
-              description: def.levelDescs[lv] ?? def.desc,
+              subtitle:
+                bonusLevels >= 2
+                  ? `幸运连升！Lv.${lv} → Lv.${nextLv}`
+                  : lv === 0
+                    ? '解锁魔法技能'
+                    : `Lv.${lv} → Lv.${nextLv}`,
+              description: def.levelDescs[nextLv - 1] ?? def.desc,
               accent: def.accent,
               badgeBg: def.badgeBg,
-              badgeText: lv === 0 ? '新技能' : `Lv.${lv + 1}`,
-              iconKey: id
+              badgeText: lv === 0 ? '新技能' : `Lv.${nextLv}`,
+              iconKey: id,
+              rarity,
+              levelBadge,
+              bonusLevels,
+              _nextLv: nextLv
             });
           }
         }
@@ -764,39 +888,80 @@ export class GameEngine {
           const lv = simPassive[pid];
           const def = PASSIVES[pid];
           if (lv < def.maxLevel) {
+            const bonusLevels = lv >= 1 && lv <= def.maxLevel - 2 && Math.random() < 0.14 ? 2 : 1;
+            const nextLv = Math.min(def.maxLevel, lv + bonusLevels);
+            const rarity = this.computeChoiceRarity('passive', lv, pid, def.maxLevel, bonusLevels, simActive, simPassive);
+            const levelBadge = this.formatLevelBadge(lv, def.maxLevel, bonusLevels);
             cands.push({
               kind: 'passive',
               id: pid,
               title: def.name,
-              subtitle: lv === 0 ? '强化宝物 · 全局增益' : `Lv.${lv} → Lv.${lv + 1}`,
+              subtitle:
+                bonusLevels >= 2
+                  ? `幸运连升！Lv.${lv} → Lv.${nextLv}`
+                  : lv === 0
+                    ? '强化宝物 · 全局增益'
+                    : `Lv.${lv} → Lv.${nextLv}`,
               description: def.desc,
               accent: def.accent,
               badgeBg: def.badgeBg,
-              badgeText: lv === 0 ? '新宝物' : `宝物 Lv.${lv + 1}`,
-              iconKey: pid
+              badgeText: lv === 0 ? '新宝物' : `宝物 Lv.${nextLv}`,
+              iconKey: pid,
+              rarity,
+              levelBadge,
+              bonusLevels,
+              _nextLv: nextLv
             });
           }
         }
 
         if (cands.length > 0) {
-          picked = cands[Math.floor(Math.random() * cands.length)];
-          if (picked.kind === 'active') simActive[picked.id as ActiveSkillId] += 1;
-          else if (picked.kind === 'passive') simPassive[picked.id as PassiveId] += 1;
+          // Prefer distinct items inside the same chest so players get exciting variety & never see Lv.1->2 before NEW!
+          const seenKeys = new Set(rewards.map((rw) => `${rw.kind}:${rw.id}`));
+          const distinctCands = cands.filter((c) => !seenKeys.has(`${c.kind}:${c.id}`));
+          const pickFrom = distinctCands.length > 0 ? distinctCands : cands;
+          picked = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+          const gain = picked.bonusLevels ?? 1;
+          if (picked.kind === 'active') {
+            simActive[picked.id as ActiveSkillId] = Math.min(5, simActive[picked.id as ActiveSkillId] + gain);
+          } else if (picked.kind === 'passive') {
+            const pid = picked.id as PassiveId;
+            simPassive[pid] = Math.min(PASSIVES[pid].maxLevel, simPassive[pid] + gain);
+          }
         } else {
           picked = {
             kind: 'heal',
-            id: 'snack',
-            title: '香酥小鱼干大餐',
-            subtitle: '宝箱豪华补给',
-            description: '恢复 2 点体力并震飞周围小怪',
-            accent: '#ef5b9c',
-            badgeBg: '#ffe0ed',
-            badgeText: '补给',
-            iconKey: 'snack'
+            id: 'power_candy',
+            title: '星光魔力糖',
+            subtitle: '满级传说祝福',
+            description: '本局所有魔法技能伤害永久 +8%（可无限叠加）',
+            accent: '#e08b14',
+            badgeBg: '#fff0c4',
+            badgeText: '传说强化',
+            iconKey: 'area',
+            rarity: 'legendary',
+            levelBadge: '伤害 +8%'
           };
         }
       }
       rewards.push(picked);
+    }
+
+    // Place the single highest-rarity prize on the final dramatic lane (or center for 3-lane) for peak excitement!
+    if (rewards.length > 1) {
+      const rank: Record<RarityTier, number> = { common: 0, rare: 1, epic: 2, legendary: 3, aurora: 4 };
+      let bestIdx = 0;
+      for (let i = 1; i < rewards.length; i++) {
+        if (rank[rewards[i].rarity ?? 'common'] > rank[rewards[bestIdx].rarity ?? 'common']) {
+          bestIdx = i;
+        }
+      }
+      const showcaseIdx = rewards.length - 1;
+      if (bestIdx !== showcaseIdx) {
+        const tmp = rewards[showcaseIdx];
+        rewards[showcaseIdx] = rewards[bestIdx];
+        rewards[bestIdx] = tmp;
+      }
     }
 
     if (this.victoryStage === 'slowmo' || this.victoryStage === 'chest_pickup') {
@@ -805,7 +970,7 @@ export class GameEngine {
     this.mode = 'chest';
     this.clearInputs();
     this.sound.setBgmMode(this.zoomiesTimeLeft > 0, true);
-    this.callbacks.onChestOpen(rewards, tier);
+    this.callbacks.onChestOpen({ originalTier, finalTier, didUpgrade, rewards });
   }
 
   applyChestRewards(rewards: UpgradeChoice[]): void {
@@ -829,42 +994,61 @@ export class GameEngine {
     this.emitHud();
   }
 
-  /** Returns the player's ACTUAL remaining unmaxed skills/passives + ready/teaser Evos for true physical reels! */
+  /** Returns the player's ACTUAL remaining unmaxed skills/passives + Evo & Aurora teasers across all 5 tiers! */
   getAvailableReelPool(): Array<{
     iconKey: ActiveSkillId | PassiveId | 'snack';
     title: string;
     badgeBg: string;
     isPassive: boolean;
-    rarity: 'common' | 'rare' | 'evo';
+    rarity: RarityTier;
+    levelBadge?: string;
   }> {
     const tiles: Array<{
       iconKey: ActiveSkillId | PassiveId | 'snack';
       title: string;
       badgeBg: string;
       isPassive: boolean;
-      rarity: 'common' | 'rare' | 'evo';
+      rarity: RarityTier;
+      levelBadge?: string;
     }> = [];
+
+    for (const aid of AURORA_FUSION_ORDER) {
+      const def = AURORA_FUSIONS[aid];
+      if (!this.auroraFusions[aid] && (this.evolvedSkills[def.skills[0]] || this.evolvedSkills[def.skills[1]])) {
+        tiles.push({
+          iconKey: def.primaryIcon,
+          title: def.name,
+          badgeBg: def.badgeBg,
+          isPassive: false,
+          rarity: 'aurora',
+          levelBadge: '🌈 极光'
+        });
+      }
+    }
 
     for (const id of ACTIVE_SKILL_ORDER) {
       const def = ACTIVE_SKILLS[id];
       const lv = this.activeLevels[id];
       const evolved = this.evolvedSkills[id];
-      if (!evolved && lv >= 4) {
+      if (!evolved && lv >= 3) {
         tiles.push({
           iconKey: id,
           title: def.evoName,
           badgeBg: def.badgeBg,
           isPassive: false,
-          rarity: 'evo'
+          rarity: 'legendary',
+          levelBadge: '★ 进化'
         });
       }
       if (lv < 5) {
+        const rarity = this.computeChoiceRarity('active', lv, id, 5);
         tiles.push({
           iconKey: id,
           title: def.name,
           badgeBg: def.badgeBg,
           isPassive: false,
-          rarity: lv === 0 || lv >= 3 ? 'rare' : 'common'
+          rarity,
+          levelBadge: this.formatLevelBadge(lv, 5)
         });
       }
     }
@@ -873,18 +1057,20 @@ export class GameEngine {
       const p = PASSIVES[pid];
       const lv = this.passiveLevels[pid];
       if (lv < p.maxLevel) {
+        const rarity = this.computeChoiceRarity('passive', lv, pid, p.maxLevel);
         tiles.push({
           iconKey: pid,
           title: p.name,
           badgeBg: p.badgeBg,
           isPassive: true,
-          rarity: pid === 'multishot' || lv >= 3 ? 'rare' : 'common'
+          rarity,
+          levelBadge: this.formatLevelBadge(lv, p.maxLevel)
         });
       }
     }
 
-    // Always include at least 1 unowned Super Evo teaser so near-miss moments feel magical!
-    if (!tiles.some((t) => t.rarity === 'evo')) {
+    // Always include at least 1 unowned Magic Evolution teaser for thrilling near-miss slides!
+    if (!tiles.some((t) => t.rarity === 'legendary')) {
       const candidateEvo = ACTIVE_SKILL_ORDER.find((id) => !this.evolvedSkills[id]) ?? 'cat_claw';
       const def = ACTIVE_SKILLS[candidateEvo];
       tiles.push({
@@ -892,7 +1078,8 @@ export class GameEngine {
         title: def.evoName,
         badgeBg: def.badgeBg,
         isPassive: false,
-        rarity: 'evo'
+        rarity: 'legendary',
+        levelBadge: '★ 进化'
       });
     }
 
@@ -1376,10 +1563,11 @@ export class GameEngine {
     // Forward directional high-crit reaper: slashes along hero's movement/facing direction!
     // Leaves the back exposed until Lv.4 backhand, rewarding active kiting & positioning.
     const baseAngle = this.lastMoveAngle;
+    const isAurora = this.auroraFusions.star_rainbow_claw;
 
     const area = this.getAreaMult();
-    const dmg = Math.round((20 + lv * 7) * (evo ? 1.55 : 1) * this.getDamageMult());
-    const radius = (evo ? 120 : 80 + lv * 7) * area;
+    const dmg = Math.round((20 + lv * 7) * (evo ? 1.55 : 1) * (isAurora ? 1.38 : 1) * this.getDamageMult());
+    const radius = (isAurora ? 138 : evo ? 120 : 80 + lv * 7) * area;
 
     const angles = evo
       ? [baseAngle, baseAngle + Math.PI * 0.66, baseAngle - Math.PI * 0.66]
@@ -1389,6 +1577,7 @@ export class GameEngine {
 
     this.sound.playClaw();
 
+    const auroraColors = ['#ff74c6', '#ffe45e', '#56e6ff', '#b284ff'];
     for (const ang of angles) {
       const cx = this.player.x + Math.cos(ang) * (radius * 0.56);
       const cy = this.player.y + Math.sin(ang) * (radius * 0.56);
@@ -1400,10 +1589,10 @@ export class GameEngine {
         vfx.y = cy;
         vfx.angle = ang;
         vfx.radius = radius * 0.72;
-        vfx.maxLife = evo ? 0.42 : 0.34;
+        vfx.maxLife = isAurora ? 0.48 : evo ? 0.42 : 0.34;
         vfx.life = vfx.maxLife;
         vfx.isEvo = evo;
-        vfx.clawCount = evo ? 4 : 3;
+        vfx.clawCount = isAurora ? 5 : evo ? 4 : 3;
       }
 
       const hitRadius = radius * 0.76;
@@ -1413,7 +1602,7 @@ export class GameEngine {
         if (!e.active) continue;
         const d = Math.hypot(e.x - cx, e.y - cy);
         if (d <= hitRadius + e.radius) {
-          const isCrit = Math.random() < this.getCritChance() + 0.14;
+          const isCrit = Math.random() < this.getCritChance() + (isAurora ? 0.24 : 0.14);
           this.damageEnemy(
             e,
             isCrit ? Math.round(dmg * 1.75) : dmg,
@@ -1425,7 +1614,7 @@ export class GameEngine {
         }
       }
 
-      for (let s = 0; s < (evo ? 8 : 5); s++) {
+      for (let s = 0; s < (isAurora ? 10 : evo ? 8 : 5); s++) {
         const sa = ang + (Math.random() - 0.5) * 1.1;
         const sd = radius * (0.25 + Math.random() * 0.65);
         this.spawnParticle(
@@ -1434,14 +1623,35 @@ export class GameEngine {
           Math.cos(sa) * 45,
           Math.sin(sa) * 45,
           5 + Math.random() * 4,
-          s % 2 === 0 ? '#ff9ad0' : '#fff5a5',
-          0.42,
+          isAurora ? auroraColors[s % auroraColors.length] : s % 2 === 0 ? '#ff9ad0' : '#fff5a5',
+          0.44,
           'star'
         );
       }
     }
 
-    if (evo) {
+    if (isAurora) {
+      // Mythic Aurora Fusion 「星虹风暴爪」: unleash a 6-way boomerang aurora yarn-star nova!
+      for (let i = 0; i < 6; i++) {
+        const a = baseAngle + (i / 6) * Math.PI * 2;
+        this.spawnProjectile({
+          kind: 'yarn_ball',
+          sourceSkill: 'cat_claw',
+          x: this.player.x,
+          y: this.player.y,
+          vx: Math.cos(a) * 370,
+          vy: Math.sin(a) * 370,
+          radius: 17,
+          damage: Math.round(dmg * 0.92),
+          pierce: 6,
+          maxLife: 1.7,
+          spin: 13,
+          splitCount: 0,
+          returnToPlayer: true,
+          evolved: true
+        });
+      }
+    } else if (evo) {
       for (let i = 0; i < 3; i++) {
         const a = baseAngle + ((i - 1) * Math.PI) / 3;
         this.spawnProjectile({
@@ -1463,13 +1673,14 @@ export class GameEngine {
   }
 
   private castBearPaw(lv: number, evo: boolean): void {
+    const isAurora = this.auroraFusions.honey_meteor_rain;
     const count = (evo ? 2 : lv >= 4 ? 2 : 1) + (this.getBonusCount() > 0 ? 1 : 0);
     const area = this.getAreaMult();
-    const radius = (evo ? 122 : 80 + lv * 10) * area;
-    const dmg = Math.round((32 + lv * 11) * (evo ? 1.55 : 1) * this.getDamageMult());
+    const radius = (isAurora ? 136 : evo ? 122 : 80 + lv * 10) * area;
+    const dmg = Math.round((32 + lv * 11) * (evo ? 1.55 : 1) * (isAurora ? 1.35 : 1) * this.getDamageMult());
 
     this.sound.playBearSlam();
-    this.screenShake = Math.max(this.screenShake, evo ? 6.5 : 4.2);
+    this.screenShake = Math.max(this.screenShake, isAurora ? 8 : evo ? 6.5 : 4.2);
 
     // Smart cluster-seeking AI: score visible enemies by nearby pack density + Elite/Boss priority
     // so Bear Paw ALWAYS smashes the juiciest mob pack instead of whiffing on a lone corner mushroom!
@@ -1517,9 +1728,9 @@ export class GameEngine {
         stamp.maxLife = 0.72;
         stamp.life = stamp.maxLife;
         stamp.isEvo = evo;
-        stamp.honeyPoolLife = evo ? 3.2 : 0;
+        stamp.honeyPoolLife = isAurora ? 4.0 : evo ? 3.2 : 0;
         stamp.honeyTick = 0.25;
-        stamp.damagePerTick = Math.round(dmg * 0.36);
+        stamp.damagePerTick = Math.round(dmg * (isAurora ? 0.44 : 0.36));
       }
 
       this.damageLawnPropsInRadius(tx, ty, radius);
@@ -1537,9 +1748,33 @@ export class GameEngine {
         }
       }
 
+      // Mythic Aurora Fusion 「蜜焰流星雨」: every Bear slam erupts 4 blazing aurora meteor carrots!
+      if (isAurora) {
+        const baseRot = Math.random() * Math.PI * 0.5;
+        for (let m = 0; m < 4; m++) {
+          const ma = baseRot + (m / 4) * Math.PI * 2;
+          this.spawnProjectile({
+            kind: 'carrot',
+            sourceSkill: 'carrot_split',
+            x: tx + Math.cos(ma) * 14,
+            y: ty + Math.sin(ma) * 14,
+            vx: Math.cos(ma) * 440,
+            vy: Math.sin(ma) * 440,
+            radius: 15,
+            damage: Math.round(dmg * 0.72),
+            pierce: 3,
+            maxLife: 1.5,
+            spin: 0,
+            splitCount: 4,
+            evolved: true
+          });
+        }
+      }
+
       // Golden honey burst droplets & sparkles
-      for (let s = 0; s < 12; s++) {
-        const a = (s / 12) * Math.PI * 2 + Math.random() * 0.3;
+      const auroraColors = ['#ff78c4', '#ffe14d', '#54e0ff', '#ff9933'];
+      for (let s = 0; s < (isAurora ? 16 : 12); s++) {
+        const a = (s / (isAurora ? 16 : 12)) * Math.PI * 2 + Math.random() * 0.3;
         const spd = 72 + Math.random() * 88;
         this.spawnParticle(
           tx + Math.cos(a) * radius * 0.3,
@@ -1547,7 +1782,7 @@ export class GameEngine {
           Math.cos(a) * spd,
           Math.sin(a) * spd - 24,
           s % 3 === 0 ? 7.5 : 5.5 + Math.random() * 3,
-          s % 3 === 0 ? '#ffbb29' : s % 2 === 0 ? '#ffd84d' : '#fff7be',
+          isAurora ? auroraColors[s % auroraColors.length] : s % 3 === 0 ? '#ffbb29' : s % 2 === 0 ? '#ffd84d' : '#fff7be',
           0.56,
           s % 3 === 0 ? 'circle' : 'star'
         );
@@ -1556,6 +1791,7 @@ export class GameEngine {
   }
 
   private castCarrotSplit(lv: number, evo: boolean): void {
+    const isAurora = this.auroraFusions.honey_meteor_rain;
     // Long-range Boss & Elite sniper! Prioritizes Boss/Elite within 520px, else nearest threat.
     let target: Enemy | null = null;
     let bestScore = -Infinity;
@@ -1573,11 +1809,11 @@ export class GameEngine {
       ? Math.atan2(target.y - this.player.y, target.x - this.player.x)
       : this.lastMoveAngle;
 
-    const count = (evo ? 5 : lv >= 4 ? 4 : lv >= 2 ? 3 : 2) + this.getBonusCount();
-    const dmg = Math.round((22 + lv * 7) * (evo ? 1.45 : 1) * this.getDamageMult());
-    const spread = 0.16;
-    const speed = evo ? 460 : lv >= 3 ? 410 : 375;
-    const pierce = evo ? 3 : lv >= 3 ? 3 : 2;
+    const count = (isAurora ? 7 : evo ? 5 : lv >= 4 ? 4 : lv >= 2 ? 3 : 2) + this.getBonusCount();
+    const dmg = Math.round((22 + lv * 7) * (evo ? 1.45 : 1) * (isAurora ? 1.3 : 1) * this.getDamageMult());
+    const spread = isAurora ? 0.14 : 0.16;
+    const speed = isAurora ? 520 : evo ? 460 : lv >= 3 ? 410 : 375;
+    const pierce = isAurora ? 4 : evo ? 3 : lv >= 3 ? 3 : 2;
 
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * spread;
@@ -1589,13 +1825,13 @@ export class GameEngine {
         y: this.player.y + Math.sin(a) * 18,
         vx: Math.cos(a) * speed,
         vy: Math.sin(a) * speed,
-        radius: 13,
+        radius: isAurora ? 15 : 13,
         damage: dmg,
         pierce,
         maxLife: 1.75,
         spin: 0,
-        splitCount: evo ? 4 : 2,
-        evolved: evo
+        splitCount: isAurora ? 5 : evo ? 4 : 2,
+        evolved: evo || isAurora
       });
     }
   }
@@ -1663,11 +1899,12 @@ export class GameEngine {
       return;
     }
     const evo = this.evolvedSkills.dog_swirl;
-    this.dogOrbit.evolved = evo;
-    // 360-degree Iron-Wall Knockback Shield: 3 -> 4 -> 5 evolved rainbow bones!
-    this.dogOrbit.count = evo ? 5 : lv >= 4 ? 4 : 3;
-    this.dogOrbit.radius = (evo ? 104 : 78 + lv * 5) * this.getAreaMult();
-    const angSpeed = evo ? 5.1 : 3.4 + lv * 0.32;
+    const isAurora = this.auroraFusions.star_rainbow_claw;
+    this.dogOrbit.evolved = evo || isAurora;
+    // 360-degree Iron-Wall Knockback Shield: 3 -> 4 -> 5 evolved -> 6 Mythic Aurora Blades!
+    this.dogOrbit.count = isAurora ? 6 : evo ? 5 : lv >= 4 ? 4 : 3;
+    this.dogOrbit.radius = (isAurora ? 114 : evo ? 104 : 78 + lv * 5) * this.getAreaMult();
+    const angSpeed = isAurora ? 6.2 : evo ? 5.1 : 3.4 + lv * 0.32;
     this.dogOrbit.angle += angSpeed * dt;
 
     for (const [eid, cd] of this.dogOrbit.hitCooldowns) {
@@ -1675,22 +1912,26 @@ export class GameEngine {
       else this.dogOrbit.hitCooldowns.set(eid, cd - dt);
     }
 
-    const dmg = Math.round((14 + lv * 5) * (evo ? 1.55 : 1) * this.getDamageMult());
+    const dmg = Math.round((14 + lv * 5) * (evo ? 1.55 : 1) * (isAurora ? 1.42 : 1) * this.getDamageMult());
     for (let i = 0; i < this.dogOrbit.count; i++) {
       const a = this.dogOrbit.angle + (i * Math.PI * 2) / this.dogOrbit.count;
       const px = this.player.x + Math.cos(a) * this.dogOrbit.radius;
       const py = this.player.y + Math.sin(a) * this.dogOrbit.radius;
 
-      if (Math.random() < 0.35) {
-        const colors = evo ? ['#ff78b4', '#ffd84d', '#54e0ff', '#9c7bff'] : ['#7ceeff', '#ffffff'];
+      if (Math.random() < (isAurora ? 0.55 : 0.35)) {
+        const colors = isAurora
+          ? ['#ff66c4', '#ffe14d', '#54e8ff', '#a87dff', '#7dffb2']
+          : evo
+            ? ['#ff78b4', '#ffd84d', '#54e0ff', '#9c7bff']
+            : ['#7ceeff', '#ffffff'];
         this.spawnParticle(
           px + (Math.random() - 0.5) * 10,
           py + (Math.random() - 0.5) * 10,
           -Math.sin(a) * 26,
           Math.cos(a) * 26,
-          4 + Math.random() * 2.5,
+          (isAurora ? 5.2 : 4) + Math.random() * 2.5,
           colors[Math.floor(Math.random() * colors.length)],
-          0.32,
+          0.36,
           'star'
         );
       }
@@ -1703,11 +1944,11 @@ export class GameEngine {
         const dy = e.y - this.player.y;
         const dBone = Math.hypot(e.x - px, e.y - py);
         if (dBone <= 26 + e.radius) {
-          this.dogOrbit.hitCooldowns.set(e.id, 0.24);
+          this.dogOrbit.hitCooldowns.set(e.id, isAurora ? 0.18 : 0.24);
           const dHero = Math.hypot(dx, dy) || 1;
           // Massive radial outward knockback so Spinning Bone is the ultimate anti-swarm safety shield!
-          const kbImpulse = evo ? 380 : 300;
-          this.damageEnemy(e, dmg, false, (dx / dHero) * kbImpulse, (dy / dHero) * kbImpulse, 'dog_swirl');
+          const kbImpulse = isAurora ? 420 : evo ? 380 : 300;
+          this.damageEnemy(e, dmg, isAurora && Math.random() < 0.35, (dx / dHero) * kbImpulse, (dy / dHero) * kbImpulse, 'dog_swirl');
         }
       }
     }
@@ -2513,6 +2754,35 @@ export class GameEngine {
   private buildUpgradeChoices(): UpgradeChoice[] {
     const pool: UpgradeChoice[] = [];
 
+    // 0. TOP PRIORITY: Dual-Evolution Mythic Aurora Fusions (🌈 极光合体)!
+    for (const aid of AURORA_FUSION_ORDER) {
+      const def = AURORA_FUSIONS[aid];
+      if (
+        !this.auroraFusions[aid] &&
+        this.evolvedSkills[def.skills[0]] &&
+        this.evolvedSkills[def.skills[1]]
+      ) {
+        const s1 = ACTIVE_SKILLS[def.skills[0]].evoName;
+        const s2 = ACTIVE_SKILLS[def.skills[1]].evoName;
+        pool.push({
+          kind: 'aurora',
+          id: aid,
+          title: def.name,
+          subtitle: `双进化极光合体（${s1} × ${s2}）`,
+          description: def.desc,
+          accent: def.accent,
+          badgeBg: def.badgeBg,
+          badgeText: '极光合体',
+          iconKey: def.primaryIcon,
+          rarity: 'aurora',
+          levelBadge: '🌈 极光合体',
+          isEvo: true,
+          isAurora: true
+        });
+      }
+    }
+
+    // 1. Magic Evolutions (🟡 鎏金传说)
     for (const id of ACTIVE_SKILL_ORDER) {
       const def = ACTIVE_SKILLS[id];
       if (
@@ -2530,6 +2800,8 @@ export class GameEngine {
           badgeBg: def.badgeBg,
           badgeText: '魔法进化',
           iconKey: id,
+          rarity: 'legendary',
+          levelBadge: '★ 魔法进化',
           isEvo: true
         });
       }
@@ -2539,6 +2811,7 @@ export class GameEngine {
       const lv = this.activeLevels[id];
       if (lv < 5) {
         const def = ACTIVE_SKILLS[id];
+        const rarity = this.computeChoiceRarity('active', lv, id, 5);
         pool.push({
           kind: 'active',
           id,
@@ -2549,6 +2822,8 @@ export class GameEngine {
           badgeBg: def.badgeBg,
           badgeText: lv === 0 ? '新技能' : `Lv.${lv + 1}`,
           iconKey: id,
+          rarity,
+          levelBadge: this.formatLevelBadge(lv, 5),
           evoHint: {
             activeId: id,
             passiveId: def.evoPassive,
@@ -2572,6 +2847,7 @@ export class GameEngine {
       const lv = this.passiveLevels[pid];
       if (lv < def.maxLevel) {
         const evoActive = def.evoFor;
+        const rarity = this.computeChoiceRarity('passive', lv, pid, def.maxLevel);
         pool.push({
           kind: 'passive',
           id: pid,
@@ -2582,6 +2858,8 @@ export class GameEngine {
           badgeBg: def.badgeBg,
           badgeText: lv === 0 ? '新宝物' : `宝物 Lv.${lv + 1}`,
           iconKey: pid,
+          rarity,
+          levelBadge: this.formatLevelBadge(lv, def.maxLevel),
           evoHint: evoActive
             ? {
                 activeId: evoActive,
@@ -2596,8 +2874,12 @@ export class GameEngine {
     }
 
     const chosen: UpgradeChoice[] = [];
+    const auroras = pool.filter((c) => c.kind === 'aurora');
+    if (auroras.length > 0) {
+      chosen.push(auroras[0]);
+    }
     const evos = pool.filter((c) => c.kind === 'evolution');
-    if (evos.length > 0) {
+    if (evos.length > 0 && chosen.length < 3) {
       chosen.push(evos[0]);
     }
 
@@ -2625,7 +2907,9 @@ export class GameEngine {
         accent: '#ef5b9c',
         badgeBg: '#ffe0ed',
         badgeText: '回血补给',
-        iconKey: 'snack'
+        iconKey: 'snack',
+        rarity: 'rare',
+        levelBadge: '+2 体力'
       },
       {
         kind: 'heal',
@@ -2635,8 +2919,10 @@ export class GameEngine {
         description: '本局所有魔法技能伤害永久 +8%（可无限叠加）',
         accent: '#e08b14',
         badgeBg: '#fff0c4',
-        badgeText: '伤害强化',
-        iconKey: 'area'
+        badgeText: '传说强化',
+        iconKey: 'area',
+        rarity: 'legendary',
+        levelBadge: '伤害 +8%'
       },
       {
         kind: 'heal',
@@ -2647,7 +2933,9 @@ export class GameEngine {
         accent: '#4ea854',
         badgeBg: '#dff7dc',
         badgeText: '疯跑充能',
-        iconKey: 'haste'
+        iconKey: 'haste',
+        rarity: 'epic',
+        levelBadge: '充能 +50%'
       }
     ];
     let lateIdx = 0;
@@ -2660,7 +2948,31 @@ export class GameEngine {
   }
 
   applyUpgrade(choice: UpgradeChoice, resumePlaying = true): void {
-    if (choice.kind === 'evolution') {
+    if (choice.kind === 'aurora') {
+      const aid = choice.id as AuroraFusionId;
+      if (!this.auroraFusions[aid]) {
+        this.auroraFusions[aid] = true;
+        this.auroraCount += 1;
+      }
+      this.screenShake = 10;
+      const def = AURORA_FUSIONS[aid];
+      this.callbacks.onToast(`极光合体！「${def.name}」震撼降临魔法草坪！`, 'sparkle');
+      const colors = ['#ff66c4', '#ffe14d', '#54e8ff', '#a87dff', '#7dffb2'];
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        const spd = 95 + Math.random() * 130;
+        this.spawnParticle(
+          this.player.x,
+          this.player.y,
+          Math.cos(a) * spd,
+          Math.sin(a) * spd,
+          7.5 + Math.random() * 4,
+          colors[i % colors.length],
+          0.8,
+          'star'
+        );
+      }
+    } else if (choice.kind === 'evolution') {
       const id = choice.id as ActiveSkillId;
       this.evolvedSkills[id] = true;
       this.evoCount += 1;
@@ -2668,11 +2980,13 @@ export class GameEngine {
       this.callbacks.onToast(`魔法进化！「${ACTIVE_SKILLS[id].evoName}」绚丽登场！`, 'sparkle');
     } else if (choice.kind === 'active') {
       const id = choice.id as ActiveSkillId;
-      this.activeLevels[id] = Math.min(5, this.activeLevels[id] + 1);
+      const gain = choice.bonusLevels ?? 1;
+      this.activeLevels[id] = Math.min(5, this.activeLevels[id] + gain);
       this.skillTimers[id] = 0.08;
     } else if (choice.kind === 'passive') {
       const pid = choice.id as PassiveId;
-      this.passiveLevels[pid] = Math.min(PASSIVES[pid].maxLevel, this.passiveLevels[pid] + 1);
+      const gain = choice.bonusLevels ?? 1;
+      this.passiveLevels[pid] = Math.min(PASSIVES[pid].maxLevel, this.passiveLevels[pid] + gain);
     } else if (choice.id === 'power_candy') {
       this.bonusDamageStacks += 1;
       this.spawnFloatingText(this.player.x, this.player.y - 26, '伤害 +8%!', '#ffe14d', '#6b3814', true);
@@ -2793,6 +3107,8 @@ export class GameEngine {
       maxHp: this.player.maxHp,
       kills: this.kills,
       evoCount: this.evoCount,
+      auroraCount: this.auroraCount,
+      auroraFusions: { ...this.auroraFusions },
       rerollsLeft: this.rerollsLeft,
       zoomiesCharge: this.zoomiesCharge,
       zoomiesTimeLeft: this.zoomiesTimeLeft,
@@ -2800,6 +3116,9 @@ export class GameEngine {
       skills: ACTIVE_SKILL_ORDER.map((id) => {
         const lv = this.activeLevels[id];
         const evolved = this.evolvedSkills[id];
+        const auroraFused = AURORA_FUSION_ORDER.some(
+          (aid) => this.auroraFusions[aid] && AURORA_FUSIONS[aid].skills.includes(id)
+        );
         const passiveOwned = this.passiveLevels[ACTIVE_SKILLS[id].evoPassive] > 0;
         const maxCd = Math.max(0.05, this.skillMaxCds[id]);
         const cdProgress = lv > 0 ? Math.max(0, Math.min(1, this.skillTimers[id] / maxCd)) : 0;
@@ -2807,6 +3126,7 @@ export class GameEngine {
           id,
           level: lv,
           evolved,
+          auroraFused,
           accent: ACTIVE_SKILLS[id].accent,
           damage: Math.round(this.damageBySkill[id]),
           cooldownProgress: cdProgress,

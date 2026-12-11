@@ -678,51 +678,7 @@ body {
   color: #9e5312;
 }
 
-.slot-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 12px;
-  margin-bottom: 12px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #fffdf6 0%, #f9e8bc 100%);
-  border: 2.8px solid var(--ink);
-  box-shadow: inset 0 3px 10px rgba(130, 72, 24, 0.16);
-}
-
-.slot-stage.hidden {
-  display: none;
-}
-
-.slot-reel-window {
-  width: 92px;
-  height: 92px;
-  border-radius: 22px;
-  border: 3.5px solid var(--ink);
-  background: radial-gradient(circle at 40% 35%, #fffef2 0%, #ffe699 100%);
-  box-shadow:
-    0 0 0 4px rgba(255, 212, 74, 0.45),
-    0 6px 14px rgba(48, 28, 12, 0.24);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-}
-
-.slot-reel-icon {
-  width: 68px;
-  height: 68px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.slot-reel-name {
-  font-family: var(--font-display);
-  font-size: 18px;
-  color: var(--ink);
-}
+/* Legacy v1 slot-stage removed — Option B physical arcade cabinet lives in chestRoulette.css */
 
 .chest-rewards-list {
   display: flex;
@@ -2383,13 +2339,206 @@ body {
   }
 }
 
-/* 三档宝箱弹窗差异化英雄宝箱光效（保留 9-Slice 藤蔓羊皮纸主框不变形！） */
+/* ==================== Option B Frameless Arcade Slot Showcase Modal ==================== */
+.overlay.chest-overlay {
+  background: radial-gradient(circle at 50% 40%, rgba(62, 38, 16, 0.72) 0%, rgba(16, 11, 7, 0.86) 100%);
+  backdrop-filter: blur(5px);
+  padding: 6px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.overlay.chest-overlay::-webkit-scrollbar {
+  display: none;
+}
+
+.slot-machine-modal {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 384px;
+  margin: auto;
+  padding: 2px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent !important;
+  border: none !important;
+  border-image: none !important;
+  box-shadow: none !important;
+  animation: modalEnter 0.28s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.slot-machine-modal .chest-subtitle {
+  position: relative;
+  z-index: 10;
+  margin: 0;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(34, 20, 8, 0.56);
+  color: #fff6d4;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.slot-machine-modal #chest-claim-btn {
+  position: relative;
+  z-index: 12;
+  max-width: 248px;
+  margin-top: 4px;
+}
+
+/* ==================== 5-Tier Rarity Styles for Level-Up Cards & Pills ==================== */
+.upgrade-option.rarity-rare {
+  background: linear-gradient(180deg, #f5fcff 0%, #e1f6ff 100%) !important;
+  border-color: #36b8ef !important;
+}
+
+.upgrade-option.rarity-epic {
+  background: linear-gradient(180deg, #fbf4ff 0%, #efdcff 100%) !important;
+  border-color: #a95ef2 !important;
+  box-shadow: inset 0 2px 0 #ffffff, 0 5px 14px rgba(169, 94, 242, 0.26) !important;
+}
+
+.upgrade-option.rarity-legendary {
+  background: linear-gradient(135deg, #fff9d6 0%, #ffe6a8 55%, #fff5c4 100%) !important;
+  border-color: #e89b14 !important;
+  box-shadow: inset 0 2px 0 #ffffff, 0 6px 18px rgba(240, 165, 20, 0.38) !important;
+}
+
+.upgrade-option.rarity-aurora {
+  background: linear-gradient(135deg, #fff1fa 0%, #fff9dc 34%, #e2fbff 68%, #f1e6ff 100%) !important;
+  border: 2.5px solid #ff64c4 !important;
+  box-shadow:
+    0 0 0 2px rgba(78, 240, 255, 0.72),
+    0 8px 22px rgba(168, 123, 255, 0.45) !important;
+}
+
+.upgrade-pill.rarity-common {
+  background: linear-gradient(180deg, #b87c42 0%, #8a5222 100%);
+  border-color: #6b3b12;
+  color: #fffef5;
+}
+
+.upgrade-pill.rarity-rare {
+  background: linear-gradient(180deg, #4ad0ff 0%, #198ec9 100%);
+  border-color: #0e5f8c;
+  color: #ffffff;
+}
+
+.upgrade-pill.rarity-epic {
+  background: linear-gradient(180deg, #be72ff 0%, #7d28d4 100%);
+  border-color: #4f148c;
+  color: #ffffff;
+}
+
+.upgrade-pill.rarity-legendary {
+  background: linear-gradient(180deg, #ffd644 0%, #e07d0a 100%);
+  border-color: #8c4404;
+  color: #4a2004;
+}
+
+.upgrade-pill.rarity-aurora {
+  background: linear-gradient(90deg, #ff56be 0%, #ffb829 36%, #24d6ff 70%, #9b6bff 100%);
+  border-color: #7c24a8;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(64, 12, 72, 0.65);
+}
+
+/* ==================== HUD Aurora Fused Medallion Glow ==================== */
+.skill-badge.aurora-fused {
+  box-shadow:
+    0 0 0 2px rgba(92, 240, 255, 0.95),
+    0 0 12px rgba(255, 92, 198, 0.85),
+    0 3px 8px rgba(40, 18, 8, 0.35) !important;
+}
+
+.skill-badge.aurora-fused .skill-lv-pip {
+  background: linear-gradient(135deg, #ff56be 0%, #ffe04a 50%, #38e2ff 100%) !important;
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+}
+
+.skill-pip-dot.aurora-filled {
+  background: linear-gradient(135deg, #ff5ec4 0%, #4ff0ff 100%) !important;
+  border-color: #7830a8 !important;
+  box-shadow: 0 0 4px rgba(84, 236, 255, 0.9);
+}
+
+/* ==================== Aurora Fusion Codex & PC Field Guide ==================== */
+.aurora-codex-section {
+  margin-top: 8px;
+}
+
+.aurora-codex-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.aurora-codex-slot {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px !important;
+  text-align: left;
+  border-radius: 12px;
+}
+
+.aurora-codex-slot.is-unlocked {
+  background: linear-gradient(135deg, #fff1fa 0%, #fff8dc 45%, #e5fbff 100%) !important;
+  border-color: #b566f5 !important;
+  box-shadow: 0 3px 10px rgba(168, 123, 255, 0.28) !important;
+}
+
+.aurora-codex-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.aurora-codex-formula {
+  font-size: 9px;
+  font-weight: 800;
+  color: #8b4c24;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.guide-auroras {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.guide-aurora-row {
+  background: linear-gradient(135deg, rgba(255, 240, 250, 0.88) 0%, rgba(232, 250, 255, 0.88) 100%) !important;
+  border-color: rgba(168, 108, 240, 0.45) !important;
+}
+
+.guide-recipe-aurora {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 13px;
+  background: linear-gradient(90deg, #d8248e, #d47c08, #128cc2);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 三档宝箱弹窗差异化英雄宝箱光效（保留 Option B 立体木雕机台主框！） */
 .chest-modal[data-tier='silver'] .chest-hero-img {
-  filter: drop-shadow(0 6px 14px rgba(54, 198, 245, 0.58));
+  filter: drop-shadow(0 6px 14px rgba(54, 198, 245, 0.65));
 }
 
 .chest-modal[data-tier='gold'] .chest-hero-img {
-  filter: drop-shadow(0 6px 18px rgba(255, 196, 36, 0.78));
+  filter: drop-shadow(0 6px 18px rgba(255, 196, 36, 0.82));
 }
 
 /* 仅在 ?dev=1 下出现的隐蔽开发者工具条 */
@@ -2449,5 +2598,20 @@ body {
 @media (max-width: 920px) {
   .pc-field-guide {
     display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .dev-dock {
+    right: 6px;
+    bottom: 4px;
+    gap: 4px;
+    padding: 3px 7px;
+    font-size: 10px;
+    opacity: 0.82;
+  }
+  .dev-dock kbd {
+    font-size: 9.5px;
+    padding: 0 4px;
   }
 }

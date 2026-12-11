@@ -1,16 +1,167 @@
-/* ==================== Integrated Wooden-Gold Arcade Slot Machine Styles ==================== */
-/* Imported directly by chestRoulette.ts so index.html & art-bible.html are 100% identical! */
+/* ==================== Option B Hand-Painted Wood & Gold Arcade Slot Machine ==================== */
+/* Imported directly by chestRoulette.ts so index.html & art-bible.html share 100% identical visuals! */
 
 .chest-modal-host {
   position: relative;
   overflow: visible !important;
 }
 
-/* 0.65s Opening Chest Prelude: Shake -> Light Burst -> Reveal Cabinet */
+/* Clipped full-overlay Sunburst God-Rays backdrop (ZERO horizontal scrollbar!) */
+.slot-sunburst-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.slot-sunburst-rays {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 640px;
+  height: 640px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 224, 108, 0.24) 0deg 14deg,
+    rgba(255, 224, 108, 0) 14deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 14%, rgba(0, 0, 0, 0.55) 48%, rgba(0, 0, 0, 0) 72%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 14%, rgba(0, 0, 0, 0.55) 48%, rgba(0, 0, 0, 0) 72%);
+  pointer-events: none;
+  animation: slotSunburstSpin 20s linear infinite;
+  transition: filter 0.35s ease, opacity 0.35s ease;
+}
+
+.overlay:has(.is-jackpot-legendary) .slot-sunburst-rays,
+.bible-modal-backdrop:has(.is-jackpot-legendary) .slot-sunburst-rays {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 214, 62, 0.48) 0deg 15deg,
+    rgba(255, 134, 188, 0.14) 15deg 22deg,
+    rgba(255, 214, 62, 0) 22deg 30deg
+  );
+  animation-duration: 11s;
+}
+
+.overlay:has(.is-jackpot-aurora) .slot-sunburst-rays,
+.bible-modal-backdrop:has(.is-jackpot-aurora) .slot-sunburst-rays {
+  width: 720px;
+  height: 720px;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 92, 198, 0.5) 0deg 10deg,
+    rgba(255, 232, 92, 0.45) 10deg 20deg,
+    rgba(78, 240, 255, 0.5) 20deg 30deg,
+    rgba(168, 123, 255, 0.45) 30deg 40deg,
+    rgba(107, 255, 184, 0.45) 40deg 50deg,
+    rgba(255, 255, 255, 0) 50deg 60deg
+  );
+  animation-duration: 7.5s;
+}
+
+@keyframes slotSunburstSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* ==================== Top Chest + Curved Crimson-Gold Ribbon Ensemble ==================== */
+.slot-header-ensemble {
+  position: relative;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-bottom: -16px;
+  pointer-events: none;
+}
+
+.chest-modal-host .chest-hero-img,
+.chest-modal-host .bible-chest-img {
+  position: relative;
+  z-index: 10;
+  width: 82px;
+  height: 82px;
+  object-fit: contain;
+  margin: 0 auto -24px;
+  filter: drop-shadow(0 8px 14px rgba(32, 14, 4, 0.55));
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+
+.chest-modal-host.is-jackpot-legendary .chest-hero-img,
+.chest-modal-host.is-jackpot-legendary .bible-chest-img {
+  width: 92px;
+  height: 92px;
+  filter: drop-shadow(0 0 18px rgba(255, 214, 62, 0.9)) drop-shadow(0 8px 14px rgba(32, 14, 4, 0.5));
+}
+
+.chest-modal-host.is-jackpot-aurora .chest-hero-img,
+.chest-modal-host.is-jackpot-aurora .bible-chest-img {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 0 22px rgba(96, 232, 255, 0.95)) drop-shadow(0 0 14px rgba(255, 96, 198, 0.85));
+}
+
+.slot-ribbon-wrap {
+  position: relative;
+  z-index: 9;
+  width: min(300px, 84vw);
+  aspect-ratio: 560 / 186;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 6px 12px rgba(28, 10, 4, 0.5));
+}
+
+.slot-ribbon-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.slot-ribbon-title {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 0 38px 16px;
+  font-family: 'ZCOOL KuaiLe', 'Fredoka', 'PingFang SC', sans-serif;
+  font-size: 18px;
+  line-height: 1.1;
+  letter-spacing: 0.5px;
+  color: #fff6c8;
+  text-shadow:
+    0 2px 0 #7a2114,
+    0 -1px 0 #7a2114,
+    2px 0 0 #7a2114,
+    -2px 0 0 #7a2114,
+    0 4px 10px rgba(64, 12, 6, 0.65);
+  white-space: nowrap;
+}
+
+.chest-modal-host.is-jackpot-aurora .slot-ribbon-title {
+  color: #ffffff;
+  text-shadow:
+    0 2px 0 #5b1882,
+    0 0 12px rgba(92, 240, 255, 0.95),
+    0 0 20px rgba(255, 96, 198, 0.85);
+}
+
+/* Opening Prelude Shake & Pre-Spin Upgrade Flash */
 .chest-modal-host.is-prelude .chest-hero-img,
 .chest-modal-host.is-prelude .bible-chest-img {
-  animation: chestPreludeShake 0.12s linear infinite !important;
+  animation: chestPreludeShake 0.11s linear infinite !important;
   transform-origin: center bottom;
+}
+
+.chest-modal-host.is-upgrading .chest-hero-img,
+.chest-modal-host.is-upgrading .bible-chest-img {
+  animation: chestUpgradeBurst 0.48s cubic-bezier(0.2, 1.65, 0.35, 1) forwards !important;
 }
 
 .chest-modal-host.is-prelude-pop .chest-hero-img,
@@ -19,46 +170,46 @@
 }
 
 @keyframes chestPreludeShake {
-  0% { transform: translate(0, 0) rotate(0deg) scale(1.1); }
-  25% { transform: translate(-5px, -2px) rotate(-7deg) scale(1.15); }
-  50% { transform: translate(0, -5px) rotate(0deg) scale(1.18); }
-  75% { transform: translate(5px, -2px) rotate(7deg) scale(1.15); }
-  100% { transform: translate(0, 0) rotate(0deg) scale(1.1); }
+  0% { transform: translate(0, 0) rotate(0deg) scale(1.08); }
+  25% { transform: translate(-5px, -2px) rotate(-7deg) scale(1.13); }
+  50% { transform: translate(0, -5px) rotate(0deg) scale(1.16); }
+  75% { transform: translate(5px, -2px) rotate(7deg) scale(1.13); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1.08); }
+}
+
+@keyframes chestUpgradeBurst {
+  0% {
+    transform: scale(0.85) translateY(4px);
+    filter: brightness(2.3) drop-shadow(0 0 32px #fff8b0);
+  }
+  50% {
+    transform: scale(1.42) translateY(-10px);
+    filter: brightness(1.75) drop-shadow(0 0 26px #ffd84d);
+  }
+  100% {
+    transform: scale(1.06) translateY(0);
+    filter: brightness(1.05) drop-shadow(0 8px 16px rgba(255, 200, 60, 0.65));
+  }
 }
 
 @keyframes chestPreludePop {
   0% {
-    transform: scale(1.36) translateY(-8px);
-    filter: brightness(1.85) drop-shadow(0 0 24px #fff7b0);
-  }
-  60% {
-    transform: scale(0.92) translateY(2px);
-    filter: brightness(1.12);
+    transform: scale(1.28) translateY(-6px);
+    filter: brightness(1.5) drop-shadow(0 0 20px #fff7b0);
   }
   100% {
     transform: scale(1) translateY(0);
-    filter: brightness(1);
+    filter: brightness(1) drop-shadow(0 8px 14px rgba(32, 14, 4, 0.55));
   }
 }
 
-.chest-modal-host.is-prelude .chest-reels,
-.chest-modal-host.is-prelude .chest-skip-hint {
-  opacity: 0;
-  transform: scale(0.92) translateY(10px);
-  pointer-events: none;
+.chest-modal-host.is-prelude .slot-cabinet-wrap {
+  filter: brightness(0.86);
+  transform: scale(0.96);
 }
 
-.chest-reels {
-  position: relative;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin: 4px 0 8px;
-  cursor: pointer;
-  transition: opacity 0.24s ease, transform 0.3s cubic-bezier(0.2, 1.3, 0.35, 1);
-  user-select: none;
+.chest-modal-host.is-prelude .chest-skip-hint {
+  opacity: 0.45;
 }
 
 /* Modal Shake & Screen White Flash FX */
@@ -89,39 +240,41 @@
 
 .roulette-flash-overlay {
   position: absolute;
-  inset: -4px;
-  border-radius: 24px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(255, 232, 140, 0.68) 60%, rgba(255, 128, 196, 0) 100%);
+  inset: -14px;
+  border-radius: 30px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.94) 0%, rgba(255, 232, 140, 0.65) 55%, rgba(255, 128, 196, 0) 100%);
   pointer-events: none;
-  z-index: 30;
+  z-index: 35;
   opacity: 0;
 }
 
 .roulette-flash-overlay.active {
-  animation: evoFlashBurst 0.45s ease-out forwards;
+  animation: evoFlashBurst 0.46s ease-out forwards;
 }
 
 @keyframes evoFlashBurst {
-  0% { opacity: 0.92; transform: scale(0.96); }
-  100% { opacity: 0; transform: scale(1.05); }
+  0% { opacity: 0.94; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.06); }
 }
 
 .chest-modal-host.is-climax-spotlight .reel-col:not(.climax-spotlight) {
-  filter: brightness(0.62) saturate(0.72);
+  filter: brightness(0.56) saturate(0.68);
 }
 
-/* Lucky Crit Expansion Banner */
+/* Pre-Spin Upgrade Banner & Sub-Label */
 .chest-crit-banner {
-  margin: 0 auto 6px;
-  padding: 5px 14px;
+  position: relative;
+  z-index: 12;
+  margin: 0 auto 4px;
+  padding: 4px 14px;
   border-radius: 999px;
   background: linear-gradient(90deg, #ff549c 0%, #ffbc2e 50%, #ff549c 100%);
-  border: 2px solid #8a3a18;
+  border: 2px solid #fff3c4;
   color: #fffef5;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 900;
   text-align: center;
-  box-shadow: 0 4px 12px rgba(255, 110, 178, 0.45);
+  box-shadow: 0 4px 14px rgba(255, 110, 178, 0.55);
   animation: rouletteCritPop 0.36s cubic-bezier(0.2, 1.5, 0.35, 1);
 }
 
@@ -135,72 +288,207 @@
   to { transform: scale(1); opacity: 1; }
 }
 
-/* ==================== Unified Warm-Wood & Gilded-Gold Slot Cabinet (ZERO harsh black frames!) ==================== */
-.slot-cabinet {
-  width: 100%;
-  max-width: 100%;
-  padding: 6px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #d79752 0%, #b36d32 52%, #8d4d1e 100%);
-  box-shadow:
-    inset 0 2px 1px rgba(255, 236, 185, 0.7),
-    inset 0 -3px 2px rgba(72, 34, 10, 0.45),
-    0 8px 18px rgba(58, 30, 10, 0.28);
-}
-
-.chest-reels.lanes-1 .slot-cabinet {
-  max-width: 210px;
-}
-
-.chest-reels.tier-silver .slot-cabinet {
-  background: linear-gradient(180deg, #b5daf0 0%, #6ba5cc 52%, #47789e 100%);
-  box-shadow:
-    inset 0 2px 1px rgba(240, 252, 255, 0.85),
-    inset 0 -3px 2px rgba(22, 60, 88, 0.42),
-    0 8px 20px rgba(32, 110, 156, 0.3);
-}
-
-.chest-reels.tier-gold .slot-cabinet {
-  background: linear-gradient(180deg, #ffe273 0%, #e6a324 52%, #b86a0e 100%);
-  box-shadow:
-    inset 0 2px 2px rgba(255, 250, 210, 0.92),
-    inset 0 -3px 2px rgba(102, 46, 6, 0.45),
-    0 8px 24px rgba(210, 134, 16, 0.42);
-}
-
-.slot-cabinet-rim {
+.chest-reels {
   position: relative;
+  z-index: 6;
   width: 100%;
-  border-radius: 15px;
-  background: linear-gradient(180deg, #e7d1a4 0%, #fffdf6 22%, #fffef9 50%, #fffdf6 78%, #e7d1a4 100%);
-  box-shadow:
-    inset 0 10px 16px rgba(92, 54, 22, 0.24),
-    inset 0 -10px 16px rgba(92, 54, 22, 0.24),
-    inset 0 0 0 1.5px rgba(132, 78, 34, 0.35);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  cursor: pointer;
+  user-select: none;
 }
 
-/* Shared Luminous Center Payline + Left/Right Golden Pointer Triangles */
+/* ==================== Option B Physical Cat-Ear Wooden-Gold Cabinet Stage ==================== */
+.slot-cabinet-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-right: 26px; /* Visual balance for the golden pull lever mounted on the right */
+  transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.35, 1), filter 0.25s ease;
+}
+
+.slot-cabinet-stage {
+  position: relative;
+  width: min(272px, 74vw);
+  aspect-ratio: 603 / 720;
+  flex-shrink: 0;
+}
+
+/* Exact Hollow Inner Window Coordinates of ui_slot_cabinet.webp (603x720) */
+.slot-reel-window {
+  position: absolute;
+  left: 12.6%;
+  top: 24.86%;
+  width: 74.63%;
+  height: 41.25%;
+  z-index: 2;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #e7d1a4 0%, #fffdf5 20%, #fffef9 50%, #fffdf5 80%, #e7d1a4 100%);
+  box-shadow:
+    inset 0 10px 14px rgba(82, 46, 16, 0.26),
+    inset 0 -10px 14px rgba(82, 46, 16, 0.26);
+}
+
+.slot-cabinet-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 24px rgba(20, 10, 4, 0.58));
+}
+
+/* Subtle shimmering golden glow pulse over the marquee bulbs! */
+.slot-bulb-shimmer {
+  position: absolute;
+  inset: 6% 4% 25% 4%;
+  border-radius: 26px;
+  border: 4px dashed rgba(255, 240, 148, 0.52);
+  filter: blur(2.5px);
+  z-index: 6;
+  pointer-events: none;
+  animation: slotBulbChase 0.9s steps(2, end) infinite;
+}
+
+.chest-modal-host.is-jackpot-aurora .slot-bulb-shimmer {
+  border-color: rgba(112, 245, 255, 0.85);
+  box-shadow: 0 0 22px rgba(255, 96, 198, 0.65);
+  animation-duration: 0.42s;
+}
+
+@keyframes slotBulbChase {
+  0% { opacity: 0.35; }
+  50% { opacity: 0.95; }
+  100% { opacity: 0.35; }
+}
+
+/* Standalone Hand-Painted Golden-Ball Arcade Pull Lever! */
+.slot-pull-lever {
+  position: absolute;
+  right: -16%;
+  top: 31%;
+  width: 22.5%;
+  height: auto;
+  z-index: 4;
+  pointer-events: none;
+  transform-origin: 42% 68%;
+  filter: drop-shadow(0 6px 12px rgba(28, 12, 4, 0.5));
+}
+
+.slot-pull-lever.is-lever-pulling {
+  animation: slotLeverPull 0.62s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes slotLeverPull {
+  0% { transform: rotate(0deg) scale(1); }
+  36% { transform: rotate(74deg) scale(0.96, 1.04); }
+  66% { transform: rotate(-10deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+/* Arcade Rarity Jewel Indicator Row inside the cabinet's bottom carved-wood tray (replaces #1-#5!) */
+.slot-tray-jewels {
+  position: absolute;
+  left: 16%;
+  width: 68%;
+  top: 76.5%;
+  height: 11.5%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.chest-reels.lanes-5 .slot-tray-jewels {
+  gap: 10px;
+}
+
+.tray-jewel {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffeeb0;
+  background: radial-gradient(circle at 35% 32%, #fff8d6 0%, #d4963c 65%, #7c4914 100%);
+  box-shadow: 0 2px 5px rgba(32, 14, 4, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.85);
+  transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.35, 1), background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.tray-jewel.is-spinning {
+  animation: jewelBreathe 0.72s ease-in-out infinite alternate;
+}
+
+.tray-jewel.is-locked {
+  transform: scale(1.22);
+}
+
+.tray-jewel.is-locked.rarity-common {
+  background: radial-gradient(circle at 35% 32%, #fff3d2 0%, #d99142 65%, #8a4b16 100%);
+  box-shadow: 0 0 8px rgba(242, 178, 86, 0.85);
+}
+
+.tray-jewel.is-locked.rarity-rare {
+  background: radial-gradient(circle at 35% 32%, #e6fbff 0%, #3ac8ff 60%, #106c9e 100%);
+  box-shadow: 0 0 11px rgba(58, 200, 255, 0.95);
+}
+
+.tray-jewel.is-locked.rarity-epic {
+  background: radial-gradient(circle at 35% 32%, #f8e8ff 0%, #b764ff 58%, #5e1b99 100%);
+  box-shadow: 0 0 12px rgba(190, 108, 255, 0.95);
+}
+
+.tray-jewel.is-locked.rarity-legendary {
+  background: radial-gradient(circle at 35% 32%, #fffbe0 0%, #ffcc29 55%, #c46808 100%);
+  box-shadow: 0 0 14px rgba(255, 212, 56, 1);
+}
+
+.tray-jewel.is-locked.rarity-aurora {
+  width: 17px;
+  height: 17px;
+  background: conic-gradient(#ff5ec4, #ffe55c, #4ff0ff, #a87bff, #6effb8, #ff5ec4);
+  box-shadow: 0 0 16px rgba(96, 240, 255, 1), 0 0 10px rgba(255, 92, 198, 0.95);
+  animation: auroraHueSpin 1.4s linear infinite;
+}
+
+@keyframes jewelBreathe {
+  from { opacity: 0.55; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes auroraHueSpin {
+  from { filter: hue-rotate(0deg) brightness(1.1); }
+  to { filter: hue-rotate(360deg) brightness(1.1); }
+}
+
+/* Shared Luminous Center Payline inside the hollow window */
 .slot-shared-payline {
   position: absolute;
   left: 0;
   right: 0;
   top: 50%;
-  height: 62px;
-  transform: translateY(-50%) translateY(-10px);
-  border-top: 1.5px dashed rgba(218, 140, 26, 0.58);
-  border-bottom: 1.5px dashed rgba(218, 140, 26, 0.58);
-  background: linear-gradient(90deg, rgba(255, 226, 120, 0.22) 0%, rgba(255, 244, 186, 0.14) 50%, rgba(255, 226, 120, 0.22) 100%);
+  height: 54px;
+  transform: translateY(-50%);
+  border-top: 1.5px dashed rgba(218, 140, 26, 0.62);
+  border-bottom: 1.5px dashed rgba(218, 140, 26, 0.62);
+  background: linear-gradient(90deg, rgba(255, 226, 120, 0.24) 0%, rgba(255, 244, 186, 0.14) 50%, rgba(255, 226, 120, 0.24) 100%);
   pointer-events: none;
   z-index: 6;
 }
 
 .chest-reels.lanes-1 .slot-shared-payline {
-  height: 76px;
+  height: 70px;
 }
 
 .chest-reels.lanes-5 .slot-shared-payline {
-  height: 54px;
+  height: 48px;
 }
 
 .slot-shared-payline::before,
@@ -230,12 +518,14 @@
   display: flex;
   align-items: stretch;
   width: 100%;
+  height: 100%;
 }
 
 .reel-col {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   transition: filter 0.25s ease, background 0.25s ease;
@@ -245,88 +535,56 @@
   border-left: 1.5px solid rgba(145, 92, 42, 0.24);
 }
 
-.reel-col.lane-crit-pop {
-  animation: rouletteCritPop 0.35s cubic-bezier(0.2, 1.5, 0.35, 1);
-}
-
 .reel-viewport {
   position: relative;
   width: 100%;
+  height: 100%;
   overflow: hidden;
 }
 
-/* Soft cylindrical curved drum shadow fade top & bottom */
+/* Soft cylindrical drum shadow top & bottom */
 .reel-viewport::before,
 .reel-viewport::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
-  height: 28%;
+  height: 26%;
   pointer-events: none;
   z-index: 4;
 }
 
 .reel-viewport::before {
   top: 0;
-  background: linear-gradient(180deg, rgba(110, 68, 28, 0.24) 0%, rgba(255, 250, 232, 0.45) 48%, rgba(255, 250, 232, 0) 100%);
+  background: linear-gradient(180deg, rgba(102, 62, 24, 0.28) 0%, rgba(255, 250, 232, 0.42) 50%, rgba(255, 250, 232, 0) 100%);
 }
 
 .reel-viewport::after {
   bottom: 0;
-  background: linear-gradient(0deg, rgba(110, 68, 28, 0.24) 0%, rgba(255, 250, 232, 0.45) 48%, rgba(255, 250, 232, 0) 100%);
+  background: linear-gradient(0deg, rgba(102, 62, 24, 0.28) 0%, rgba(255, 250, 232, 0.42) 50%, rgba(255, 250, 232, 0) 100%);
 }
 
-.reel-col-foot {
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(180deg, rgba(228, 198, 146, 0.55) 0%, rgba(210, 174, 118, 0.72) 100%);
-  border-top: 1px solid rgba(145, 92, 42, 0.22);
-  padding: 0 2px;
-}
-
-.reel-col-tag {
-  font-size: 9.5px;
-  font-weight: 900;
-  color: #6b3f1a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.reel-col.locked.rarity-rare .reel-col-foot {
-  background: linear-gradient(180deg, #dcf8ff 0%, #ace9ff 100%);
-}
-.reel-col.locked.rarity-rare .reel-col-tag {
-  color: #0e5878;
-}
-
-.reel-col.locked.rarity-evo .reel-col-foot {
-  background: linear-gradient(180deg, #ffd6ec 0%, #ffdf84 100%);
-}
-.reel-col.locked.rarity-evo .reel-col-tag {
-  color: #9e1452;
-}
-
-/* Climax Spotlight Glow on active column */
+/* Climax Spotlight Glow */
 .reel-col.climax-spotlight {
   z-index: 8;
-  background: rgba(255, 240, 185, 0.35);
-  box-shadow: inset 0 0 22px rgba(255, 196, 56, 0.65);
+  background: rgba(255, 240, 185, 0.36);
+  box-shadow: inset 0 0 22px rgba(255, 196, 56, 0.72);
 }
 
 .reel-col.locked {
-  animation: reelColPulse 0.32s cubic-bezier(0.2, 1.4, 0.35, 1);
+  animation: reelColPulse 0.34s cubic-bezier(0.2, 1.4, 0.35, 1);
+}
+
+.reel-col.locked.rarity-aurora {
+  background: linear-gradient(180deg, rgba(255, 92, 198, 0.14) 0%, rgba(78, 240, 255, 0.2) 50%, rgba(255, 230, 88, 0.14) 100%);
 }
 
 @keyframes reelColPulse {
-  0% { background: rgba(255, 242, 172, 0.65); }
+  0% { background: rgba(255, 242, 172, 0.7); }
   100% { background: transparent; }
 }
 
-/* Moving vertical tape of PURE unboxed hand-painted icons */
+/* Vertical Moving Tape + 5-Tier Rarity Glow Frames & Micro Level Badges */
 .reel-strip {
   position: absolute;
   top: 0;
@@ -344,18 +602,29 @@
   flex-shrink: 0;
 }
 
-/* ZERO black border / ZERO circular mask: let Option D wooden-framed icons shine directly! */
 .reel-cell-orb {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  padding: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
-  border: none;
-  padding: 0;
-  filter: drop-shadow(0 3px 5px rgba(75, 45, 27, 0.24));
+  filter: drop-shadow(0 2px 4px rgba(75, 45, 27, 0.22));
+}
+
+.chest-reels.lanes-1 .reel-cell-orb {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.chest-reels.lanes-5 .reel-cell-orb {
+  width: 39px;
+  height: 39px;
+  border-radius: 10px;
 }
 
 .reel-cell-orb img,
@@ -365,41 +634,84 @@
   object-fit: contain;
 }
 
-.chest-reels.lanes-1 .reel-cell-orb {
-  width: 68px;
-  height: 68px;
+/* 5-Tier Rarity Glow Halos (ZERO dark black frames!) */
+.reel-cell.cell-common .reel-cell-orb {
+  filter: drop-shadow(0 2px 4px rgba(96, 56, 20, 0.24));
 }
 
-.chest-reels.lanes-5 .reel-cell-orb {
-  width: 46px;
-  height: 46px;
-}
-
-/* Soft luminous rarity halo WITHOUT any black box! */
 .reel-cell.cell-rare .reel-cell-orb {
-  filter: drop-shadow(0 0 8px rgba(56, 208, 255, 0.85)) drop-shadow(0 3px 5px rgba(20, 90, 125, 0.28));
+  background: radial-gradient(circle, rgba(96, 218, 255, 0.34) 0%, rgba(96, 218, 255, 0) 72%);
+  filter: drop-shadow(0 0 6px rgba(56, 202, 255, 0.92));
 }
 
-.reel-cell.cell-evo .reel-cell-orb {
-  filter: drop-shadow(0 0 11px rgba(255, 96, 174, 0.92)) drop-shadow(0 0 5px rgba(255, 218, 72, 0.95));
+.reel-cell.cell-epic .reel-cell-orb {
+  background: radial-gradient(circle, rgba(196, 120, 255, 0.42) 0%, rgba(196, 120, 255, 0) 74%);
+  filter: drop-shadow(0 0 8px rgba(176, 86, 255, 0.96));
 }
 
-.reel-cell.cell-evo .reel-cell-orb::after {
-  content: '★';
+.reel-cell.cell-legendary .reel-cell-orb {
+  background: radial-gradient(circle, rgba(255, 214, 68, 0.5) 0%, rgba(255, 214, 68, 0) 76%);
+  filter: drop-shadow(0 0 9px rgba(255, 188, 32, 0.98)) drop-shadow(0 0 4px rgba(255, 245, 168, 0.95));
+}
+
+.reel-cell.cell-aurora .reel-cell-orb {
+  background: conic-gradient(from 0deg, rgba(255, 92, 198, 0.65), rgba(255, 232, 92, 0.65), rgba(78, 240, 255, 0.65), rgba(168, 123, 255, 0.65), rgba(255, 92, 198, 0.65));
+  filter: drop-shadow(0 0 11px rgba(84, 236, 255, 0.98)) drop-shadow(0 0 6px rgba(255, 92, 198, 0.95));
+}
+
+/* Crisp Level / Tier Micro-Pill tucked at bottom of icon */
+.reel-cell-lv {
   position: absolute;
-  top: -3px;
-  right: -2px;
-  font-size: 12px;
-  color: #ffe652;
-  text-shadow: 0 1px 3px #8a184c;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: #fffef8;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 3px rgba(40, 18, 4, 0.4);
+  z-index: 4;
 }
 
-/* ==================== Bottom Staggered Loot Summary Shelf ==================== */
+.chest-reels.lanes-5 .reel-cell-lv {
+  font-size: 7.5px;
+  padding: 0 3.5px;
+}
+
+.reel-cell-lv.lv-common {
+  background: linear-gradient(180deg, #b87c42 0%, #864f20 100%);
+}
+
+.reel-cell-lv.lv-rare {
+  background: linear-gradient(180deg, #4ad0ff 0%, #168bc7 100%);
+}
+
+.reel-cell-lv.lv-epic {
+  background: linear-gradient(180deg, #c074ff 0%, #7d28d4 100%);
+}
+
+.reel-cell-lv.lv-legendary {
+  background: linear-gradient(180deg, #ffd13b 0%, #d97808 100%);
+  color: #4b2004;
+}
+
+.reel-cell-lv.lv-aurora {
+  background: linear-gradient(90deg, #ff56be 0%, #ffb829 35%, #2dd8ff 70%, #9b6bff 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(64, 12, 72, 0.7);
+}
+
+/* ==================== Bottom Staggered 5-Tier Loot Summary Shelf ==================== */
 .slot-loot-summary {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  margin-top: 2px;
 }
 
 .chest-reels.lanes-5 .slot-loot-summary {
@@ -417,17 +729,17 @@
   align-items: center;
   gap: 8px;
   padding: 6px 9px;
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(255, 252, 242, 0.92) 0%, rgba(248, 234, 200, 0.9) 100%);
-  border: 1.6px solid rgba(145, 92, 42, 0.35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 6px rgba(72, 42, 16, 0.1);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 252, 240, 0.96) 0%, rgba(247, 232, 198, 0.96) 100%);
+  border: 2px solid #c99252;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(24, 12, 4, 0.28);
   text-align: left;
   transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.2, 1.4, 0.35, 1);
 }
 
 .slot-loot-chip.is-pending {
-  opacity: 0.22;
-  filter: grayscale(0.85) blur(1.5px);
+  opacity: 0.24;
+  filter: grayscale(0.85) blur(1.4px);
   transform: scale(0.96);
 }
 
@@ -438,14 +750,45 @@
 }
 
 .slot-loot-chip.is-revealed.rarity-rare {
-  background: linear-gradient(180deg, #f2fcff 0%, #daf5ff 100%);
-  border-color: rgba(34, 152, 194, 0.55);
+  background: linear-gradient(180deg, #f0fbff 0%, #d4f3ff 100%);
+  border-color: #36b9f0;
+  box-shadow: 0 4px 12px rgba(42, 182, 240, 0.34);
 }
 
-.slot-loot-chip.is-revealed.rarity-evo {
-  background: linear-gradient(180deg, #fff5fa 0%, #ffe3b8 100%);
-  border-color: rgba(226, 66, 138, 0.65);
-  box-shadow: 0 3px 12px rgba(255, 102, 174, 0.26);
+.slot-loot-chip.is-revealed.rarity-epic {
+  background: linear-gradient(180deg, #faf2ff 0%, #ecd6ff 100%);
+  border-color: #a95ef2;
+  box-shadow: 0 4px 14px rgba(169, 94, 242, 0.36);
+}
+
+.slot-loot-chip.is-revealed.rarity-legendary {
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe49c 100%);
+  border-color: #f0a418;
+  box-shadow: 0 4px 16px rgba(246, 174, 34, 0.48);
+}
+
+.slot-loot-chip.is-revealed.rarity-aurora {
+  background: linear-gradient(135deg, #fff2fa 0%, #fff8dc 34%, #e5fbff 68%, #f2e8ff 100%);
+  border: 2.5px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+  box-shadow: 0 0 18px rgba(84, 236, 255, 0.55), 0 4px 16px rgba(255, 92, 198, 0.45);
+}
+
+.slot-loot-chip.is-revealed.rarity-aurora::before {
+  content: '';
+  position: absolute;
+  inset: -2.5px;
+  border-radius: 15px;
+  background: linear-gradient(90deg, #ff5ec4, #ffe55c, #4ff0ff, #a87bff, #6effb8, #ff5ec4);
+  background-size: 240% 100%;
+  animation: auroraBorderSlide 2.6s linear infinite;
+  z-index: -1;
+}
+
+@keyframes auroraBorderSlide {
+  from { background-position: 0% 50%; }
+  to { background-position: 240% 50%; }
 }
 
 .slot-loot-icon {
@@ -495,37 +838,49 @@
   font-size: 15.5px;
 }
 
-.slot-loot-badge {
+.slot-loot-lv {
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 900;
   padding: 1px 6px;
   border-radius: 999px;
 }
 
-.slot-loot-badge.rarity-common {
-  background: rgba(164, 114, 58, 0.16);
-  color: #74441a;
+.slot-loot-lv.rarity-common {
+  background: #e9d2ac;
+  color: #6b3f16;
 }
 
-.slot-loot-badge.rarity-rare {
-  background: linear-gradient(180deg, #7be2ff 0%, #37bce6 100%);
+.slot-loot-lv.rarity-rare {
+  background: linear-gradient(180deg, #56d6ff 0%, #1d98d6 100%);
   color: #ffffff;
 }
 
-.slot-loot-badge.rarity-evo {
-  background: linear-gradient(180deg, #ff6fb4 0%, #ffa82e 100%);
+.slot-loot-lv.rarity-epic {
+  background: linear-gradient(180deg, #c278ff 0%, #802cd6 100%);
   color: #ffffff;
+}
+
+.slot-loot-lv.rarity-legendary {
+  background: linear-gradient(180deg, #ffd84a 0%, #e07d0c 100%);
+  color: #4a2004;
+}
+
+.slot-loot-lv.rarity-aurora {
+  background: linear-gradient(90deg, #ff56be 0%, #ffb829 36%, #24d6ff 70%, #9b6bff 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(64, 12, 72, 0.55);
 }
 
 .slot-loot-effect {
   font-size: 10.5px;
   font-weight: 800;
-  color: #824a1a;
-  line-height: 1.25;
+  color: #7c4b22;
+  line-height: 1.28;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-top: 1px;
 }
 
 .chest-reels.lanes-1 .slot-loot-effect {
@@ -533,34 +888,64 @@
   white-space: normal;
 }
 
-.slot-loot-chip.rarity-rare .slot-loot-effect {
-  color: #0e6080;
+.slot-rarity-dot {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 900;
+  margin-right: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  vertical-align: 1px;
 }
 
-.slot-loot-chip.rarity-evo .slot-loot-effect {
-  color: #b4185c;
+.slot-rarity-dot.rarity-common {
+  background: rgba(154, 102, 48, 0.16);
+  color: #7a4c22;
+}
+
+.slot-rarity-dot.rarity-rare {
+  background: rgba(32, 168, 224, 0.16);
+  color: #0e6b94;
+}
+
+.slot-rarity-dot.rarity-epic {
+  background: rgba(164, 84, 240, 0.16);
+  color: #6b20b8;
+}
+
+.slot-rarity-dot.rarity-legendary {
+  background: rgba(235, 148, 18, 0.22);
+  color: #9e4b04;
+}
+
+.slot-rarity-dot.rarity-aurora {
+  background: linear-gradient(90deg, rgba(255, 86, 190, 0.22), rgba(40, 214, 255, 0.22));
+  color: #96167a;
 }
 
 /* Two-stage anti-misclick skip pill */
 .chest-skip-hint {
+  position: relative;
+  z-index: 10;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin: 2px auto 4px;
+  margin: 4px auto 2px;
   padding: 4px 14px;
   border-radius: 999px;
-  background: rgba(255, 248, 224, 0.92);
-  border: 1.5px solid rgba(145, 92, 42, 0.38);
+  background: rgba(255, 248, 224, 0.94);
+  border: 1.8px solid #c99252;
   font-size: 11px;
   font-weight: 900;
   color: #6b4120;
   cursor: pointer;
+  box-shadow: 0 3px 8px rgba(24, 12, 4, 0.35);
   transition: transform 0.12s ease, background 0.15s ease;
 }
 
 .chest-skip-hint.is-fast {
   background: #ffe996;
-  border-color: #c8640a;
+  border-color: #d46a0a;
   color: #6b2c04;
 }
 
@@ -579,12 +964,12 @@
   height: 9px;
   border-radius: 2px;
   pointer-events: none;
-  animation: confettiFly var(--dur, 0.75s) cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+  animation: confettiFly var(--dur, 0.78s) cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
 }
 
 .r-confetti.is-star {
   border-radius: 50%;
-  box-shadow: 0 0 6px currentColor;
+  box-shadow: 0 0 7px currentColor;
 }
 
 @keyframes confettiFly {

@@ -1,11 +1,11 @@
 import './style.css';
 import { MultiLaneRoulette } from './game/chestRoulette';
-import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES } from './game/config';
+import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, AURORA_FUSIONS, AURORA_FUSION_ORDER, PASSIVES } from './game/config';
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
 import { loadPlayerRecords, saveRunRecord } from './game/storage';
 import { createStorybookAssets, loadHandPaintedSprites } from './game/storybookArt';
-import { ActiveSkillId, ChestTier, HudSnapshot, UpgradeChoice } from './game/types';
+import { ActiveSkillId, AuroraFusionId, ChestOpenPayload, HudSnapshot, RarityTier, UpgradeChoice } from './game/types';
 import { uiIcon, UiIconName } from './game/uiIcons';
 import { isPaintedIconKey, paintedIconHtml } from './game/upgradedSkillIcons';
 
@@ -20,7 +20,11 @@ const UI_SPRITE_VARS: Record<string, string> = {
   '--ui-btn-pause': './sprites/ui_btn_pause.webp',
   '--ui-btn-cta': './sprites/ui_btn_cta.webp',
   '--ui-modal-panel': './sprites/ui_modal_panel.webp',
-  '--ui-title-sign': './sprites/ui_title_sign.webp'
+  '--ui-title-sign': './sprites/ui_title_sign.webp',
+  '--ui-slot-cabinet': './sprites/ui_slot_cabinet.webp',
+  '--ui-slot-ribbon': './sprites/ui_slot_ribbon.webp',
+  '--ui-slot-lever': './sprites/ui_slot_lever.webp',
+  '--chest-gold-open': './sprites/chest_gold_open.webp'
 };
 for (const [k, rel] of Object.entries(UI_SPRITE_VARS)) {
   document.documentElement.style.setProperty(k, `url("${new URL(rel, window.location.href).href}")`);
@@ -80,6 +84,8 @@ const titleRecordPillEl = document.getElementById('title-record-pill')!;
 const newRecordStampEl = document.getElementById('new-record-stamp')!;
 const evoCodexTitleEl = document.getElementById('evo-codex-title')!;
 const evoCodexStripEl = document.getElementById('evo-codex-strip')!;
+const auroraCodexTitleEl = document.getElementById('aurora-codex-title')!;
+const auroraCodexStripEl = document.getElementById('aurora-codex-strip')!;
 
 // Overlays & controls
 const startOverlay = document.getElementById('start-overlay')!;
@@ -164,6 +170,23 @@ function initStaticIcons(): void {
           <span>+</span>
           <span class="guide-recipe-icon">${renderItemIcon(def.evoPassive, PASSIVES[def.evoPassive].name)}</span>
           <span class="guide-recipe-evo">${def.evoName}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // PC field guide Dual-Evolution Aurora Fusions
+  const aurorasEl = document.getElementById('guide-auroras');
+  if (aurorasEl) {
+    aurorasEl.innerHTML = AURORA_FUSION_ORDER.map((aid) => {
+      const def = AURORA_FUSIONS[aid];
+      const [s1, s2] = def.skills;
+      return `
+        <div class="guide-recipe-row guide-aurora-row">
+          <span class="guide-recipe-icon">${renderItemIcon(s1, ACTIVE_SKILLS[s1].evoName)}</span>
+          <span>×</span>
+          <span class="guide-recipe-icon">${renderItemIcon(s2, ACTIVE_SKILLS[s2].evoName)}</span>
+          <span class="guide-recipe-aurora">${def.name}</span>
         </div>
       `;
     }).join('');
@@ -273,21 +296,28 @@ function renderHud(hud: HudSnapshot): void {
 
     dom.badge.classList.toggle('locked', sk.level === 0);
     dom.badge.classList.toggle('evolved', sk.evolved);
+    dom.badge.classList.toggle('aurora-fused', sk.auroraFused);
     dom.badge.classList.toggle('evo-linked', sk.evoLinked && !sk.evolved);
     dom.badge.classList.toggle('evo-ready', sk.evoReady);
-    dom.badge.title = sk.evolved ? `${def.evoName}（已觉醒）` : `${def.name} Lv.${sk.level}`;
+    dom.badge.title = sk.auroraFused
+      ? `${def.evoName}（究极极光合体！）`
+      : sk.evolved
+        ? `${def.evoName}（已进化）`
+        : `${def.name} Lv.${sk.level}`;
 
     dom.sweep.style.setProperty('--cd', sk.cooldownProgress.toFixed(3));
-    const pipText = sk.evolved ? '★' : sk.level > 0 ? String(sk.level) : '';
+    const pipText = sk.auroraFused ? '✦' : sk.evolved ? '★' : sk.level > 0 ? String(sk.level) : '';
     dom.pip.textContent = pipText;
     dom.pip.style.display = pipText ? 'flex' : 'none';
 
     for (let i = 0; i < 5; i++) {
-      dom.dots[i].className = sk.evolved
-        ? 'skill-pip-dot evo-filled'
-        : i < sk.level
-          ? 'skill-pip-dot filled'
-          : 'skill-pip-dot';
+      dom.dots[i].className = sk.auroraFused
+        ? 'skill-pip-dot aurora-filled'
+        : sk.evolved
+          ? 'skill-pip-dot evo-filled'
+          : i < sk.level
+            ? 'skill-pip-dot filled'
+            : 'skill-pip-dot';
     }
   }
 
@@ -328,8 +358,9 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
   upgradeCardsEl.innerHTML = '';
 
   choices.forEach((choice) => {
+    const rarity: RarityTier = choice.rarity ?? (choice.isAurora ? 'aurora' : choice.isEvo ? 'legendary' : 'common');
     const btn = document.createElement('button');
-    btn.className = `upgrade-option ${choice.isEvo ? 'evo-option' : ''}`;
+    btn.className = `upgrade-option rarity-${rarity} ${choice.isEvo ? 'evo-option' : ''} ${choice.isAurora ? 'aurora-option' : ''}`;
 
     let recipeHtml = '';
     if (choice.evoHint) {
@@ -364,6 +395,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
       starsHtml = `<span class="card-stars">${pips}</span>`;
     }
 
+    const badgeDisplay = choice.levelBadge ?? choice.badgeText;
     btn.innerHTML = `
       <div class="upgrade-main-row">
         <div class="upgrade-icon-circle is-rich-icon ${choice.kind === 'passive' ? 'is-passive-tile' : ''}">
@@ -372,7 +404,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
         <div class="upgrade-meta">
           <div class="upgrade-top-line">
             <span class="upgrade-title">${choice.title}</span>
-            <span class="upgrade-pill" style="background:${choice.accent}">${choice.badgeText}</span>
+            <span class="upgrade-pill rarity-${rarity}">${badgeDisplay}</span>
           </div>
           <div class="upgrade-sub"><span>${choice.subtitle}</span>${starsHtml}</div>
           <div class="upgrade-desc">${choice.description}</div>
@@ -442,9 +474,10 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
     })
     .join('');
 
-  // Save local records & unlocked Super Evolution codex!
+  // Save local records & unlocked Magic Evolution + Aurora Fusion codices!
   const evolvedInRun: ActiveSkillId[] = hud.skills.filter((s) => s.evolved).map((s) => s.id);
-  const diff = saveRunRecord(hud.timeSec, hud.kills, evolvedInRun);
+  const aurorasInRun: AuroraFusionId[] = AURORA_FUSION_ORDER.filter((aid) => hud.auroraFusions[aid]);
+  const diff = saveRunRecord(hud.timeSec, hud.kills, evolvedInRun, aurorasInRun);
   renderTitleRecordPill();
   newRecordStampEl.classList.toggle('hidden', !(diff.isNewBestTime || diff.isNewBestKills));
 
@@ -459,6 +492,26 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
       }">
         <div class="codex-orb is-rich-icon">${renderItemIcon(id, def.evoName)}</div>
         <span class="codex-name">${unlocked ? def.evoName : '？？？'}</span>
+      </div>
+    `;
+  }).join('');
+
+  auroraCodexTitleEl.textContent = `隐藏极光合体图鉴（已点亮 ${diff.records.unlockedAuroras.length} / ${AURORA_FUSION_ORDER.length}）`;
+  auroraCodexStripEl.innerHTML = AURORA_FUSION_ORDER.map((aid) => {
+    const def = AURORA_FUSIONS[aid];
+    const unlocked = diff.records.unlockedAuroras.includes(aid);
+    const isNew = diff.newlyUnlockedAuroras.includes(aid);
+    const s1 = ACTIVE_SKILLS[def.skills[0]].evoName;
+    const s2 = ACTIVE_SKILLS[def.skills[1]].evoName;
+    return `
+      <div class="codex-slot aurora-codex-slot ${unlocked ? 'is-unlocked' : 'is-locked'} ${isNew ? 'is-new' : ''}" title="${
+        unlocked ? `${def.name}：${def.desc}` : `隐藏合体：同时达成「${s1}」与「${s2}」`
+      }">
+        <div class="codex-orb is-rich-icon">${renderItemIcon(def.primaryIcon, def.name)}</div>
+        <div class="aurora-codex-meta">
+          <span class="codex-name">${unlocked ? def.name : '极光秘境 · ？？？'}</span>
+          <span class="aurora-codex-formula">${s1} × ${s2}</span>
+        </div>
       </div>
     `;
   }).join('');
@@ -480,61 +533,48 @@ renderTitleRecordPill();
 let pendingChestRewards: UpgradeChoice[] = [];
 const mainRoulette = new MultiLaneRoulette();
 
-function showChestRoulette(rewards: UpgradeChoice[], tier: ChestTier): void {
+function showChestRoulette(payload: ChestOpenPayload): void {
+  const { originalTier, finalTier, didUpgrade, rewards } = payload;
   pendingChestRewards = rewards;
   const count = rewards.length;
-  chestModalBox.dataset.tier = tier;
-  chestHeroImgEl.src =
-    tier === 'gold'
-      ? './sprites/chest_gold.webp'
-      : tier === 'silver'
-        ? './sprites/chest_silver.webp'
-        : './sprites/chest_wood.webp';
-  const tierPrefix = tier === 'gold' ? '皇家金宝箱' : tier === 'silver' ? '星辉银宝箱' : '魔法木宝箱';
-  const baseLanes = tier === 'gold' ? 5 : tier === 'silver' ? 3 : 1;
-  chestTitleEl.textContent =
-    baseLanes === 5
-      ? `${tierPrefix} · 五路超级大奖！`
-      : baseLanes === 3
-        ? `${tierPrefix} · 三路幸运大奖！`
-        : `${tierPrefix}！`;
+  chestModalBox.dataset.tier = finalTier;
 
   chestClaimBtn.classList.add('hidden');
   chestOverlay.classList.remove('hidden');
 
-  const classifyRarity = (r: UpgradeChoice): 'common' | 'rare' | 'evo' => {
-    if (r.isEvo || r.kind === 'evolution') return 'evo';
-    if (
-      r.badgeText === '新技能' ||
-      r.badgeText === 'Lv.4' ||
-      r.badgeText === 'Lv.5' ||
-      r.id === 'multishot' ||
-      (r.kind === 'passive' && r.badgeText.includes('4'))
-    ) {
-      return 'rare';
-    }
-    return 'common';
+  const compactPassiveMap: Record<string, string> = {
+    haste: '全技能冷却 -12%',
+    area: '攻击范围 +16%',
+    swift: '移速+10% 暴击+5%',
+    multishot: '数量+1 伤害+12%',
+    magnet: '吸取+35% 经验+12%'
   };
 
   const conciseEffect = (r: UpgradeChoice): string => {
-    if (r.isEvo) return '★ 全屏魔法进化大招';
-    if (r.kind === 'passive') return r.description;
-    // Combine short level + real gameplay effect snippet so player always sees what they gained!
-    const shortDesc = r.description.length > 14 ? `${r.description.slice(0, 14)}…` : r.description;
+    if (r.isAurora) return '双进化极光终极形态！';
+    if (r.isEvo) return '全屏魔法进化大招！';
+    if (r.kind === 'passive') {
+      return count >= 4 ? compactPassiveMap[r.id] ?? r.description : r.description;
+    }
+    const shortDesc = r.description.length > 12 ? `${r.description.slice(0, 12)}…` : r.description;
     return count >= 4 ? shortDesc : `${r.subtitle} · ${shortDesc}`;
   };
 
   mainRoulette.start({
-    tier,
+    originalTier,
+    finalTier,
+    didUpgrade,
     rewards: rewards.map((r) => ({
       iconKey: r.iconKey,
       title: r.title,
       subtitle: r.subtitle,
+      levelBadge: r.levelBadge ?? r.badgeText,
       effectText: conciseEffect(r),
       badgeBg: r.badgeBg,
       isPassive: r.kind === 'passive',
       isEvo: r.isEvo,
-      rarity: classifyRarity(r)
+      isAurora: r.isAurora,
+      rarity: r.rarity ?? (r.isAurora ? 'aurora' : r.isEvo ? 'legendary' : 'common')
     })),
     candidatePool: engine.getAvailableReelPool(),
     sound: engine.sound,
@@ -543,6 +583,8 @@ function showChestRoulette(rewards: UpgradeChoice[], tier: ChestTier): void {
     subLabelEl: chestSubEl,
     critBannerEl: chestCritBannerEl,
     skipHintEl: chestSkipHintEl,
+    chestImgEl: chestHeroImgEl,
+    ribbonTextEl: chestTitleEl,
     onComplete: () => {
       chestClaimBtn.classList.remove('hidden');
     }
@@ -646,6 +688,8 @@ window.addEventListener('keydown', (e) => {
     engine.debugTriggerZoomies();
   } else if (IS_DEV_MODE && e.code === 'KeyC') {
     engine.debugOpenChest();
+  } else if (IS_DEV_MODE && e.code === 'KeyA') {
+    engine.debugTriggerAuroraChest();
   } else if (IS_DEV_MODE && e.code === 'KeyB') {
     engine.debugTestBossVictory();
   }

@@ -163,38 +163,59 @@ export class StorybookRenderer {
     if (orbit.count <= 0) return;
 
     const { x, y } = engine.player;
+    const isAurora = engine.auroraFusions.star_rainbow_claw;
     ctx.save();
     ctx.translate(x, y);
 
-    // Turquoise (or 4-color Candy Rainbow Evo!) sweeping wind ribbons behind EACH Spinning Bone!
+    // Turquoise -> Candy Rainbow Evo -> Prismatic Aurora Fusion sweeping wind ribbons!
     const boneCount = orbit.count;
-    const rainbowOuter = [
-      'rgba(255, 114, 182, 0.44)',
-      'rgba(255, 214, 72, 0.44)',
-      'rgba(74, 226, 255, 0.44)',
-      'rgba(182, 132, 255, 0.44)'
-    ];
-    const rainbowInner = ['#ff6fb8', '#ffd84d', '#4ae2ff', '#b684ff'];
+    const rainbowOuter = isAurora
+      ? [
+          'rgba(255, 86, 198, 0.56)',
+          'rgba(255, 224, 72, 0.56)',
+          'rgba(74, 240, 255, 0.56)',
+          'rgba(162, 114, 255, 0.56)',
+          'rgba(104, 255, 186, 0.56)',
+          'rgba(255, 148, 92, 0.56)'
+        ]
+      : [
+          'rgba(255, 114, 182, 0.44)',
+          'rgba(255, 214, 72, 0.44)',
+          'rgba(74, 226, 255, 0.44)',
+          'rgba(182, 132, 255, 0.44)'
+        ];
+    const rainbowInner = isAurora
+      ? ['#ff5ac8', '#ffe659', '#4ef0ff', '#a87bff', '#6bffb8', '#ff9955']
+      : ['#ff6fb8', '#ffd84d', '#4ae2ff', '#b684ff'];
+
+    if (isAurora) {
+      // Subtle prismatic aurora halo ring connecting all 6 orbital blades
+      ctx.strokeStyle = 'rgba(130, 236, 255, 0.24)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, orbit.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     for (let i = 0; i < boneCount; i++) {
       const a = orbit.angle + (i * Math.PI * 2) / boneCount;
-      const trailLen = orbit.evolved ? 1.75 : 1.35;
+      const trailLen = isAurora ? 1.55 : orbit.evolved ? 1.75 : 1.35;
 
       ctx.strokeStyle = orbit.evolved ? rainbowOuter[i % rainbowOuter.length] : 'rgba(92, 232, 255, 0.34)';
-      ctx.lineWidth = orbit.evolved ? 22 : 14;
+      ctx.lineWidth = isAurora ? 24 : orbit.evolved ? 22 : 14;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(0, 0, orbit.radius, a - trailLen, a);
       ctx.stroke();
 
       ctx.strokeStyle = orbit.evolved ? rainbowInner[i % rainbowInner.length] : 'rgba(130, 242, 255, 0.85)';
-      ctx.lineWidth = orbit.evolved ? 7.5 : 5.5;
+      ctx.lineWidth = isAurora ? 8.5 : orbit.evolved ? 7.5 : 5.5;
       ctx.beginPath();
       ctx.arc(0, 0, orbit.radius - 2, a - trailLen * 0.86, a);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.lineWidth = isAurora ? 3.1 : 2.6;
       ctx.beginPath();
       ctx.arc(0, 0, orbit.radius + 3.5, a - trailLen * 0.62, a - 0.08);
       ctx.stroke();
@@ -203,30 +224,31 @@ export class StorybookRenderer {
   }
 
   private drawBearStamps(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const isAurora = engine.auroraFusions.honey_meteor_rain;
     for (const b of engine.bearVfx) {
       if (!b.active) continue;
-      this.drawSingleBearStamp(ctx, b);
+      this.drawSingleBearStamp(ctx, b, isAurora);
     }
   }
 
-  private drawSingleBearStamp(ctx: CanvasRenderingContext2D, b: BearStampVfx): void {
+  private drawSingleBearStamp(ctx: CanvasRenderingContext2D, b: BearStampVfx, isAurora = false): void {
     ctx.save();
     ctx.translate(b.x, b.y);
 
-    // Persistent glowing honey pool for evolved Bear Paw
+    // Persistent glowing honey pool for evolved Bear Paw (prismatic gold-aurora rim when fused!)
     if (b.honeyPoolLife > 0) {
       const poolAlpha = Math.min(1, b.honeyPoolLife / 0.8) * 0.68;
       const g = ctx.createRadialGradient(0, 0, b.radius * 0.15, 0, 0, b.radius);
       g.addColorStop(0, `rgba(255, 215, 72, ${poolAlpha})`);
-      g.addColorStop(0.72, `rgba(245, 166, 35, ${poolAlpha * 0.78})`);
+      g.addColorStop(0.68, isAurora ? `rgba(255, 130, 200, ${poolAlpha * 0.72})` : `rgba(245, 166, 35, ${poolAlpha * 0.78})`);
       g.addColorStop(1, 'rgba(245, 166, 35, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.ellipse(0, 0, b.radius, b.radius * 0.76, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = `rgba(255, 244, 170, ${poolAlpha})`;
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = isAurora ? `rgba(116, 240, 255, ${poolAlpha})` : `rgba(255, 244, 170, ${poolAlpha})`;
+      ctx.lineWidth = isAurora ? 3.8 : 3;
       ctx.beginPath();
       ctx.ellipse(0, 0, b.radius * 0.9, b.radius * 0.68, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -366,13 +388,14 @@ export class StorybookRenderer {
   }
 
   private drawCatClawVfx(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const isAurora = engine.auroraFusions.star_rainbow_claw;
     for (const c of engine.clawVfx) {
       if (!c.active) continue;
-      this.drawSingleClawSlash(ctx, c);
+      this.drawSingleClawSlash(ctx, c, isAurora);
     }
   }
 
-  private drawSingleClawSlash(ctx: CanvasRenderingContext2D, c: ClawSlashVfx): void {
+  private drawSingleClawSlash(ctx: CanvasRenderingContext2D, c: ClawSlashVfx, isAurora = false): void {
     const progress = 1 - c.life / c.maxLife;
     const alpha = progress < 0.52 ? 1 : (1 - progress) / 0.48;
     const sweep = Math.min(1, progress * 2.5);
@@ -432,18 +455,30 @@ export class StorybookRenderer {
         ctx.closePath();
       };
 
-      // Radiant pink-gold blade gradient
+      // Radiant pink-gold (or Prismatic Aurora!) blade gradient
       const sx = outerPts[0][0];
       const sy = outerPts[0][1];
       const ex = outerPts[steps][0];
       const ey = outerPts[steps][1];
       const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-      grad.addColorStop(0, c.isEvo ? 'rgba(255, 72, 165, 0.25)' : 'rgba(255, 92, 168, 0.22)');
-      grad.addColorStop(0.45, c.isEvo ? '#ff5db1' : '#ff77b7');
-      grad.addColorStop(0.82, '#ffe169');
-      grad.addColorStop(1, '#fffef2');
+      if (isAurora) {
+        grad.addColorStop(0, 'rgba(98, 226, 255, 0.28)');
+        grad.addColorStop(0.32, '#a87dff');
+        grad.addColorStop(0.62, '#ff64c4');
+        grad.addColorStop(0.86, '#ffe55c');
+        grad.addColorStop(1, '#fffef4');
+      } else {
+        grad.addColorStop(0, c.isEvo ? 'rgba(255, 72, 165, 0.25)' : 'rgba(255, 92, 168, 0.22)');
+        grad.addColorStop(0.45, c.isEvo ? '#ff5db1' : '#ff77b7');
+        grad.addColorStop(0.82, '#ffe169');
+        grad.addColorStop(1, '#fffef2');
+      }
 
-      ctx.shadowColor = c.isEvo ? 'rgba(255, 92, 180, 0.85)' : 'rgba(255, 130, 195, 0.72)';
+      ctx.shadowColor = isAurora
+        ? 'rgba(102, 232, 255, 0.9)'
+        : c.isEvo
+          ? 'rgba(255, 92, 180, 0.85)'
+          : 'rgba(255, 130, 195, 0.72)';
       ctx.shadowBlur = 10;
       traceCrescent();
       ctx.fillStyle = grad;

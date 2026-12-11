@@ -1,21 +1,24 @@
 import './chestRoulette.css';
 import { SoundFX } from './audio';
-import { ChestTier } from './types';
+import { ChestTier, RarityTier } from './types';
 import { uiIcon, UiIconName } from './uiIcons';
 import { isPaintedIconKey, paintedIconHtml } from './upgradedSkillIcons';
 
-export type RouletteRarity = 'common' | 'rare' | 'evo';
+export type RouletteRarity = RarityTier;
 
 export interface RouletteRewardItem {
   iconKey: UiIconName;
   title: string;
   /** Short level/tag line (e.g. "Lv.2 → Lv.3" or "魔法进化") */
   subtitle: string;
-  /** Real gameplay effect shown right on the locked reward chip (e.g. "冷却缩短 12%") */
+  /** Compact level/tier badge displayed right on the slot cell & loot card (e.g. "NEW!", "Lv.2→3", "MAX Lv.5", "+2 暴击!", "★ 魔法进化", "🌈 极光合体") */
+  levelBadge: string;
+  /** Real gameplay effect shown on the locked reward chip */
   effectText: string;
   badgeBg: string;
   isPassive: boolean;
   isEvo?: boolean;
+  isAurora?: boolean;
   rarity: RouletteRarity;
 }
 
@@ -25,12 +28,15 @@ export interface RoulettePoolTile {
   badgeBg: string;
   isPassive: boolean;
   rarity: RouletteRarity;
+  levelBadge?: string;
 }
 
 export interface RouletteMountOptions {
-  tier: ChestTier;
+  originalTier: ChestTier;
+  finalTier: ChestTier;
+  didUpgrade: boolean;
   rewards: RouletteRewardItem[];
-  /** Real candidate pool from the player's current unmaxed skills/passives + ready/teaser Evos */
+  /** Real candidate pool from the player's current unmaxed skills/passives + Evo & Aurora teasers */
   candidatePool?: RoulettePoolTile[];
   sound: SoundFX;
   modalBoxEl: HTMLElement;
@@ -38,22 +44,33 @@ export interface RouletteMountOptions {
   subLabelEl: HTMLElement;
   critBannerEl: HTMLElement;
   skipHintEl: HTMLElement;
+  chestImgEl?: HTMLImageElement | null;
+  ribbonTextEl?: HTMLElement | null;
   onComplete: () => void;
 }
 
 const FALLBACK_POOL: RoulettePoolTile[] = [
-  { iconKey: 'cat_claw', title: '猫爪斩', badgeBg: '#ffd6e8', isPassive: false, rarity: 'common' },
-  { iconKey: 'bear_paw', title: '熊掌拍', badgeBg: '#ffefc2', isPassive: false, rarity: 'common' },
-  { iconKey: 'dog_swirl', title: '旋风骨', badgeBg: '#d2f5ff', isPassive: false, rarity: 'common' },
-  { iconKey: 'carrot_split', title: '飞萝卜', badgeBg: '#ffe2cc', isPassive: false, rarity: 'common' },
-  { iconKey: 'haste', title: '猫薄荷', badgeBg: '#dff7dc', isPassive: true, rarity: 'common' },
-  { iconKey: 'area', title: '蜂蜜罐', badgeBg: '#fff0c4', isPassive: true, rarity: 'rare' },
-  { iconKey: 'swift', title: '小跑鞋', badgeBg: '#d6f4ff', isPassive: true, rarity: 'common' },
-  { iconKey: 'multishot', title: '幸运草', badgeBg: '#dcf8dd', isPassive: true, rarity: 'rare' },
-  { iconKey: 'magnet', title: '招财铃', badgeBg: '#ece0ff', isPassive: true, rarity: 'common' },
-  { iconKey: 'cat_claw', title: '九尾星光爪', badgeBg: '#ffd6e8', isPassive: false, rarity: 'evo' },
-  { iconKey: 'bear_paw', title: '蜂蜜大地震', badgeBg: '#ffefc2', isPassive: false, rarity: 'evo' }
+  { iconKey: 'cat_claw', title: '猫爪斩', badgeBg: '#ffd6e8', isPassive: false, rarity: 'common', levelBadge: 'Lv.2' },
+  { iconKey: 'bear_paw', title: '熊掌拍', badgeBg: '#ffefc2', isPassive: false, rarity: 'rare', levelBadge: 'Lv.3' },
+  { iconKey: 'dog_swirl', title: '旋风骨', badgeBg: '#d2f5ff', isPassive: false, rarity: 'common', levelBadge: 'Lv.2' },
+  { iconKey: 'carrot_split', title: '飞萝卜', badgeBg: '#ffe2cc', isPassive: false, rarity: 'rare', levelBadge: 'NEW!' },
+  { iconKey: 'haste', title: '猫薄荷', badgeBg: '#dff7dc', isPassive: true, rarity: 'common', levelBadge: 'Lv.2' },
+  { iconKey: 'area', title: '蜂蜜罐', badgeBg: '#fff0c4', isPassive: true, rarity: 'epic', levelBadge: 'MAX' },
+  { iconKey: 'swift', title: '小跑鞋', badgeBg: '#d6f4ff', isPassive: true, rarity: 'rare', levelBadge: 'Lv.3' },
+  { iconKey: 'multishot', title: '幸运草', badgeBg: '#dcf8dd', isPassive: true, rarity: 'epic', levelBadge: 'Lv.5' },
+  { iconKey: 'magnet', title: '招财铃', badgeBg: '#ece0ff', isPassive: true, rarity: 'common', levelBadge: 'Lv.2' },
+  { iconKey: 'cat_claw', title: '九尾星光爪', badgeBg: '#ffd6e8', isPassive: false, rarity: 'legendary', levelBadge: '★ 进化' },
+  { iconKey: 'bear_paw', title: '蜂蜜大地震', badgeBg: '#ffefc2', isPassive: false, rarity: 'legendary', levelBadge: '★ 进化' },
+  { iconKey: 'cat_claw', title: '星虹风暴爪', badgeBg: '#ffe2f5', isPassive: false, rarity: 'aurora', levelBadge: '🌈 极光' }
 ];
+
+const RARITY_RANK: Record<RouletteRarity, number> = {
+  common: 0,
+  rare: 1,
+  epic: 2,
+  legendary: 3,
+  aurora: 4
+};
 
 function renderIcon(key: UiIconName, alt: string): string {
   if (key === 'snack') {
@@ -62,14 +79,39 @@ function renderIcon(key: UiIconName, alt: string): string {
   return isPaintedIconKey(key) ? paintedIconHtml(key, alt) : uiIcon(key);
 }
 
-function getLayoutMetrics(laneCount: number): { cellH: number; vpH: number; cls: string } {
-  if (laneCount >= 4) return { cellH: 56, vpH: 146, cls: 'lanes-5' };
-  if (laneCount >= 3) return { cellH: 64, vpH: 162, cls: 'lanes-3' };
-  return { cellH: 78, vpH: 184, cls: 'lanes-1' };
+function tierChestSrc(tier: ChestTier): string {
+  if (tier === 'gold') return './sprites/chest_gold.webp';
+  if (tier === 'silver') return './sprites/chest_silver.webp';
+  return './sprites/chest_wood.webp';
 }
 
-function rarityLabel(r: RouletteRarity): string {
-  return r === 'evo' ? '魔法进化' : r === 'rare' ? '稀有' : '祝福';
+function tierRibbonTitle(tier: ChestTier): string {
+  if (tier === 'gold') return '皇家金宝箱 · 五连抽';
+  if (tier === 'silver') return '星辉银宝箱 · 三连抽';
+  return '魔法木宝箱 · 幸运转盘';
+}
+
+function rarityTagLabel(r: RouletteRarity): string {
+  if (r === 'aurora') return '究极极光';
+  if (r === 'legendary') return '鎏金传说';
+  if (r === 'epic') return '秘境史诗';
+  if (r === 'rare') return '星辉精良';
+  return '暖木普通';
+}
+
+function getLayoutClass(laneCount: number): string {
+  if (laneCount >= 4) return 'lanes-5';
+  if (laneCount >= 3) return 'lanes-3';
+  return 'lanes-1';
+}
+
+function compactCellBadge(text: string): string {
+  return text
+    .replace('🌈 极光合体', '极光')
+    .replace('★ 魔法进化', '★进化')
+    .replace('MAX Lv.5', 'MAX')
+    .replace('+2 暴击!', '+2!')
+    .replace('伤害 +8%', '+8%');
 }
 
 interface PhysicalLane {
@@ -77,6 +119,7 @@ interface PhysicalLane {
   colEl: HTMLElement;
   viewport: HTMLElement;
   strip: HTMLElement;
+  jewelEl: HTMLElement;
   lootChip: HTMLElement;
   reward: RouletteRewardItem;
   cellH: number;
@@ -93,12 +136,12 @@ interface PhysicalLane {
 }
 
 /**
- * Integrated Storybook Wooden-Gold Arcade Slot Machine Controller!
- * - Unified side-by-side drum cabinet for 1 / 3 / 5 lanes (ZERO nested black boxes!)
- * - Pure unframed icon strips (uses our Option D wooden-bezel icons directly!)
- * - True unhurried arcade pacing: 0.65s chest shake -> brisk cruise -> long dramatic tick-by-tick deceleration -> overshoot spring lock
- * - Staggered left-to-right wave cadence + bottom live loot summary shelf that reveals each prize as its column locks!
- * - Anti-misclick 2-stage skip (1st tap = 2.6x speed-up, 2nd tap = instant lock all)
+ * Option B Hand-Painted Carved-Wood & Gilded-Gold Cat-Ear Arcade Slot Machine!
+ * - Real physical cabinet art (`ui_slot_cabinet.webp`) with exact hollow inner window alignment
+ * - Animated standalone golden-ball pull lever (`ui_slot_lever.webp`) + sound effect
+ * - Pre-Spin Lucky Chest Upgrade (Wood->Silver / Silver->Gold BEFORE reels spin — ZERO post-spin layout mutation!)
+ * - 5-Tier Rarity System (Common / Rare / Epic / Legendary / Aurora) with glowing frames, arcade jewels & clear level badges
+ * - Jackpot Celebration Atmosphere: rotating sunburst god-rays, twinkling marquee bulbs, crimson-gold ribbon, open gold chest & confetti!
  */
 export class MultiLaneRoulette {
   private rafId: number | null = null;
@@ -111,6 +154,7 @@ export class MultiLaneRoulette {
   private modalBoxEl: HTMLElement | null = null;
   private confettiLayer: HTMLElement | null = null;
   private flashOverlay: HTMLElement | null = null;
+  private sunburstLayer: HTMLElement | null = null;
   private activeTapNodes: HTMLElement[] = [];
   private tapHandler: ((e: Event) => void) | null = null;
 
@@ -132,7 +176,10 @@ export class MultiLaneRoulette {
       this.modalBoxEl.classList.remove(
         'is-prelude',
         'is-prelude-pop',
+        'is-upgrading',
         'is-climax-spotlight',
+        'is-jackpot-legendary',
+        'is-jackpot-aurora',
         'fx-shake-soft',
         'fx-shake-heavy'
       );
@@ -141,11 +188,23 @@ export class MultiLaneRoulette {
     this.confettiLayer = null;
     this.flashOverlay?.remove();
     this.flashOverlay = null;
+    this.sunburstLayer?.remove();
+    this.sunburstLayer = null;
     this.modalBoxEl = null;
   }
 
   private ensureFxLayers(modalBox: HTMLElement): void {
     modalBox.classList.add('chest-modal-host');
+
+    // Mount sunburst rays inside a clipped full-bleed backdrop wrapper so it NEVER causes horizontal scrollbars!
+    const raysClip = document.createElement('div');
+    raysClip.className = 'slot-sunburst-clip';
+    const rays = document.createElement('div');
+    rays.className = 'slot-sunburst-rays';
+    raysClip.appendChild(rays);
+    const parentHost = modalBox.parentElement ?? modalBox;
+    parentHost.insertBefore(raysClip, parentHost.firstChild);
+    this.sunburstLayer = raysClip;
 
     const confetti = document.createElement('div');
     confetti.className = 'roulette-confetti-layer';
@@ -168,10 +227,10 @@ export class MultiLaneRoulette {
     for (let i = 0; i < count; i++) {
       const p = document.createElement('span');
       p.className = `r-confetti${i % 2 === 0 ? ' is-star' : ''}`;
-      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-      const dist = 44 + Math.random() * 88;
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.48;
+      const dist = 54 + Math.random() * 108;
       const tx = Math.cos(angle) * dist;
-      const ty = Math.sin(angle) * dist - 24;
+      const ty = Math.sin(angle) * dist - 30;
       const color = palette[i % palette.length];
       p.style.left = `${ox}px`;
       p.style.top = `${oy}px`;
@@ -179,10 +238,10 @@ export class MultiLaneRoulette {
       p.style.color = color;
       p.style.setProperty('--tx', `${tx.toFixed(1)}px`);
       p.style.setProperty('--ty', `${ty.toFixed(1)}px`);
-      p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 520)}deg`);
-      p.style.setProperty('--dur', `${(0.58 + Math.random() * 0.32).toFixed(2)}s`);
+      p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 560)}deg`);
+      p.style.setProperty('--dur', `${(0.62 + Math.random() * 0.38).toFixed(2)}s`);
       this.confettiLayer.appendChild(p);
-      window.setTimeout(() => p.remove(), 950);
+      window.setTimeout(() => p.remove(), 1050);
     }
   }
 
@@ -208,10 +267,10 @@ export class MultiLaneRoulette {
     targetIdx: number
   ): RoulettePoolTile[] {
     const safePool = pool.length > 0 ? pool : FALLBACK_POOL;
-    const evoTeasers = safePool.filter((t) => t.rarity === 'evo');
-    const rareTeasers = safePool.filter((t) => t.rarity === 'rare' || t.rarity === 'evo');
+    const highTeasers = safePool.filter((t) => t.rarity === 'aurora' || t.rarity === 'legendary');
+    const midTeasers = safePool.filter((t) => RARITY_RANK[t.rarity] >= 2);
     const teaserPick = (): RoulettePoolTile => {
-      const src = evoTeasers.length > 0 ? evoTeasers : rareTeasers.length > 0 ? rareTeasers : FALLBACK_POOL.slice(-2);
+      const src = highTeasers.length > 0 ? highTeasers : midTeasers.length > 0 ? midTeasers : FALLBACK_POOL.slice(-3);
       return src[Math.floor(Math.random() * src.length)];
     };
 
@@ -220,7 +279,8 @@ export class MultiLaneRoulette {
       title: reward.title,
       badgeBg: reward.badgeBg,
       isPassive: reward.isPassive,
-      rarity: reward.rarity
+      rarity: reward.rarity,
+      levelBadge: reward.levelBadge
     };
 
     const tiles: RoulettePoolTile[] = [];
@@ -234,20 +294,19 @@ export class MultiLaneRoulette {
 
     tiles[targetIdx] = targetTile;
 
-    // Deliberate Near-Miss right before target (slides cleanly past center payline during slow tail!)
+    // Deliberate Near-Miss right before target (slides right past the golden payline during slow tail!)
     if (targetIdx + 1 < totalCells) {
       let near = teaserPick();
-      if (near.iconKey === targetTile.iconKey && near.rarity === targetTile.rarity && rareTeasers.length > 1) {
-        near = rareTeasers.find((t) => t.iconKey !== targetTile.iconKey) ?? near;
+      if (near.iconKey === targetTile.iconKey && near.rarity === targetTile.rarity && midTeasers.length > 1) {
+        near = midTeasers.find((t) => t.iconKey !== targetTile.iconKey) ?? near;
       }
       tiles[targetIdx + 1] = near;
     }
     if (targetIdx - 1 >= 0) {
-      const above = rareTeasers.length > 0 ? rareTeasers[Math.floor(Math.random() * rareTeasers.length)] : teaserPick();
+      const above = midTeasers.length > 0 ? midTeasers[Math.floor(Math.random() * midTeasers.length)] : teaserPick();
       tiles[targetIdx - 1] = above;
     }
 
-    // Mid-spin glimpse of winning icon + early teaser
     const midIdx = Math.min(totalCells - 4, Math.max(targetIdx + 6, Math.floor(totalCells * 0.54)));
     tiles[midIdx] = targetTile;
     const earlyIdx = Math.min(totalCells - 5, Math.max(targetIdx + 10, Math.floor(totalCells * 0.78)));
@@ -262,59 +321,83 @@ export class MultiLaneRoulette {
     this.speedMult = 1.0;
     this.skipStage = 0;
 
-    const { tier, sound, modalBoxEl, reelsContainer, subLabelEl, critBannerEl, skipHintEl, onComplete } = opts;
+    const {
+      originalTier,
+      finalTier,
+      didUpgrade,
+      sound,
+      modalBoxEl,
+      reelsContainer,
+      subLabelEl,
+      critBannerEl,
+      skipHintEl,
+      chestImgEl,
+      ribbonTextEl,
+      onComplete
+    } = opts;
     this.modalBoxEl = modalBoxEl;
     this.ensureFxLayers(modalBoxEl);
 
-    // Climax auto-ordering: place highest rarity (Evo -> Rare -> Common) into the FINAL rightmost column!
-    const rarityRank: Record<RouletteRarity, number> = { common: 0, rare: 1, evo: 2 };
+    // Order rewards so the single highest-rarity prize sits on the dramatic final column!
     const ordered = [...opts.rewards];
     let bestIdx = 0;
     for (let i = 1; i < ordered.length; i++) {
-      if (rarityRank[ordered[i].rarity] >= rarityRank[ordered[bestIdx].rarity]) {
+      if (RARITY_RANK[ordered[i].rarity] >= RARITY_RANK[ordered[bestIdx].rarity]) {
         bestIdx = i;
       }
     }
-    if (bestIdx !== ordered.length - 1 && rarityRank[ordered[bestIdx].rarity] > 0) {
+    if (bestIdx !== ordered.length - 1 && RARITY_RANK[ordered[bestIdx].rarity] > 0) {
       const [climaxItem] = ordered.splice(bestIdx, 1);
       ordered.push(climaxItem);
     }
 
-    const totalCount = ordered.length;
-    const baseLaneCount = tier === 'wood' ? 1 : tier === 'silver' ? 3 : 5;
-    const isLuckyCrit = totalCount > baseLaneCount;
+    const laneCount = ordered.length;
     const pool = opts.candidatePool && opts.candidatePool.length > 0 ? opts.candidatePool : FALLBACK_POOL;
 
     critBannerEl.classList.add('hidden');
     critBannerEl.textContent = '';
-    skipHintEl.textContent = '轻点滚筒：2.5× 加速（再点直接全停）';
+    skipHintEl.textContent = '轻点机台：2.5× 加速（再点直接全停）';
     skipHintEl.classList.remove('hidden', 'is-fast');
+
+    if (chestImgEl) {
+      chestImgEl.src = tierChestSrc(originalTier);
+    }
+    if (ribbonTextEl) {
+      ribbonTextEl.textContent = tierRibbonTitle(originalTier);
+    }
 
     const lanes: PhysicalLane[] = [];
     let preludeActive = true;
-    let critExpanded = false;
-    let phase2Scheduled = false;
-
+    let cabinetStageEl: HTMLElement | null = null;
+    let leverEl: HTMLElement | null = null;
     let drumTrackEl: HTMLElement | null = null;
+    let jewelsRowEl: HTMLElement | null = null;
     let summaryShelfEl: HTMLElement | null = null;
 
-    const setLayoutClass = (count: number) => {
+    const mountCabinetShell = () => {
       reelsContainer.classList.remove('lanes-1', 'lanes-3', 'lanes-5', 'tier-wood', 'tier-silver', 'tier-gold');
-      reelsContainer.classList.add(getLayoutMetrics(count).cls, `tier-${tier}`);
-    };
+      reelsContainer.classList.add(getLayoutClass(laneCount), `tier-${finalTier}`);
 
-    const mountCabinetShell = (count: number) => {
-      setLayoutClass(count);
       reelsContainer.innerHTML = `
-        <div class="slot-cabinet">
-          <div class="slot-cabinet-rim">
-            <div class="slot-shared-payline"></div>
-            <div class="slot-drum-track"></div>
+        <div class="slot-cabinet-wrap">
+          <div class="slot-cabinet-stage">
+            <div class="slot-reel-window">
+              <div class="slot-shared-payline"></div>
+              <div class="slot-drum-track"></div>
+            </div>
+            <img class="slot-cabinet-frame" src="./sprites/ui_slot_cabinet.webp" alt="手绘木雕老虎机框" decoding="async" />
+            <div class="slot-bulb-shimmer" aria-hidden="true"></div>
+            <div class="slot-tray-jewels"></div>
+            <img class="slot-pull-lever" src="./sprites/ui_slot_lever.webp" alt="黄金拉杆" decoding="async" />
           </div>
         </div>
         <div class="slot-loot-summary"></div>
       `;
+
+      cabinetStageEl = reelsContainer.querySelector('.slot-cabinet-stage');
+      leverEl = reelsContainer.querySelector('.slot-pull-lever');
       drumTrackEl = reelsContainer.querySelector('.slot-drum-track');
+      jewelsRowEl = reelsContainer.querySelector('.slot-tray-jewels');
       summaryShelfEl = reelsContainer.querySelector('.slot-loot-summary');
     };
 
@@ -324,86 +407,115 @@ export class MultiLaneRoulette {
       lane.strip.style.filter = blurPx > 0.22 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
     };
 
-    const createPhysicalLane = (
-      reward: RouletteRewardItem,
-      index: number,
-      layoutCount: number,
-      durationSec: number,
-      isClimax: boolean,
-      animatePop: boolean
-    ): PhysicalLane => {
-      const { cellH, vpH } = getLayoutMetrics(layoutCount);
-      const targetIdx = 2;
-      // Richer physical tape length so the fast-to-slow deceleration reads as genuine slot momentum!
-      const travelCells = Math.round(18 + durationSec * 6.8 + (isClimax ? 6 : 0));
-      const totalCells = targetIdx + travelCells + 3;
-      const startIdx = targetIdx + travelCells;
-      const tiles = this.buildStripTiles(reward, pool, totalCells, targetIdx);
+    const computeLaneDuration = (idx: number, count: number, isClimax: boolean, rarity: RouletteRarity): number => {
+      const rarityExtra = rarity === 'aurora' ? 0.72 : rarity === 'legendary' ? 0.52 : isClimax ? 0.34 : 0;
+      if (count === 1) return 2.25 + rarityExtra;
+      if (count === 3) {
+        const base = [1.55, 2.35, 3.25][idx] ?? 3.25;
+        return base + rarityExtra;
+      }
+      const base = [1.35, 2.0, 2.7, 3.45, 4.35][idx] ?? 4.35;
+      return base + rarityExtra;
+    };
 
-      const colEl = document.createElement('div');
-      colEl.className = `reel-col spinning${animatePop ? ' lane-crit-pop' : ''}`;
-      colEl.dataset.laneIndex = String(index);
-      colEl.innerHTML = `
-        <div class="reel-viewport" style="height:${vpH}px">
-          <div class="reel-strip"></div>
-        </div>
-        <div class="reel-col-foot">
-          <span class="reel-col-tag">${layoutCount === 1 ? '幸运滚轮' : `#${index + 1}`}</span>
-        </div>
-      `;
+    const spawnAllLanes = () => {
+      if (lanes.length > 0) return;
+      mountCabinetShell();
 
-      const strip = colEl.querySelector('.reel-strip') as HTMLElement;
-      strip.innerHTML = tiles
-        .map(
-          (t) => `
-          <div class="reel-cell cell-${t.rarity}" style="height:${cellH}px">
-            <div class="reel-cell-orb ${t.isPassive ? 'is-passive' : ''}">
-              ${renderIcon(t.iconKey, t.title)}
+      // Measure actual rendered height of the cabinet's hollow inner window so payline & icons align 100% on any screen!
+      const windowEl = reelsContainer.querySelector('.slot-reel-window') as HTMLElement | null;
+      const measuredH = windowEl ? windowEl.getBoundingClientRect().height : 0;
+      const vpH = Math.max(120, Math.round(measuredH || 144));
+      const cellH =
+        laneCount >= 4
+          ? Math.round(vpH / 2.55)
+          : laneCount >= 3
+            ? Math.round(vpH / 2.25)
+            : Math.round(vpH / 1.92);
+
+      for (let i = 0; i < laneCount; i++) {
+        const reward = ordered[i];
+        const isClimax = i === laneCount - 1 && (RARITY_RANK[reward.rarity] >= 2 || laneCount >= 3);
+        const durationSec = computeLaneDuration(i, laneCount, isClimax, reward.rarity);
+        const targetIdx = 2;
+        const travelCells = Math.round(18 + durationSec * 6.8 + (isClimax ? 6 : 0));
+        const totalCells = targetIdx + travelCells + 3;
+        const startIdx = targetIdx + travelCells;
+        const tiles = this.buildStripTiles(reward, pool, totalCells, targetIdx);
+
+        const colEl = document.createElement('div');
+        colEl.className = 'reel-col spinning';
+        colEl.dataset.laneIndex = String(i);
+        colEl.innerHTML = `
+          <div class="reel-viewport" style="height:${vpH}px">
+            <div class="reel-strip"></div>
+          </div>
+        `;
+
+        const strip = colEl.querySelector('.reel-strip') as HTMLElement;
+        strip.innerHTML = tiles
+          .map((t) => {
+            const miniBadge = t.levelBadge ? compactCellBadge(t.levelBadge) : '';
+            return `
+              <div class="reel-cell cell-${t.rarity}" style="height:${cellH}px">
+                <div class="reel-cell-orb ${t.isPassive ? 'is-passive' : ''}">
+                  ${renderIcon(t.iconKey, t.title)}
+                  ${miniBadge ? `<span class="reel-cell-lv lv-${t.rarity}">${miniBadge}</span>` : ''}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        drumTrackEl?.appendChild(colEl);
+
+        // Glowing arcade jewel seated inside the cabinet's bottom carved-wood tray (NO #1-#5 numbers!)
+        const jewelEl = document.createElement('span');
+        jewelEl.className = 'tray-jewel is-spinning';
+        jewelEl.title = reward.title;
+        jewelsRowEl?.appendChild(jewelEl);
+
+        // Bottom staggered loot summary chip revealing exact Level / Tier / Gameplay Effect!
+        const lootChip = document.createElement('div');
+        lootChip.className = `slot-loot-chip is-pending rarity-${reward.rarity}`;
+        lootChip.innerHTML = `
+          <div class="slot-loot-icon rarity-${reward.rarity}">${renderIcon(reward.iconKey, reward.title)}</div>
+          <div class="slot-loot-text">
+            <div class="slot-loot-head">
+              <span class="slot-loot-title">${reward.title}</span>
+              <span class="slot-loot-lv rarity-${reward.rarity}">${reward.levelBadge}</span>
+            </div>
+            <div class="slot-loot-effect">
+              <span class="slot-rarity-dot rarity-${reward.rarity}">${rarityTagLabel(reward.rarity)}</span>
+              ${reward.effectText}
             </div>
           </div>
-        `
-        )
-        .join('');
+        `;
+        summaryShelfEl?.appendChild(lootChip);
 
-      drumTrackEl?.appendChild(colEl);
-
-      // Corresponding bottom loot chip (starts veiled while spinning, pops open with crisp effect when column locks!)
-      const lootChip = document.createElement('div');
-      lootChip.className = `slot-loot-chip is-pending rarity-${reward.rarity}`;
-      lootChip.innerHTML = `
-        <div class="slot-loot-icon">${renderIcon(reward.iconKey, reward.title)}</div>
-        <div class="slot-loot-text">
-          <div class="slot-loot-head">
-            <span class="slot-loot-title">${reward.title}</span>
-            <span class="slot-loot-badge rarity-${reward.rarity}">${rarityLabel(reward.rarity)}</span>
-          </div>
-          <div class="slot-loot-effect">${reward.effectText}</div>
-        </div>
-      `;
-      summaryShelfEl?.appendChild(lootChip);
-
-      const lane: PhysicalLane = {
-        index,
-        colEl,
-        viewport: colEl.querySelector('.reel-viewport') as HTMLElement,
-        strip,
-        lootChip,
-        reward,
-        cellH,
-        vpH,
-        startIdx,
-        targetIdx,
-        durationSec,
-        elapsedSec: 0,
-        prevK: startIdx,
-        lastTickCell: Math.floor(startIdx),
-        locked: false,
-        isClimax,
-        spotlightTriggered: false
-      };
-
-      positionStrip(lane, startIdx, 0);
-      return lane;
+        const lane: PhysicalLane = {
+          index: i,
+          colEl,
+          viewport: colEl.querySelector('.reel-viewport') as HTMLElement,
+          strip,
+          jewelEl,
+          lootChip,
+          reward,
+          cellH,
+          vpH,
+          startIdx,
+          targetIdx,
+          durationSec,
+          elapsedSec: 0,
+          prevK: startIdx,
+          lastTickCell: Math.floor(startIdx),
+          locked: false,
+          isClimax,
+          spotlightTriggered: false
+        };
+        positionStrip(lane, startIdx, 0);
+        lanes.push(lane);
+      }
     };
 
     const lockPhysicalLane = (lane: PhysicalLane, playFx: boolean) => {
@@ -415,9 +527,10 @@ export class MultiLaneRoulette {
       lane.colEl.classList.remove('spinning', 'climax-spotlight');
       lane.colEl.classList.add('locked', `rarity-${r.rarity}`);
       if (r.isEvo) lane.colEl.classList.add('is-evo');
+      if (r.isAurora) lane.colEl.classList.add('is-aurora');
 
-      const footTag = lane.colEl.querySelector('.reel-col-tag');
-      if (footTag) footTag.textContent = r.title;
+      lane.jewelEl.classList.remove('is-spinning');
+      lane.jewelEl.classList.add('is-locked', `rarity-${r.rarity}`);
 
       lane.lootChip.classList.remove('is-pending');
       lane.lootChip.classList.add('is-revealed');
@@ -428,73 +541,23 @@ export class MultiLaneRoulette {
 
       if (playFx) {
         sound.playReelLock(lane.index, r.rarity);
-        if (r.rarity === 'evo') {
+        if (r.rarity === 'aurora') {
           this.triggerWhiteFlash();
           this.triggerModalShake(true);
-          this.burstConfetti(lane.viewport, 26, ['#ff5ca8', '#ffe14d', '#54e2ff', '#ffffff', '#b88aff']);
+          this.burstConfetti(lane.viewport, 36, ['#ff5ac8', '#ffe659', '#4ef0ff', '#a87bff', '#6bffb8', '#ffffff']);
+        } else if (r.rarity === 'legendary') {
+          this.triggerWhiteFlash();
+          this.triggerModalShake(true);
+          this.burstConfetti(lane.viewport, 26, ['#ffcf3b', '#ff78b8', '#fff5b0', '#ff942e']);
+        } else if (r.rarity === 'epic') {
+          this.triggerModalShake(false);
+          this.burstConfetti(lane.viewport, 18, ['#c57aff', '#ff85d0', '#ffe378', '#ffffff']);
         } else if (r.rarity === 'rare') {
           this.triggerModalShake(false);
-          this.burstConfetti(lane.viewport, 14, ['#54e2ff', '#ffd84d', '#ffffff']);
+          this.burstConfetti(lane.viewport, 12, ['#4ad8ff', '#a8f0ff', '#ffffff']);
         } else {
           this.burstConfetti(lane.viewport, 6, ['#ffe184', '#fff7d6']);
         }
-      }
-    };
-
-    const reflowExistingLanes = (newCount: number) => {
-      const { cellH, vpH } = getLayoutMetrics(newCount);
-      for (const lane of lanes) {
-        lane.cellH = cellH;
-        lane.vpH = vpH;
-        lane.viewport.style.height = `${vpH}px`;
-        lane.strip.querySelectorAll<HTMLElement>('.reel-cell').forEach((cell) => {
-          cell.style.height = `${cellH}px`;
-        });
-        positionStrip(lane, lane.locked ? lane.targetIdx : lane.prevK, 0);
-      }
-    };
-
-    const computeLaneDuration = (idx: number, count: number, isClimax: boolean): number => {
-      // Unhurried arcade wave cadence: plenty of tension & clear tick-by-tick slowdown!
-      if (count === 1) return isClimax ? 2.75 : 2.35;
-      if (count === 3) {
-        const base = [1.7, 2.55, 3.55][idx] ?? 3.55;
-        return base + (isClimax ? 0.45 : 0);
-      }
-      const base = [1.45, 2.15, 2.9, 3.75, 4.75][idx] ?? 4.75;
-      return base + (isClimax ? 0.55 : 0);
-    };
-
-    const spawnInitialLanes = () => {
-      mountCabinetShell(baseLaneCount);
-      const initialCount = Math.min(baseLaneCount, totalCount);
-      for (let i = 0; i < initialCount; i++) {
-        const isClimax = !isLuckyCrit && i === initialCount - 1 && (ordered[i].rarity !== 'common' || initialCount > 1);
-        const dur = computeLaneDuration(i, initialCount, isClimax);
-        lanes.push(createPhysicalLane(ordered[i], i, initialCount, dur, isClimax, false));
-      }
-    };
-
-    const expandLuckyCritLanes = () => {
-      if (critExpanded) return;
-      critExpanded = true;
-      sound.playChestCritExpand();
-      this.triggerModalShake(false);
-      setLayoutClass(totalCount);
-      reflowExistingLanes(totalCount);
-
-      critBannerEl.textContent = `✦ 幸运暴击！宝箱升级为 ${totalCount} 路连抽！ ✦`;
-      critBannerEl.classList.remove('hidden');
-      subLabelEl.textContent = '奇迹降临！追加滚筒全速启动...';
-
-      const initialCount = lanes.length;
-      const extraCount = totalCount - initialCount;
-      for (let e = 0; e < extraCount; e++) {
-        const laneIdx = initialCount + e;
-        const isFinal = laneIdx === totalCount - 1;
-        const isClimax = isFinal && (ordered[laneIdx].rarity !== 'common' || totalCount >= 3);
-        const dur = 1.65 + e * 0.85 + (isClimax ? 0.5 : 0);
-        lanes.push(createPhysicalLane(ordered[laneIdx], laneIdx, totalCount, dur, isClimax, true));
       }
     };
 
@@ -507,43 +570,63 @@ export class MultiLaneRoulette {
       }
       for (const id of this.timers) window.clearTimeout(id);
       this.timers = [];
-      modalBoxEl.classList.remove('is-prelude', 'is-prelude-pop', 'is-climax-spotlight');
+      modalBoxEl.classList.remove('is-prelude', 'is-prelude-pop', 'is-upgrading', 'is-climax-spotlight');
 
-      if (lanes.length === 0) spawnInitialLanes();
-      if (isLuckyCrit && !critExpanded) {
-        critExpanded = true;
-        setLayoutClass(totalCount);
-        reflowExistingLanes(totalCount);
-        critBannerEl.textContent = `✦ 幸运暴击！宝箱升级为 ${totalCount} 路连抽！ ✦`;
-        critBannerEl.classList.remove('hidden');
-        for (let i = lanes.length; i < totalCount; i++) {
-          lanes.push(createPhysicalLane(ordered[i], i, totalCount, 0.1, false, true));
+      spawnAllLanes();
+      lanes.forEach((lane) => lockPhysicalLane(lane, false));
+
+      let highestRarity: RouletteRarity = 'common';
+      for (const r of ordered) {
+        if (RARITY_RANK[r.rarity] > RARITY_RANK[highestRarity]) {
+          highestRarity = r.rarity;
         }
       }
 
-      lanes.forEach((lane) => lockPhysicalLane(lane, false));
-
-      const highestRarity: RouletteRarity = ordered.some((r) => r.rarity === 'evo')
-        ? 'evo'
-        : ordered.some((r) => r.rarity === 'rare')
-          ? 'rare'
-          : 'common';
       sound.playChestJackpot(highestRarity);
-      if (highestRarity === 'evo') {
+
+      // Jackpot Atmosphere Transformation!
+      if (highestRarity === 'aurora') {
+        modalBoxEl.classList.add('is-jackpot-aurora');
         this.triggerWhiteFlash();
-        this.burstConfetti(reelsContainer, 24, ['#ff5ca8', '#ffe14d', '#54e2ff', '#ffffff']);
+        if (chestImgEl) chestImgEl.src = './sprites/chest_gold_open.webp';
+        if (ribbonTextEl) ribbonTextEl.textContent = '★ 极光终极合体！ ★';
+        this.burstConfetti(cabinetStageEl ?? reelsContainer, 42, [
+          '#ff5ac8',
+          '#ffe659',
+          '#4ef0ff',
+          '#a87bff',
+          '#6bffb8',
+          '#ffffff'
+        ]);
+      } else if (highestRarity === 'legendary' || finalTier === 'gold') {
+        modalBoxEl.classList.add('is-jackpot-legendary');
+        this.triggerWhiteFlash();
+        if (chestImgEl) chestImgEl.src = './sprites/chest_gold_open.webp';
+        if (ribbonTextEl) {
+          ribbonTextEl.textContent = ordered.some((r) => r.isEvo) ? '★ 魔法进化降临！ ★' : '★ 幸运大满贯！ ★';
+        }
+        this.burstConfetti(cabinetStageEl ?? reelsContainer, 30, ['#ffd642', '#ff74b5', '#fff8c2', '#52e4ff']);
+      } else if (highestRarity === 'epic') {
+        modalBoxEl.classList.add('is-jackpot-legendary');
+        if (chestImgEl && finalTier !== 'wood') chestImgEl.src = './sprites/chest_gold_open.webp';
+        if (ribbonTextEl) ribbonTextEl.textContent = '✦ 史诗幸运收获！ ✦';
+        this.burstConfetti(cabinetStageEl ?? reelsContainer, 18, ['#c57aff', '#ffe159', '#ffffff']);
+      } else {
+        if (ribbonTextEl) ribbonTextEl.textContent = '✦ 收获满满！ ✦';
       }
 
       skipHintEl.classList.add('hidden');
       subLabelEl.textContent = viaSkip
-        ? `已开启全部 ${totalCount} 项魔法收获！`
-        : highestRarity === 'evo'
-          ? `★ 超级好运！开出魔法进化等 ${totalCount} 项收获！`
-          : `恭喜开出 ${totalCount} 项魔法收获！`;
+        ? `已解锁全部 ${laneCount} 项魔法收获！`
+        : highestRarity === 'aurora'
+          ? `究极奇迹！双进化极光合体震撼觉醒！`
+          : highestRarity === 'legendary'
+            ? `★ 超级好运！斩获传说大奖等 ${laneCount} 项收获！`
+            : `恭喜开出 ${laneCount} 项魔法收获！`;
       onComplete();
     };
 
-    // Main rAF physics engine for all active lanes
+    // Main rAF physics engine for all physical drums
     let lastTs = 0;
     const stepFrame = (ts: number) => {
       if (this.finished) return;
@@ -551,21 +634,21 @@ export class MultiLaneRoulette {
       const dt = Math.min((ts - lastTs) / 1000, 0.05);
       lastTs = ts;
 
-      let allCurrentLocked = true;
+      let allLocked = true;
       for (const lane of lanes) {
         if (lane.locked) continue;
-        allCurrentLocked = false;
+        allLocked = false;
         lane.elapsedSec += dt * this.speedMult;
         const u = Math.min(1, lane.elapsedSec / lane.durationSec);
 
-        // Trigger dramatic Climax Spotlight during final 1.1s of a Rare/Evo final column!
+        // Dramatic Climax Spotlight on final column when Epic / Legendary / Aurora approaches!
         const timeLeft = (lane.durationSec - lane.elapsedSec) / this.speedMult;
         if (
           lane.isClimax &&
-          lane.reward.rarity !== 'common' &&
+          RARITY_RANK[lane.reward.rarity] >= 2 &&
           !lane.spotlightTriggered &&
-          timeLeft <= 1.15 &&
-          u > 0.45 &&
+          timeLeft <= 1.2 &&
+          u > 0.42 &&
           this.speedMult < 2.0
         ) {
           lane.spotlightTriggered = true;
@@ -573,22 +656,24 @@ export class MultiLaneRoulette {
           modalBoxEl.classList.add('is-climax-spotlight');
           sound.playClimaxTension();
           subLabelEl.textContent =
-            lane.reward.rarity === 'evo' ? '✦ 终极魔法进化感应中... 屏住呼吸！ ✦' : '✦ 压轴珍宝慢放定格中... ✦';
+            lane.reward.rarity === 'aurora'
+              ? '✦ 究极极光波动感应中... 屏住呼吸！ ✦'
+              : lane.reward.rarity === 'legendary'
+                ? '✦ 鎏金传说大奖慢放定格中... ✦'
+                : '✦ 压轴史诗珍宝即将揭晓... ✦';
         }
 
-        // True Arcade Velocity Curve:
-        // 0..0.32 brisk steady cruise -> 0.32..0.89 long quintic ease-out tail (clear tick-tick-tick!) -> 0.89..1.0 crisp overshoot spring!
+        // Authentic Arcade Ease-Out + Overshoot Bounce Physics
         let k: number;
-        const overshootTarget = lane.targetIdx - 0.25;
+        const overshootTarget = lane.targetIdx - 0.24;
         const totalDist = lane.startIdx - overshootTarget;
         if (u <= 0.89) {
           const p = u / 0.89;
-          // Blend cubic & quartic ease-out for a super authentic physical slot deceleration tail
           const ease = 1 - Math.pow(1 - p, 3.6);
           k = lane.startIdx - totalDist * ease;
         } else {
           const q = (u - 0.89) / 0.11;
-          k = lane.targetIdx - 0.25 * Math.cos(q * Math.PI * 0.5) * (1 - q * 0.35);
+          k = lane.targetIdx - 0.24 * Math.cos(q * Math.PI * 0.5) * (1 - q * 0.35);
         }
 
         const velCells = Math.abs(k - lane.prevK) / Math.max(0.004, dt);
@@ -598,10 +683,10 @@ export class MultiLaneRoulette {
         const curCell = Math.floor(k);
         if (curCell !== lane.lastTickCell) {
           lane.lastTickCell = curCell;
-          const nowMs = performance.now();
-          if (nowMs - this.lastClickAudioAt >= 36) {
-            this.lastClickAudioAt = nowMs;
-            sound.playReelClick(Math.min(1, velCells / 24));
+          const now = performance.now();
+          if (now - this.lastClickAudioAt >= 36) {
+            this.lastClickAudioAt = now;
+            sound.playReelClick(Math.max(0, Math.min(1, velCells / 26)));
           }
         }
         lane.prevK = k;
@@ -611,105 +696,98 @@ export class MultiLaneRoulette {
         }
       }
 
-      if (allCurrentLocked && lanes.length > 0) {
-        if (isLuckyCrit && !critExpanded) {
-          if (!phase2Scheduled) {
-            phase2Scheduled = true;
-            const tid = window.setTimeout(() => {
-              if (this.finished) return;
-              expandLuckyCritLanes();
-              lastTs = 0;
-              this.rafId = requestAnimationFrame(stepFrame);
-            }, 420);
-            this.timers.push(tid);
-          }
-          return;
-        }
-        const tid = window.setTimeout(() => completeAll(false), 320);
-        this.timers.push(tid);
+      if (allLocked && lanes.length > 0) {
+        const doneDelay = window.setTimeout(() => completeAll(false), 380);
+        this.timers.push(doneDelay);
         return;
       }
 
       this.rafId = requestAnimationFrame(stepFrame);
     };
 
-    const startReelsRolling = () => {
-      if (!preludeActive || this.finished) return;
-      preludeActive = false;
-      modalBoxEl.classList.remove('is-prelude', 'is-prelude-pop');
-      subLabelEl.textContent =
-        baseLaneCount === 5
-          ? '皇家五路卷轴依次定格中...'
-          : baseLaneCount === 3
-            ? '星光三路卷轴依次定格中...'
-            : '幸运滚轮转动中...';
-      spawnInitialLanes();
-      lastTs = 0;
-      this.rafId = requestAnimationFrame(stepFrame);
-    };
-
-    // Anti-misclick 2-stage skip handler (1st tap = 2.6x speed-up; 2nd tap = instant finish!)
-    this.tapHandler = (e: Event) => {
-      e.stopPropagation();
+    // Anti-misclick 2-stage skip (1st tap: 2.5x speed boost; 2nd tap: instant reveal all!)
+    const handleTap = () => {
       if (this.finished) return;
       if (preludeActive) {
-        this.skipStage = 1;
-        this.speedMult = 2.6;
-        skipHintEl.textContent = '已 2.5× 加速！再点一次立即全停';
-        skipHintEl.classList.add('is-fast');
-        startReelsRolling();
+        completeAll(true);
         return;
       }
       if (this.skipStage === 0) {
         this.skipStage = 1;
         this.speedMult = 2.6;
-        skipHintEl.textContent = '已 2.5× 加速！再点一次立即全停';
+        sound.playReelClick(0.95);
+        skipHintEl.textContent = '已开启 2.5× 极速，再点立刻全停！';
         skipHintEl.classList.add('is-fast');
-        sound.playReelClick(1.0);
       } else {
         completeAll(true);
       }
     };
+    this.tapHandler = handleTap;
     this.activeTapNodes = [reelsContainer, skipHintEl];
-    for (const el of this.activeTapNodes) {
-      el.addEventListener('click', this.tapHandler);
-    }
+    reelsContainer.addEventListener('click', handleTap);
+    skipHintEl.addEventListener('click', handleTap);
 
-    // ==================== Phase 0: 0.65s Opening Chest Prelude ====================
-    reelsContainer.innerHTML = '';
-    setLayoutClass(baseLaneCount);
+    // Mount the cabinet immediately (dimmed/scaled softly during prelude) so layout height is measured accurately!
+    spawnAllLanes();
+
+    // Prelude Sequence:
+    // Normal: 0.58s chest shake -> lever pull -> spin!
+    // Pre-Spin Lucky Upgrade (didUpgrade): 0.44s shake -> GOLDEN UPGRADE BURST (chest swaps to Silver/Gold!) -> 0.56s celebrate -> lever pull -> spin!
     modalBoxEl.classList.add('is-prelude');
-    subLabelEl.textContent = '正在开启魔法宝箱...';
+    subLabelEl.textContent =
+      originalTier === 'gold'
+        ? '皇家金宝箱共鸣中，准备拉杆五连抽...'
+        : originalTier === 'silver'
+          ? '星辉银宝箱颤动中，准备拉杆三连抽...'
+          : '魔法木宝箱蓄力中...';
+    sound.playChestPop(originalTier);
 
-    const heroImg = modalBoxEl.querySelector<HTMLElement>('.chest-hero-img, .bible-chest-img') ?? modalBoxEl;
-    const tierPalette =
-      tier === 'gold'
-        ? ['#ffe04d', '#ff6eb4', '#6eeeff', '#ffffff']
-        : tier === 'silver'
-          ? ['#6eeeff', '#dff9ff', '#ffffff', '#94b8ff']
-          : ['#ffcf54', '#f59c42', '#fff4cc', '#ffffff'];
+    const launchSpin = () => {
+      if (this.finished) return;
+      preludeActive = false;
+      modalBoxEl.classList.remove('is-prelude', 'is-upgrading');
+      modalBoxEl.classList.add('is-prelude-pop');
+      if (leverEl) {
+        leverEl.classList.remove('is-lever-pulling');
+        void leverEl.offsetWidth;
+        leverEl.classList.add('is-lever-pulling');
+      }
+      sound.playLeverPull();
+      subLabelEl.textContent =
+        laneCount >= 5
+          ? '五路皇家滚筒全速运转中...'
+          : laneCount >= 3
+            ? '三路星辉滚筒全速运转中...'
+            : '幸运魔法滚筒高速运转中...';
+      lastTs = 0;
+      this.rafId = requestAnimationFrame(stepFrame);
+    };
 
-    [0, 120, 240, 360].forEach((ms, i) => {
-      this.timers.push(
-        window.setTimeout(() => {
-          if (preludeActive && !this.finished) sound.playChestShake(i);
-        }, ms)
-      );
-    });
-
-    this.timers.push(
-      window.setTimeout(() => {
-        if (!preludeActive || this.finished) return;
-        modalBoxEl.classList.add('is-prelude-pop');
-        sound.playChestPop(tier);
-        this.burstConfetti(heroImg, tier === 'gold' ? 20 : tier === 'silver' ? 14 : 10, tierPalette);
-      }, 420)
-    );
-
-    this.timers.push(
-      window.setTimeout(() => {
-        startReelsRolling();
-      }, 650)
-    );
+    if (didUpgrade) {
+      const upgradeTimer = window.setTimeout(() => {
+        if (this.finished) return;
+        modalBoxEl.classList.add('is-upgrading');
+        sound.playChestCritExpand();
+        this.triggerWhiteFlash();
+        this.triggerModalShake(true);
+        if (chestImgEl) chestImgEl.src = tierChestSrc(finalTier);
+        if (ribbonTextEl) ribbonTextEl.textContent = `✦ 金光升阶 · ${finalTier === 'gold' ? '五连抽' : '三连抽'}！ ✦`;
+        critBannerEl.textContent =
+          finalTier === 'gold'
+            ? '✦ 奇迹金光升阶！升级为【皇家金宝箱 · 五路连抽】！ ✦'
+            : '✦ 幸运星光升阶！升级为【星辉银宝箱 · 三路连抽】！ ✦';
+        critBannerEl.classList.remove('hidden');
+        subLabelEl.textContent = '宝箱金光升阶成功！即将启动豪华机台...';
+        if (chestImgEl) {
+          this.burstConfetti(chestImgEl, 24, ['#ffd84d', '#54e2ff', '#ff78b8', '#ffffff']);
+        }
+        const launchTimer = window.setTimeout(launchSpin, 580);
+        this.timers.push(launchTimer);
+      }, 460);
+      this.timers.push(upgradeTimer);
+    } else {
+      const launchTimer = window.setTimeout(launchSpin, 580);
+      this.timers.push(launchTimer);
+    }
   }
 }

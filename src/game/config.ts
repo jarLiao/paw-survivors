@@ -1,4 +1,4 @@
-import { ActiveSkillDef, ActiveSkillId, PassiveDef, PassiveId } from './types';
+import { ActiveSkillDef, ActiveSkillId, AuroraFusionDef, AuroraFusionId, PassiveDef, PassiveId } from './types';
 
 export const GAME_DURATION_SEC = 300; // 5 分钟爽局
 
@@ -142,3 +142,26 @@ export const ACTIVE_SKILL_ORDER: ActiveSkillId[] = [
 ];
 
 export const PASSIVE_ORDER: PassiveId[] = ['haste', 'area', 'swift', 'multishot', 'magnet'];
+
+export const AURORA_FUSIONS: Record<AuroraFusionId, AuroraFusionDef> = {
+  star_rainbow_claw: {
+    id: 'star_rainbow_claw',
+    name: '星虹风暴爪',
+    skills: ['cat_claw', 'dog_swirl'],
+    primaryIcon: 'cat_claw',
+    accent: '#ff4fa3',
+    badgeBg: '#ffe2f5',
+    desc: '九尾星光爪 × 彩虹旋风骨极光合体！6 道极光星刃环身疾旋，每次挥爪炸出六向极光回旋星刃！'
+  },
+  honey_meteor_rain: {
+    id: 'honey_meteor_rain',
+    name: '蜜焰流星雨',
+    skills: ['bear_paw', 'carrot_split'],
+    primaryIcon: 'bear_paw',
+    accent: '#ff8a24',
+    badgeBg: '#fff0cc',
+    desc: '蜂蜜大地震 × 飞天萝卜雨极光合体！巨熊砸地同步召下极光流星巨萝卜，落地四向爆裂追击！'
+  }
+};
+
+export const AURORA_FUSION_ORDER: AuroraFusionId[] = ['star_rainbow_claw', 'honey_meteor_rain'];

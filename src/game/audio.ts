@@ -362,18 +362,38 @@ export class SoundFX {
     osc.stop(now + 0.5);
   }
 
-  /** Mechanical low "dong!" solenoid lock + rarity-scaled musical sting (Brass Horn Fanfare on Evo!) */
-  playReelLock(laneIndex: number, rarity: 'common' | 'rare' | 'evo'): void {
+  /** Crisp mechanical wooden lever pull ("咔嗒!") when starting the slot drums */
+  playLeverPull(): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.11);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+    this.playReelClick(0.95);
+  }
+
+  /** Mechanical low "dong!" solenoid lock + 5-tier rarity-scaled musical sting (Mythic Aurora Fanfare!) */
+  playReelLock(laneIndex: number, rarity: 'common' | 'rare' | 'epic' | 'legendary' | 'aurora'): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const isGrand = rarity === 'aurora' || rarity === 'legendary';
+    const isMid = rarity === 'epic' || rarity === 'rare';
 
     // 1. Heavy mechanical solenoid thud ("咚!")
     const thud = this.ctx.createOscillator();
     const thudG = this.ctx.createGain();
     thud.type = 'sine';
-    thud.frequency.setValueAtTime(rarity === 'evo' ? 115 : 95, now);
+    thud.frequency.setValueAtTime(rarity === 'aurora' ? 128 : rarity === 'legendary' ? 114 : 96, now);
     thud.frequency.exponentialRampToValueAtTime(36, now + 0.14);
-    thudG.gain.setValueAtTime(rarity === 'evo' ? 0.22 : rarity === 'rare' ? 0.18 : 0.14, now);
+    thudG.gain.setValueAtTime(isGrand ? 0.22 : isMid ? 0.18 : 0.14, now);
     thudG.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     thud.connect(thudG);
     thudG.connect(this.ctx.destination);
@@ -383,15 +403,18 @@ export class SoundFX {
     // Sharp ratchet latch transient
     this.playReelClick(1.0);
 
-    // 2. Rarity-tiered musical sting
+    // 2. 5-tier rarity musical sting
     const scale = [523.25, 587.33, 659.25, 783.99, 1046.5];
     const base = scale[Math.min(laneIndex, scale.length - 1)];
 
-    if (rarity === 'evo') {
-      // Heroic multi-note brass horn fanfare!
-      const fanfare = [523.25, 659.25, 783.99, 1046.5];
-      const times = [0.02, 0.11, 0.2, 0.3];
-      const durs = [0.16, 0.16, 0.18, 0.56];
+    if (rarity === 'aurora' || rarity === 'legendary') {
+      // Heroic multi-note brass horn fanfare (extra high octave shimmer on Mythic Aurora!)
+      const fanfare =
+        rarity === 'aurora'
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.51]
+          : [523.25, 659.25, 783.99, 1046.5];
+      const times = [0.02, 0.1, 0.18, 0.27, 0.36];
+      const durs = [0.15, 0.15, 0.17, 0.24, 0.62];
       fanfare.forEach((freq, i) => {
         if (!this.ctx) return;
         const t = now + times[i];
@@ -406,12 +429,12 @@ export class SoundFX {
         osc2.frequency.setValueAtTime(freq * 0.5, t);
 
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(900, t);
-        filter.frequency.exponentialRampToValueAtTime(2800, t + 0.08);
+        filter.frequency.setValueAtTime(950, t);
+        filter.frequency.exponentialRampToValueAtTime(rarity === 'aurora' ? 3400 : 2800, t + 0.08);
         filter.frequency.exponentialRampToValueAtTime(1400, t + durs[i]);
 
         gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
+        gain.gain.linearRampToValueAtTime(rarity === 'aurora' ? 0.12 : 0.105, t + 0.024);
         gain.gain.exponentialRampToValueAtTime(0.001, t + durs[i]);
 
         osc.connect(filter);
@@ -423,22 +446,25 @@ export class SoundFX {
         osc.stop(t + durs[i] + 0.02);
         osc2.stop(t + durs[i] + 0.02);
       });
-    } else if (rarity === 'rare') {
-      const notes = [base, base * 1.25, base * 1.5];
+    } else if (rarity === 'epic' || rarity === 'rare') {
+      const notes =
+        rarity === 'epic'
+          ? [base, base * 1.25, base * 1.5, base * 2.0]
+          : [base, base * 1.25, base * 1.5];
       notes.forEach((freq, i) => {
         if (!this.ctx) return;
-        const t = now + 0.02 + i * 0.055;
+        const t = now + 0.02 + i * 0.052;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, t);
         gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(0.12, t + 0.014);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        gain.gain.linearRampToValueAtTime(rarity === 'epic' ? 0.13 : 0.115, t + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
         osc.connect(gain);
         gain.connect(this.ctx.destination);
         osc.start(t);
-        osc.stop(t + 0.32);
+        osc.stop(t + 0.34);
       });
     } else {
       const osc = this.ctx.createOscillator();
@@ -461,7 +487,7 @@ export class SoundFX {
 
   /** Ascending pentatonic lock-in chime as each reel lane stops (legacy alias) */
   playSlotLock(laneIndex: number, isFinal = false, isEvo = false): void {
-    this.playReelLock(laneIndex, isEvo ? 'evo' : isFinal ? 'rare' : 'common');
+    this.playReelLock(laneIndex, isEvo ? 'legendary' : isFinal ? 'rare' : 'common');
   }
 
   /** Dramatic rising chime when a Wood/Silver chest triggers a Lucky Crit lane expansion! */
@@ -503,15 +529,19 @@ export class SoundFX {
     osc.stop(now + 0.11);
   }
 
-  playChestJackpot(highestRarity: 'common' | 'rare' | 'evo' = 'rare'): void {
+  playChestJackpot(highestRarity: 'common' | 'rare' | 'epic' | 'legendary' | 'aurora' = 'rare'): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
     const notes =
-      highestRarity === 'evo'
-        ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
-        : highestRarity === 'rare'
-          ? [523.25, 659.25, 783.99, 1046.5]
-          : [523.25, 659.25, 783.99];
+      highestRarity === 'aurora'
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093.0]
+        : highestRarity === 'legendary'
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
+          : highestRarity === 'epic'
+            ? [523.25, 659.25, 783.99, 1046.5, 1318.51]
+            : highestRarity === 'rare'
+              ? [523.25, 659.25, 783.99, 1046.5]
+              : [523.25, 659.25, 783.99];
     notes.forEach((freq, idx) => {
       if (!this.ctx) return;
       const t = now + idx * 0.058;
@@ -520,7 +550,7 @@ export class SoundFX {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, t);
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(highestRarity === 'evo' ? 0.115 : 0.09, t + 0.015);
+      gain.gain.linearRampToValueAtTime(highestRarity === 'aurora' || highestRarity === 'legendary' ? 0.115 : 0.09, t + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
