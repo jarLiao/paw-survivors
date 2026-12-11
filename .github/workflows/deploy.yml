@@ -1,4 +1,4 @@
-name: Deploy Paw Survivors to GitHub Pages
+name: Deploy Pawspell to GitHub Pages
 
 on:
   push:
