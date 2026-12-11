@@ -9,6 +9,22 @@ import { ActiveSkillId, ChestTier, HudSnapshot, UpgradeChoice } from './game/typ
 import { uiIcon, UiIconName } from './game/uiIcons';
 import { isPaintedIconKey, paintedIconHtml } from './game/upgradedSkillIcons';
 
+// Bind Option B hand-painted UI sprites as subpath-safe CSS variables (works on localhost & /pawspell/!)
+const UI_SPRITE_VARS: Record<string, string> = {
+  '--ui-xp-bar': './sprites/ui_xp_bar.webp',
+  '--ui-ribbon': './sprites/ui_ribbon.webp',
+  '--ui-pill': './sprites/ui_pill.webp',
+  '--ui-frame-active': './sprites/ui_frame_active.webp',
+  '--ui-frame-passive': './sprites/ui_frame_passive.webp',
+  '--ui-btn-sound': './sprites/ui_btn_sound.webp',
+  '--ui-btn-pause': './sprites/ui_btn_pause.webp',
+  '--ui-btn-cta': './sprites/ui_btn_cta.webp',
+  '--ui-modal-panel': './sprites/ui_modal_panel.webp'
+};
+for (const [k, rel] of Object.entries(UI_SPRITE_VARS)) {
+  document.documentElement.style.setProperty(k, `url("${new URL(rel, window.location.href).href}")`);
+}
+
 function renderItemIcon(key: UiIconName, alt = ''): string {
   if (isPaintedIconKey(key)) {
     return paintedIconHtml(key, alt);
@@ -105,8 +121,10 @@ function initStaticIcons(): void {
   mount('guide-icon', 'sparkle');
   mount('zoomies-icon', 'sparkle');
 
-  muteBtn.innerHTML = uiIcon('sound_on');
-  pauseBtn.innerHTML = uiIcon('pause');
+  muteBtn.innerHTML = '';
+  muteBtn.classList.add('is-sprite-sound');
+  pauseBtn.innerHTML = '';
+  pauseBtn.classList.add('is-sprite-pause');
 
   // Title bottom 4-animal emblem strip
   const showcaseEl = document.getElementById('title-skill-showcase');
@@ -658,7 +676,7 @@ rerollBtn.addEventListener('click', () => {
 
 muteBtn.addEventListener('click', () => {
   const muted = engine.sound.toggleMute();
-  muteBtn.innerHTML = uiIcon(muted ? 'sound_off' : 'sound_on');
+  muteBtn.classList.toggle('is-muted', muted);
 });
 
 const bootCurtainEl = document.getElementById('boot-curtain');
@@ -669,7 +687,8 @@ function preloadTitleIcons(): Promise<void> {
     './sprites/icon_s1_cat_slash.webp',
     './sprites/icon_s1_bear_slam.webp',
     './sprites/icon_s1_bone_swirl.webp',
-    './sprites/icon_s1_carrot_split.webp'
+    './sprites/icon_s1_carrot_split.webp',
+    ...Object.values(UI_SPRITE_VARS)
   ];
   return Promise.all(
     urls.map(

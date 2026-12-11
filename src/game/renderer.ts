@@ -946,7 +946,7 @@ export class StorybookRenderer {
       if (e.x < camX - 90 || e.x > camX + w + 90 || e.y < camY - 90 || e.y > camY + h + 90) continue;
       list.push({
         y: e.y,
-        draw: () => this.drawEnemy(ctx, e)
+        draw: () => this.drawEnemy(ctx, e, engine)
       });
     }
 
@@ -959,7 +959,7 @@ export class StorybookRenderer {
     // Pure Orbiting Spinning Glowing Bones (refactored from orbiting dog!)
     if (engine.dogOrbit.count > 0) {
       const count = engine.dogOrbit.count;
-      const boneSpr = this.assets.bone;
+      const boneSpr = engine.dogOrbit.evolved && this.assets.boneEvo ? this.assets.boneEvo : this.assets.bone;
       for (let i = 0; i < count; i++) {
         const a = engine.dogOrbit.angle + (i * Math.PI * 2) / count;
         const px = engine.player.x + Math.cos(a) * engine.dogOrbit.radius;
@@ -996,9 +996,15 @@ export class StorybookRenderer {
 
   private drawHero(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const p = engine.player;
-    const spr = this.assets.catHero;
-    const sc = engine.heroScale;
     const moving = Math.hypot(p.vx, p.vy) > 10;
+    const isStep2 = moving && Math.sin(p.walkPhase) > 0;
+    const spr =
+      engine.zoomiesTimeLeft > 0 && this.assets.catZoomies
+        ? this.assets.catZoomies
+        : isStep2 && this.assets.catWalk2
+          ? this.assets.catWalk2
+          : this.assets.catHero;
+    const sc = engine.heroScale;
     const bob = moving ? Math.abs(Math.sin(p.walkPhase)) * 5 * sc : Math.sin(p.walkPhase) * 1.6;
     const tilt = moving ? Math.sin(p.walkPhase) * (engine.zoomiesTimeLeft > 0 ? 0.13 : 0.08) : 0;
 
@@ -1069,9 +1075,11 @@ export class StorybookRenderer {
     ctx.restore();
   }
 
-  private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy): void {
+  private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, engine: GameEngine): void {
+    // True same-angle (3/4 front-right) 2-frame walk cycle + startled hit recoil / Boss slam windup pose!
     const isHitPose = e.hitFlash > 0.01 || e.squash > 0.16;
     const isStep2 = Math.sin(e.animPhase) > 0;
+    const isBossTelegraphing = e.isBoss && engine.bossTelegraph.active;
     const spr =
       e.kind === 'mushroom'
         ? isHitPose && this.assets.mushroomHit
@@ -1086,8 +1094,16 @@ export class StorybookRenderer {
               ? this.assets.bunnyWalk2
               : this.assets.bunny
           : e.kind === 'chonk_mushroom'
-            ? this.assets.chonkMushroom
-            : this.assets.bossShroom;
+            ? isHitPose && this.assets.chonkSlam
+              ? this.assets.chonkSlam
+              : isStep2 && this.assets.chonkWalk2
+                ? this.assets.chonkWalk2
+                : this.assets.chonkMushroom
+            : (isBossTelegraphing || isHitPose) && this.assets.bossSlam
+              ? this.assets.bossSlam
+              : isStep2 && this.assets.bossWalk2
+                ? this.assets.bossWalk2
+                : this.assets.bossShroom;
 
     const hop = Math.abs(Math.sin(e.animPhase)) * (e.kind === 'bunny' ? 6.5 : 3.2);
     const sx = 1 + e.squash * 0.28;

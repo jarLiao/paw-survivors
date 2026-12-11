@@ -10,6 +10,8 @@ export interface SpriteEntry {
 export interface StorybookAssets {
   meadowTile: HTMLCanvasElement;
   catHero: SpriteEntry;
+  catWalk2?: SpriteEntry;
+  catZoomies?: SpriteEntry;
   puppy: SpriteEntry;
   puppyEvo: SpriteEntry;
   mushroom: SpriteEntry;
@@ -19,9 +21,14 @@ export interface StorybookAssets {
   bunnyWalk2?: SpriteEntry;
   bunnyHit?: SpriteEntry;
   chonkMushroom: SpriteEntry;
+  chonkWalk2?: SpriteEntry;
+  chonkSlam?: SpriteEntry;
   bossShroom: SpriteEntry;
+  bossWalk2?: SpriteEntry;
+  bossSlam?: SpriteEntry;
   carrot: SpriteEntry;
   bone: SpriteEntry;
+  boneEvo?: SpriteEntry;
   yarnBall: SpriteEntry;
   gemCyan: SpriteEntry;
   gemGold: SpriteEntry;
@@ -1176,6 +1183,16 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
         assets.catHero = imageToSpriteEntry(img, 86, false);
       })
       .catch(() => {}),
+    loadImage('./sprites/cat_walk2.webp')
+      .then((img) => {
+        assets.catWalk2 = imageToSpriteEntry(img, 86, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/cat_zoomies.webp')
+      .then((img) => {
+        assets.catZoomies = imageToSpriteEntry(img, 90, false);
+      })
+      .catch(() => {}),
     loadImage('./sprites/puppy.webp')
       .then((img) => {
         assets.puppy = imageToSpriteEntry(img, 64, false);
@@ -1262,6 +1279,18 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
         assets.chonkMushroom = imageToSpriteEntry(img, 84, true);
       })
       .catch(() => {}),
+    loadImage('./sprites/boss_walk2.webp')
+      .then((img) => {
+        assets.bossWalk2 = imageToSpriteEntry(img, 146, true);
+        assets.chonkWalk2 = imageToSpriteEntry(img, 84, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/boss_slam.webp')
+      .then((img) => {
+        assets.bossSlam = imageToSpriteEntry(img, 152, true);
+        assets.chonkSlam = imageToSpriteEntry(img, 88, true);
+      })
+      .catch(() => {}),
     loadImage('./sprites/proj_carrot.webp')
       .then((img) => {
         assets.carrot = imageToSpriteEntry(img, 46, false);
@@ -1269,12 +1298,42 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
       .catch(() => {}),
     loadImage('./sprites/proj_bone.webp')
       .then((img) => {
-        assets.bone = imageToSpriteEntry(img, 38, false);
+        assets.bone = imageToSpriteEntry(img, 42, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/proj_bone_evo.webp')
+      .then((img) => {
+        assets.boneEvo = imageToSpriteEntry(img, 48, false);
       })
       .catch(() => {}),
     loadImage('./sprites/proj_yarn.webp')
       .then((img) => {
-        assets.yarnBall = imageToSpriteEntry(img, 34, false);
+        assets.yarnBall = imageToSpriteEntry(img, 36, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/gem_cyan.webp')
+      .then((img) => {
+        assets.gemCyan = imageToSpriteEntry(img, 28, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/gem_gold.webp')
+      .then((img) => {
+        assets.gemGold = imageToSpriteEntry(img, 32, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/gem_pink.webp')
+      .then((img) => {
+        assets.gemPink = imageToSpriteEntry(img, 36, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/item_magnet.webp')
+      .then((img) => {
+        assets.itemMagnet = imageToSpriteEntry(img, 48, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/item_heart.webp')
+      .then((img) => {
+        assets.itemHeart = imageToSpriteEntry(img, 46, false);
       })
       .catch(() => {}),
     loadImage('./sprites/chest_wood.webp')
