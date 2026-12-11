@@ -13,7 +13,11 @@ export interface StorybookAssets {
   puppy: SpriteEntry;
   puppyEvo: SpriteEntry;
   mushroom: SpriteEntry;
+  mushroomWalk2?: SpriteEntry;
+  mushroomHit?: SpriteEntry;
   bunny: SpriteEntry;
+  bunnyWalk2?: SpriteEntry;
+  bunnyHit?: SpriteEntry;
   chonkMushroom: SpriteEntry;
   bossShroom: SpriteEntry;
   carrot: SpriteEntry;
@@ -30,6 +34,14 @@ export interface StorybookAssets {
   chestGold: SpriteEntry;
   propHoneyPot: SpriteEntry;
   propCloverBush: SpriteEntry;
+  uiJoyBase?: SpriteEntry;
+  uiJoyKnob?: SpriteEntry;
+  vfxCatSlash?: SpriteEntry;
+  vfxCatEvoFlurry?: SpriteEntry;
+  vfxBearSlam?: SpriteEntry;
+  vfxBearRing?: SpriteEntry;
+  vfxCarrotFlame?: SpriteEntry;
+  vfxCarrotBurst?: SpriteEntry;
   badgeIcons: Record<ActiveSkillId, string>;
 }
 
@@ -1179,9 +1191,69 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
         assets.mushroom = imageToSpriteEntry(img, 58, true);
       })
       .catch(() => {}),
+    loadImage('./sprites/mushroom_walk2.webp')
+      .then((img) => {
+        assets.mushroomWalk2 = imageToSpriteEntry(img, 58, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/mushroom_hit.webp')
+      .then((img) => {
+        assets.mushroomHit = imageToSpriteEntry(img, 62, true);
+      })
+      .catch(() => {}),
     loadImage('./sprites/bunny.webp')
       .then((img) => {
         assets.bunny = imageToSpriteEntry(img, 56, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/bunny_walk2.webp')
+      .then((img) => {
+        assets.bunnyWalk2 = imageToSpriteEntry(img, 58, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/bunny_hit.webp')
+      .then((img) => {
+        assets.bunnyHit = imageToSpriteEntry(img, 60, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/ui_joy_base.webp')
+      .then((img) => {
+        assets.uiJoyBase = imageToSpriteEntry(img, 112, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/ui_joy_knob.webp')
+      .then((img) => {
+        assets.uiJoyKnob = imageToSpriteEntry(img, 50, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/vfx_cat_slash_arc.webp')
+      .then((img) => {
+        assets.vfxCatSlash = imageToSpriteEntry(img, 150, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/vfx_cat_evo_flurry.webp')
+      .then((img) => {
+        assets.vfxCatEvoFlurry = imageToSpriteEntry(img, 184, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/vfx_bear_slam.webp')
+      .then((img) => {
+        assets.vfxBearSlam = imageToSpriteEntry(img, 148, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/vfx_bear_ring.webp')
+      .then((img) => {
+        assets.vfxBearRing = imageToSpriteEntry(img, 184, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/vfx_carrot_flame.webp')
+      .then((img) => {
+        assets.vfxCarrotFlame = imageToSpriteEntry(img, 66, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/vfx_carrot_burst.webp')
+      .then((img) => {
+        assets.vfxCarrotBurst = imageToSpriteEntry(img, 92, false);
       })
       .catch(() => {}),
     loadImage('./sprites/boss_shroom.webp')

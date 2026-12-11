@@ -211,6 +211,17 @@ export class StorybookRenderer {
       ctx.beginPath();
       ctx.ellipse(0, 0, b.radius * 0.9, b.radius * 0.68, 0, 0, Math.PI * 2);
       ctx.stroke();
+
+      // Hand-painted golden spinning aura ring over persistent honey pool!
+      if (this.assets.vfxBearRing) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, b.honeyPoolLife / 0.8) * 0.85;
+        ctx.globalCompositeOperation = 'lighter';
+        const rw = b.radius * 2.15;
+        const rh = rw * (this.assets.vfxBearRing.h / this.assets.vfxBearRing.w);
+        ctx.drawImage(this.assets.vfxBearRing.canvas, -rw / 2, -rh / 2, rw, rh);
+        ctx.restore();
+      }
     }
 
     if (b.life > 0) {
@@ -269,6 +280,17 @@ export class StorybookRenderer {
         ctx.beginPath();
         ctx.ellipse(0, 0, ringR * 0.82, ringR * 0.61, 0, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Hand-painted golden spinning shockwave ring expanding on landing!
+        if (this.assets.vfxBearRing) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha * (1 - landP * 0.55));
+          ctx.globalCompositeOperation = 'lighter';
+          const rw = ringR * 2.18;
+          const rh = rw * (this.assets.vfxBearRing.h / this.assets.vfxBearRing.w);
+          ctx.drawImage(this.assets.vfxBearRing.canvas, -rw / 2, -rh / 2 + 4, rw, rh);
+          ctx.restore();
+        }
       } else {
         // Brief ground shadow growing as paw slams down from above
         ctx.fillStyle = `rgba(60, 42, 16, ${(0.18 + dropPhase * 0.24).toFixed(2)})`;
@@ -280,35 +302,42 @@ export class StorybookRenderer {
       // Big adorable glowing Golden Bear Paw Stamp descending & slamming down!
       ctx.save();
       ctx.translate(0, dropOffsetY);
-      ctx.scale(impactBounce, impactBounce * 0.84);
-      const pawUnit = b.radius * 0.38;
+      ctx.scale(impactBounce, impactBounce * 0.88);
+      if (this.assets.vfxBearSlam) {
+        const sp = this.assets.vfxBearSlam;
+        const size = b.radius * 1.48;
+        const dw = size;
+        const dh = size * (sp.h / sp.w);
+        ctx.drawImage(sp.canvas, -dw / 2, -dh / 2 - 6, dw, dh);
+      } else {
+        const pawUnit = b.radius * 0.38;
+        ctx.shadowColor = 'rgba(255, 210, 60, 0.9)';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#ffcb47';
+        ctx.strokeStyle = '#994f0c';
+        ctx.lineWidth = 3.2;
 
-      ctx.shadowColor = 'rgba(255, 210, 60, 0.9)';
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = '#ffcb47';
-      ctx.strokeStyle = '#994f0c';
-      ctx.lineWidth = 3.2;
-
-      ctx.beginPath();
-      ctx.ellipse(0, pawUnit * 0.38, pawUnit * 0.85, pawUnit * 0.58, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      const toes = [
-        [-0.86, -0.25, -0.35],
-        [-0.3, -0.68, -0.12],
-        [0.3, -0.68, 0.12],
-        [0.86, -0.25, 0.35]
-      ];
-      for (const [tx, ty, rot] of toes) {
-        ctx.save();
-        ctx.translate(tx * pawUnit, ty * pawUnit);
-        ctx.rotate(rot);
         ctx.beginPath();
-        ctx.ellipse(0, 0, pawUnit * 0.28, pawUnit * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, pawUnit * 0.38, pawUnit * 0.85, pawUnit * 0.58, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.restore();
+
+        const toes = [
+          [-0.86, -0.25, -0.35],
+          [-0.3, -0.68, -0.12],
+          [0.3, -0.68, 0.12],
+          [0.86, -0.25, 0.35]
+        ];
+        for (const [tx, ty, rot] of toes) {
+          ctx.save();
+          ctx.translate(tx * pawUnit, ty * pawUnit);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, pawUnit * 0.28, pawUnit * 0.36, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -333,6 +362,20 @@ export class StorybookRenderer {
     ctx.translate(c.x, c.y);
     ctx.rotate(c.angle);
     ctx.globalAlpha = Math.max(0, alpha);
+
+    // Layer hand-painted luminous pink cat-paw VFX frame (Flow 2K sheet!) for studio-grade punch!
+    const vfxSpr = c.isEvo ? this.assets.vfxCatEvoFlurry ?? this.assets.vfxCatSlash : this.assets.vfxCatSlash;
+    if (vfxSpr) {
+      ctx.save();
+      const sc = (c.radius / 68) * (0.72 + sweep * 0.38);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = Math.max(0, alpha * 0.92);
+      ctx.drawImage(vfxSpr.canvas, -vfxSpr.w * 0.42, -vfxSpr.h * 0.5, vfxSpr.w, vfxSpr.h);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.max(0, alpha * 0.45);
+      ctx.drawImage(vfxSpr.canvas, -vfxSpr.w * 0.42, -vfxSpr.h * 0.5, vfxSpr.w, vfxSpr.h);
+      ctx.restore();
+    }
 
     // Tapered razor-sharp pink-to-gold crescent claw blades matching icon_s1_cat_slash.webp!
     const count = c.clawCount;
@@ -1027,11 +1070,21 @@ export class StorybookRenderer {
   }
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy): void {
+    const isHitPose = e.hitFlash > 0.01 || e.squash > 0.16;
+    const isStep2 = Math.sin(e.animPhase) > 0;
     const spr =
       e.kind === 'mushroom'
-        ? this.assets.mushroom
+        ? isHitPose && this.assets.mushroomHit
+          ? this.assets.mushroomHit
+          : isStep2 && this.assets.mushroomWalk2
+            ? this.assets.mushroomWalk2
+            : this.assets.mushroom
         : e.kind === 'bunny'
-          ? this.assets.bunny
+          ? isHitPose && this.assets.bunnyHit
+            ? this.assets.bunnyHit
+            : isStep2 && this.assets.bunnyWalk2
+              ? this.assets.bunnyWalk2
+              : this.assets.bunny
           : e.kind === 'chonk_mushroom'
             ? this.assets.chonkMushroom
             : this.assets.bossShroom;
@@ -1060,7 +1113,8 @@ export class StorybookRenderer {
     ctx.translate(0, -hop);
     ctx.scale(e.facing * sx, sy);
 
-    const img = e.hitFlash > 0 && spr.flashCanvas ? spr.flashCanvas : spr.canvas;
+    // Brief 55ms pure-white hit flash, then reveal full-color startled hit pose during recoil!
+    const img = e.hitFlash > 0.045 && spr.flashCanvas ? spr.flashCanvas : spr.canvas;
     ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 6, spr.w, spr.h);
     ctx.restore();
 
@@ -1116,9 +1170,18 @@ export class StorybookRenderer {
           ctx.stroke();
         }
 
-        ctx.scale(sc, sc);
-        const spr = this.assets.carrot;
-        ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+        if (p.evolved && p.kind === 'carrot' && this.assets.vfxCarrotFlame) {
+          // Hand-painted blazing flaming carrot sprite (oriented forward along +X!)
+          ctx.save();
+          ctx.rotate(-Math.PI * 0.75);
+          const fSpr = this.assets.vfxCarrotFlame;
+          ctx.drawImage(fSpr.canvas, -fSpr.w / 2, -fSpr.h / 2, fSpr.w, fSpr.h);
+          ctx.restore();
+        } else {
+          ctx.scale(sc, sc);
+          const spr = this.assets.carrot;
+          ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+        }
       } else if (p.kind === 'bone') {
         const sc = p.radius > 15 ? 1.25 : 0.95;
         ctx.scale(sc, sc);
@@ -1198,16 +1261,41 @@ export class StorybookRenderer {
     const knobY = joy.active ? joy.originY + joy.dy * 34 : cy;
 
     ctx.save();
-    ctx.globalAlpha = joy.active ? 0.88 : 0.48;
+    ctx.globalAlpha = joy.active ? 0.92 : 0.62;
 
-    // Outer soft translucent circle ring
-    ctx.fillStyle = 'rgba(255, 250, 232, 0.22)';
-    ctx.strokeStyle = 'rgba(255, 250, 232, 0.62)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (this.assets.uiJoyBase) {
+      const bSpr = this.assets.uiJoyBase;
+      ctx.drawImage(bSpr.canvas, cx - bSpr.w / 2, cy - bSpr.h / 2, bSpr.w, bSpr.h);
+    } else {
+      // Fallback soft translucent circle ring
+      ctx.fillStyle = 'rgba(255, 250, 232, 0.22)';
+      ctx.strokeStyle = 'rgba(255, 250, 232, 0.62)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 250, 232, 0.88)';
+      const dirs = [
+        [0, -outerR + 10, 0],
+        [outerR - 10, 0, Math.PI / 2],
+        [0, outerR - 10, Math.PI],
+        [-outerR + 10, 0, -Math.PI / 2]
+      ];
+      for (const [ax, ay, rot] of dirs) {
+        ctx.save();
+        ctx.translate(cx + ax, cy + ay);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.moveTo(0, -4.5);
+        ctx.lineTo(4.5, 3);
+        ctx.lineTo(-4.5, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
 
     // Seamlessly integrated Zoomies Fever Energy Ring around the Paw Joystick outer rim!
     const isFever = engine.zoomiesTimeLeft > 0;
@@ -1217,7 +1305,7 @@ export class StorybookRenderer {
 
     if (ratio > 0.01) {
       ctx.save();
-      ctx.globalAlpha = isFever ? 0.98 : joy.active ? 0.94 : 0.78;
+      ctx.globalAlpha = isFever ? 0.98 : joy.active ? 0.94 : 0.82;
       const ringGrad = ctx.createLinearGradient(cx - outerR, cy - outerR, cx + outerR, cy + outerR);
       if (isFever) {
         ringGrad.addColorStop(0, '#ff549c');
@@ -1232,55 +1320,38 @@ export class StorybookRenderer {
       ctx.lineWidth = isFever ? 7.5 : 5.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(cx, cy, outerR + 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.arc(cx, cy, outerR + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 4 directional cute arrows
-    ctx.fillStyle = 'rgba(255, 250, 232, 0.88)';
-    const dirs = [
-      [0, -outerR + 10, 0],
-      [outerR - 10, 0, Math.PI / 2],
-      [0, outerR - 10, Math.PI],
-      [-outerR + 10, 0, -Math.PI / 2]
-    ];
-    for (const [ax, ay, rot] of dirs) {
-      ctx.save();
-      ctx.translate(cx + ax, cy + ay);
-      ctx.rotate(rot);
+    // Hand-painted cream paw-print thumb knob!
+    if (this.assets.uiJoyKnob) {
+      const kSpr = this.assets.uiJoyKnob;
+      ctx.drawImage(kSpr.canvas, knobX - kSpr.w / 2, knobY - kSpr.h / 2, kSpr.w, kSpr.h);
+    } else {
+      ctx.fillStyle = '#fff5e0';
+      ctx.strokeStyle = '#9c6e46';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(0, -4.5);
-      ctx.lineTo(4.5, 3);
-      ctx.lineTo(-4.5, 3);
-      ctx.closePath();
+      ctx.arc(knobX, knobY, 24, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
-    }
+      ctx.stroke();
 
-    // Center cream paw-print thumb knob (iconic B+ detail!)
-    ctx.fillStyle = '#fff5e0';
-    ctx.strokeStyle = '#9c6e46';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(knobX, knobY, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Warm cocoa paw print inside knob
-    ctx.fillStyle = '#c49068';
-    ctx.beginPath();
-    ctx.ellipse(knobX, knobY + 4, 8, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    for (const [px, py] of [
-      [-8.5, -3],
-      [-3, -7.5],
-      [3, -7.5],
-      [8.5, -3]
-    ]) {
+      ctx.fillStyle = '#c49068';
       ctx.beginPath();
-      ctx.arc(knobX + px, knobY + py, 2.8, 0, Math.PI * 2);
+      ctx.ellipse(knobX, knobY + 4, 8, 6, 0, 0, Math.PI * 2);
       ctx.fill();
+      for (const [px, py] of [
+        [-8.5, -3],
+        [-3, -7.5],
+        [3, -7.5],
+        [8.5, -3]
+      ]) {
+        ctx.beginPath();
+        ctx.arc(knobX + px, knobY + py, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();

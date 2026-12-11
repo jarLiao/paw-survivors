@@ -226,27 +226,30 @@ HEROES.forEach((h) => {
   heroesGrid.appendChild(createFlipCard(spec, frontHtml, 'asset-card'));
 });
 
-// 2. Enemies & Bosses (flip for AI spec; click button to preview white hit-flash!)
+// 2. Enemies & Bosses (flip for AI spec; click button to preview white hit-flash + startled hit pose!)
 const ENEMIES = [
   {
     specId: 'enemy_mushroom',
     name: '暴躁红点蘑菇',
-    file: 'mushroom.webp',
+    file: 'mushroom.webp (+ walk2 / hit)',
     img: './sprites/mushroom.webp',
-    desc: '草坪主力基础小怪。亮樱桃红菌盖在春绿草地上辨识度极高，被击中时触发纯白轮廓闪光与 Q 弹挤压。'
+    hitImg: './sprites/mushroom_hit.webp',
+    desc: '草坪主力基础小怪，支持双步态行走与受击惊恐表情帧！亮樱桃红菌盖在春绿草地上辨识度极高。'
   },
   {
     specId: 'enemy_bunny',
     name: '靛蓝毛球兔',
-    file: 'bunny.webp',
+    file: 'bunny.webp (+ walk2 / hit)',
     img: './sprites/bunny.webp',
-    desc: '高速跳跃突袭小怪。深靛紫毛绒造型配暖黄亮眼，与红蘑菇形成鲜明冷暖对比，掉落高价值金星经验豆。'
+    hitImg: './sprites/bunny_hit.webp',
+    desc: '高速跳跃突袭小怪，支持双步态跃进与受击炸毛表情帧！深靛黑毛绒配暖黄亮眼，掉落高价值金星经验豆。'
   },
   {
     specId: 'enemy_boss',
     name: '皇冠暴躁菇王 Boss',
     file: 'boss_shroom.webp',
     img: './sprites/boss_shroom.webp',
+    hitImg: '',
     desc: '小尺寸兼任皇冠精英菇，全尺寸担任 5 分钟终极 Boss！带红圈蓄力重砸与 10 发紫色孢子环弹幕。'
   }
 ];
@@ -258,7 +261,7 @@ ENEMIES.forEach((e) => {
     <div class="sprite-stage">
       <span class="status-badge status-confirmed">已定稿入游</span>
       <img src="${e.img}" alt="${e.name}" />
-      <button type="button" class="stage-toggle-btn">测试受击闪白</button>
+      <button type="button" class="stage-toggle-btn">${e.hitImg ? '测试受击表情' : '测试受击闪白'}</button>
     </div>
     <div class="asset-body">
       <div class="asset-top">
@@ -274,10 +277,16 @@ ENEMIES.forEach((e) => {
   flashBtn?.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (!img) return;
+    if (e.hitImg) img.src = e.hitImg;
     img.classList.remove('hit-flash');
     void img.offsetWidth;
     img.classList.add('hit-flash');
-    window.setTimeout(() => img.classList.remove('hit-flash'), 160);
+    window.setTimeout(() => img.classList.remove('hit-flash'), 120);
+    if (e.hitImg) {
+      window.setTimeout(() => {
+        img.src = e.img;
+      }, 520);
+    }
   });
   enemiesGrid.appendChild(card);
 });
