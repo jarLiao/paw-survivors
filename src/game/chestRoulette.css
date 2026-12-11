@@ -1,0 +1,602 @@
+/* ==================== Shared Arcade Physical Slot-Machine Styles ==================== */
+/* Imported directly by chestRoulette.ts so index.html & art-bible.html are 100% identical! */
+
+.chest-modal-host {
+  position: relative;
+  overflow: visible !important;
+}
+
+/* 0.55s Opening Chest Prelude: Shake -> Light Burst -> Reveal Reels */
+.chest-modal-host.is-prelude .chest-hero-img,
+.chest-modal-host.is-prelude .bible-chest-img {
+  animation: chestPreludeShake 0.11s linear infinite !important;
+  transform-origin: center bottom;
+}
+
+.chest-modal-host.is-prelude-pop .chest-hero-img,
+.chest-modal-host.is-prelude-pop .bible-chest-img {
+  animation: chestPreludePop 0.32s cubic-bezier(0.2, 1.55, 0.35, 1) forwards !important;
+}
+
+@keyframes chestPreludeShake {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1.12);
+  }
+  25% {
+    transform: translate(-5px, -2px) rotate(-7deg) scale(1.16);
+  }
+  50% {
+    transform: translate(0, -5px) rotate(0deg) scale(1.18);
+  }
+  75% {
+    transform: translate(5px, -2px) rotate(7deg) scale(1.16);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1.12);
+  }
+}
+
+@keyframes chestPreludePop {
+  0% {
+    transform: scale(1.36) translateY(-8px);
+    filter: brightness(1.85) drop-shadow(0 0 24px #fff7b0);
+  }
+  60% {
+    transform: scale(0.92) translateY(2px);
+    filter: brightness(1.15);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+
+.chest-modal-host.is-prelude .chest-reels,
+.chest-modal-host.is-prelude .chest-skip-hint {
+  opacity: 0;
+  transform: scale(0.9) translateY(10px);
+  pointer-events: none;
+}
+
+.chest-reels {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  cursor: pointer;
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.2, 1.35, 0.35, 1);
+  user-select: none;
+}
+
+/* Modal Shake & Screen White Flash FX */
+.chest-modal-host.fx-shake-soft {
+  animation: modalShakeSoft 0.24s ease-out;
+}
+
+.chest-modal-host.fx-shake-heavy {
+  animation: modalShakeHeavy 0.38s ease-out;
+}
+
+@keyframes modalShakeSoft {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 2px);
+  }
+  50% {
+    transform: translate(4px, -2px);
+  }
+  75% {
+    transform: translate(-2px, 1px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes modalShakeHeavy {
+  0% {
+    transform: translate(0, 0) scale(1.02);
+  }
+  15% {
+    transform: translate(-8px, -4px) rotate(-1.2deg) scale(1.03);
+  }
+  32% {
+    transform: translate(8px, 4px) rotate(1.2deg);
+  }
+  50% {
+    transform: translate(-6px, 3px) rotate(-0.8deg);
+  }
+  70% {
+    transform: translate(5px, -2px) rotate(0.6deg);
+  }
+  85% {
+    transform: translate(-2px, 1px);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.roulette-flash-overlay {
+  position: absolute;
+  inset: -4px;
+  border-radius: 26px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.94) 0%, rgba(255, 232, 140, 0.72) 60%, rgba(255, 128, 196, 0) 100%);
+  pointer-events: none;
+  z-index: 30;
+  opacity: 0;
+}
+
+.roulette-flash-overlay.active {
+  animation: evoFlashBurst 0.45s ease-out forwards;
+}
+
+@keyframes evoFlashBurst {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+/* Climax Spotlight Dimming (dims non-climax lanes so eyes lock onto the jackpot drum!) */
+.chest-modal-host.is-climax-spotlight {
+  box-shadow:
+    0 0 0 9999px rgba(14, 10, 26, 0.46),
+    0 0 36px rgba(255, 118, 190, 0.58) !important;
+}
+
+.chest-modal-host.is-climax-spotlight .reel-lane:not(.climax-spotlight) {
+  filter: brightness(0.62) saturate(0.75);
+  transform: scale(0.96);
+}
+
+/* Lucky Crit Expansion Banner */
+.chest-crit-banner {
+  margin: 0 auto 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff4d98 0%, #ffb829 50%, #ff4d98 100%);
+  border: 2.2px solid #4b2d1b;
+  color: #fffef5;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 5px 14px rgba(255, 110, 178, 0.5);
+  animation: rouletteCritPop 0.36s cubic-bezier(0.2, 1.5, 0.35, 1);
+}
+
+.chest-crit-banner.hidden,
+.chest-skip-hint.hidden {
+  display: none !important;
+}
+
+@keyframes rouletteCritPop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ==================== Individual Physical Reel Drum Card ==================== */
+.reel-lane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 6px 8px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf7 0%, #f8e9c6 100%);
+  border: 2.5px solid #4b2d1b;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 rgba(75, 45, 27, 0.22);
+  text-align: center;
+  transition: transform 0.22s ease, filter 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.chest-reels.lanes-1 .reel-lane {
+  width: 196px;
+  padding: 10px 12px 12px;
+}
+
+.chest-reels.lanes-3 .reel-lane {
+  width: calc((100% - 16px) / 3);
+  min-width: 102px;
+}
+
+/* 5-Lane (Top 3 + Bottom 2 centered pyramid) */
+.chest-reels.lanes-5 .reel-lane {
+  width: calc((100% - 16px) / 3);
+  min-width: 98px;
+  padding: 6px 5px 7px;
+}
+
+.reel-lane.lane-crit-pop {
+  animation: rouletteCritPop 0.35s cubic-bezier(0.2, 1.5, 0.35, 1);
+}
+
+.reel-lane-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 2px;
+}
+
+.reel-lane-num {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #774d31;
+}
+
+.reel-rarity-badge {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1.4px solid #4b2d1b;
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.2, 1.5, 0.35, 1);
+}
+
+.reel-lane.locked .reel-rarity-badge {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.reel-rarity-badge.rarity-common {
+  background: #f5ebd2;
+  color: #6b4323;
+}
+
+.reel-rarity-badge.rarity-rare {
+  background: linear-gradient(180deg, #dff8ff 0%, #89e1ff 100%);
+  color: #0e4f6b;
+  border-color: #0e6082;
+}
+
+.reel-rarity-badge.rarity-evo {
+  background: linear-gradient(180deg, #ff79b8 0%, #ffb82e 100%);
+  color: #ffffff;
+  border-color: #7c1846;
+}
+
+/* ==================== Physical 3-Cell Vertical Viewport with Drum Vignette & Payline ==================== */
+.reel-viewport {
+  position: relative;
+  width: 100%;
+  height: 124px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #ebd7ae 0%, #fffdf5 24%, #fffef9 50%, #fffdf5 76%, #ebd7ae 100%);
+  border: 2.2px solid #4b2d1b;
+  box-shadow:
+    inset 0 8px 14px rgba(75, 45, 27, 0.24),
+    inset 0 -8px 14px rgba(75, 45, 27, 0.24);
+  overflow: hidden;
+}
+
+.chest-reels.lanes-1 .reel-viewport {
+  height: 152px;
+  border-radius: 16px;
+}
+
+.chest-reels.lanes-5 .reel-viewport {
+  height: 112px;
+  border-radius: 12px;
+}
+
+/* Cylindrical curved drum shadow fade top & bottom */
+.reel-viewport::before,
+.reel-viewport::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 30%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.reel-viewport::before {
+  top: 0;
+  background: linear-gradient(180deg, rgba(75, 45, 27, 0.32) 0%, rgba(255, 250, 232, 0.55) 45%, rgba(255, 250, 232, 0) 100%);
+}
+
+.reel-viewport::after {
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(75, 45, 27, 0.32) 0%, rgba(255, 250, 232, 0.55) 45%, rgba(255, 250, 232, 0) 100%);
+}
+
+/* Golden Center Payline Band + Left/Right Mechanical Pointer Notches */
+.reel-payline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 54px;
+  transform: translateY(-50%);
+  border-top: 1.6px dashed rgba(214, 134, 24, 0.55);
+  border-bottom: 1.6px dashed rgba(214, 134, 24, 0.55);
+  background: rgba(255, 235, 140, 0.14);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.chest-reels.lanes-1 .reel-payline {
+  height: 70px;
+}
+
+.chest-reels.lanes-5 .reel-payline {
+  height: 50px;
+}
+
+.reel-payline::before,
+.reel-payline::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+.reel-payline::before {
+  left: 0;
+  border-left: 7px solid #e68a14;
+}
+
+.reel-payline::after {
+  right: 0;
+  border-right: 7px solid #e68a14;
+}
+
+/* Moving vertical tape of real item cells */
+.reel-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform, filter;
+  z-index: 2;
+}
+
+.reel-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.reel-cell-orb {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2.3px solid #4b2d1b;
+  padding: 2.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 2px 5px rgba(75, 45, 27, 0.18);
+}
+
+.chest-reels.lanes-1 .reel-cell-orb {
+  width: 62px;
+  height: 62px;
+}
+
+.chest-reels.lanes-5 .reel-cell-orb {
+  width: 44px;
+  height: 44px;
+}
+
+.reel-cell-orb.is-passive {
+  border-radius: 12px;
+}
+
+/* Golden / Evo teaser cells inside the strip shine distinctly as they zip past! */
+.reel-cell.cell-rare .reel-cell-orb {
+  border-color: #0e7490;
+  box-shadow: 0 0 10px rgba(74, 216, 255, 0.72);
+}
+
+.reel-cell.cell-evo .reel-cell-orb {
+  border-color: #d91c74;
+  box-shadow:
+    0 0 0 2px #ffd84d,
+    0 0 14px rgba(255, 92, 168, 0.85);
+}
+
+.reel-cell.cell-evo .reel-cell-orb::after {
+  content: '★';
+  position: absolute;
+  top: -1px;
+  right: 2px;
+  font-size: 11px;
+  color: #ffe652;
+  text-shadow: 0 1px 2px #7c1846;
+}
+
+/* ==================== Climax Spotlight & Rarity Lock States ==================== */
+.reel-lane.climax-spotlight {
+  z-index: 10;
+  transform: scale(1.06);
+  border-color: #ff4f98;
+  box-shadow:
+    0 0 0 2.5px #ffd84d,
+    0 0 26px rgba(255, 114, 182, 0.9);
+}
+
+.reel-lane.climax-spotlight .reel-viewport {
+  border-color: #ff4f98;
+  box-shadow:
+    inset 0 0 18px rgba(255, 212, 72, 0.55),
+    0 0 14px rgba(255, 114, 182, 0.65);
+}
+
+.reel-lane.locked {
+  animation: reelLaneSettle 0.28s cubic-bezier(0.2, 1.45, 0.35, 1);
+}
+
+.reel-lane.locked.rarity-common {
+  background: linear-gradient(180deg, #ffffff 0%, #fff4d6 100%);
+}
+
+.reel-lane.locked.rarity-rare {
+  border-color: #1685a8;
+  background: linear-gradient(180deg, #f4fdff 0%, #d9f6ff 60%, #ffeeb8 100%);
+  box-shadow:
+    0 0 0 2px rgba(96, 224, 255, 0.65),
+    0 6px 16px rgba(32, 160, 206, 0.28);
+}
+
+.reel-lane.locked.rarity-evo {
+  border-color: #e02078;
+  background: linear-gradient(180deg, #fff5fb 0%, #ffd8ec 52%, #ffe48f 100%);
+  box-shadow:
+    0 0 0 2.5px #ffd046,
+    0 8px 24px rgba(255, 84, 162, 0.52);
+}
+
+.reel-lane.locked.rarity-evo .reel-payline {
+  border-color: rgba(255, 79, 152, 0.78);
+  background: rgba(255, 214, 92, 0.24);
+}
+
+@keyframes reelLaneSettle {
+  0% {
+    transform: scale(1.08);
+  }
+  55% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ==================== Bottom Result Info (Title + Real Gameplay Effect!) ==================== */
+.reel-lane-meta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 32px;
+  justify-content: center;
+}
+
+.reel-lane-title {
+  font-family: 'ZCOOL KuaiLe', 'Fredoka', 'PingFang SC', sans-serif;
+  font-size: 13.5px;
+  color: #4b2d1b;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chest-reels.lanes-1 .reel-lane-title {
+  font-size: 17px;
+}
+
+.reel-lane-effect {
+  font-size: 10px;
+  font-weight: 800;
+  color: #8a4b14;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chest-reels.lanes-1 .reel-lane-effect {
+  font-size: 11.5px;
+  white-space: normal;
+}
+
+.reel-lane.rarity-rare .reel-lane-effect {
+  color: #0e6080;
+}
+
+.reel-lane.rarity-evo .reel-lane-effect {
+  color: #b8125c;
+}
+
+/* Two-stage anti-misclick skip pill */
+.chest-skip-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px auto 4px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: rgba(255, 248, 224, 0.9);
+  border: 1.8px solid rgba(75, 45, 27, 0.42);
+  font-size: 11px;
+  font-weight: 900;
+  color: #6b4120;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.chest-skip-hint.is-fast {
+  background: #ffe996;
+  border-color: #c8640a;
+  color: #6b2c04;
+}
+
+/* ==================== Confetti Burst Particles Layer ==================== */
+.roulette-confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 40;
+}
+
+.r-confetti {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: confettiFly var(--dur, 0.75s) cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+}
+
+.r-confetti.is-star {
+  border-radius: 50%;
+  box-shadow: 0 0 6px currentColor;
+}
+
+@keyframes confettiFly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -60px)) rotate(var(--rot, 240deg)) scale(0.35);
+  }
+}

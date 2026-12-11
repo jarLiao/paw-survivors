@@ -241,45 +241,227 @@ export class SoundFX {
     osc.stop(now + 0.18);
   }
 
-  playSlotTick(step = 0): void {
+  /** Crisp mechanical ratchet "ka-da" click fired every time a reel tile crosses the payline! */
+  playReelClick(velocityRatio = 0.5): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Short band-pass filtered white-noise mechanical click transient (16ms)
+    const bufLen = Math.max(1, Math.floor(this.ctx.sampleRate * 0.018));
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.28));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2100 + velocityRatio * 1200, now);
+    filter.Q.setValueAtTime(2.6, now);
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.16, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.ctx.destination);
+    noise.start(now);
+
+    // 2. Subtle wooden pawl pitch tick underneath the click
+    const osc = this.ctx.createOscillator();
+    const oGain = this.ctx.createGain();
+    osc.type = 'triangle';
+    const baseFreq = 680 + velocityRatio * 260;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.55, now + 0.022);
+    oGain.gain.setValueAtTime(0.055, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+    osc.connect(oGain);
+    oGain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.026);
+  }
+
+  /** Chest prelude rumble & wobble rattle before popping open */
+  playChestShake(step = 0): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
-    const freq = 520 + (step % 7) * 58;
+    const freq = 140 + step * 28;
     osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.052, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.7, now + 0.065);
+    gain.gain.setValueAtTime(0.095, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.052);
+    osc.stop(now + 0.075);
   }
 
-  /** Ascending pentatonic lock-in chime as each reel lane stops (Do -> Re -> Mi -> Sol -> High Do!) */
-  playSlotLock(laneIndex: number, isFinal = false, isEvo = false): void {
+  /** Chest burst-open light pop! */
+  playChestPop(tier: 'wood' | 'silver' | 'gold'): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
+    // Low pop thump
+    const sub = this.ctx.createOscillator();
+    const subG = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(190, now);
+    sub.frequency.exponentialRampToValueAtTime(52, now + 0.14);
+    subG.gain.setValueAtTime(0.16, now);
+    subG.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    sub.connect(subG);
+    subG.connect(this.ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.17);
+
+    // Sparkling chord burst
+    const chord =
+      tier === 'gold'
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : tier === 'silver'
+          ? [493.88, 659.25, 987.77]
+          : [440, 554.37, 659.25];
+    chord.forEach((f, idx) => {
+      if (!this.ctx) return;
+      const t = now + idx * 0.03;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.08, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    });
+  }
+
+  /** Rising spotlight tension shimmer when a rare/evo climax lane is crawling to a stop */
+  playClimaxTension(): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(330, now);
+    osc.frequency.exponentialRampToValueAtTime(660, now + 0.45);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  }
+
+  /** Mechanical low "dong!" solenoid lock + rarity-scaled musical sting (Brass Horn Fanfare on Evo!) */
+  playReelLock(laneIndex: number, rarity: 'common' | 'rare' | 'evo'): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Heavy mechanical solenoid thud ("咚!")
+    const thud = this.ctx.createOscillator();
+    const thudG = this.ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(rarity === 'evo' ? 115 : 95, now);
+    thud.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+    thudG.gain.setValueAtTime(rarity === 'evo' ? 0.22 : rarity === 'rare' ? 0.18 : 0.14, now);
+    thudG.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    thud.connect(thudG);
+    thudG.connect(this.ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.17);
+
+    // Sharp ratchet latch transient
+    this.playReelClick(1.0);
+
+    // 2. Rarity-tiered musical sting
     const scale = [523.25, 587.33, 659.25, 783.99, 1046.5];
     const base = scale[Math.min(laneIndex, scale.length - 1)];
-    const notes = isEvo ? [base, base * 1.25, base * 1.5] : isFinal ? [base, base * 1.25] : [base];
 
-    notes.forEach((freq, i) => {
-      if (!this.ctx) return;
-      const t = now + i * 0.045;
+    if (rarity === 'evo') {
+      // Heroic multi-note brass horn fanfare!
+      const fanfare = [523.25, 659.25, 783.99, 1046.5];
+      const times = [0.02, 0.11, 0.2, 0.3];
+      const durs = [0.16, 0.16, 0.18, 0.56];
+      fanfare.forEach((freq, i) => {
+        if (!this.ctx) return;
+        const t = now + times[i];
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        osc2.frequency.setValueAtTime(freq * 0.5, t);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, t);
+        filter.frequency.exponentialRampToValueAtTime(2800, t + 0.08);
+        filter.frequency.exponentialRampToValueAtTime(1400, t + durs[i]);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + durs[i]);
+
+        osc.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc2.start(t);
+        osc.stop(t + durs[i] + 0.02);
+        osc2.stop(t + durs[i] + 0.02);
+      });
+    } else if (rarity === 'rare') {
+      const notes = [base, base * 1.25, base * 1.5];
+      notes.forEach((freq, i) => {
+        if (!this.ctx) return;
+        const t = now + 0.02 + i * 0.055;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.12, t + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.32);
+      });
+    } else {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = isEvo ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(isFinal || isEvo ? 0.12 : 0.095, t + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + (isFinal ? 0.34 : 0.2));
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(base, now + 0.015);
+      gain.gain.setValueAtTime(0.001, now + 0.015);
+      gain.gain.linearRampToValueAtTime(0.095, now + 0.028);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.36);
-    });
+      osc.start(now + 0.015);
+      osc.stop(now + 0.22);
+    }
+  }
+
+  playSlotTick(step = 0): void {
+    this.playReelClick((step % 5) / 5);
+  }
+
+  /** Ascending pentatonic lock-in chime as each reel lane stops (legacy alias) */
+  playSlotLock(laneIndex: number, isFinal = false, isEvo = false): void {
+    this.playReelLock(laneIndex, isEvo ? 'evo' : isFinal ? 'rare' : 'common');
   }
 
   /** Dramatic rising chime when a Wood/Silver chest triggers a Lucky Crit lane expansion! */
@@ -321,24 +503,29 @@ export class SoundFX {
     osc.stop(now + 0.11);
   }
 
-  playChestJackpot(): void {
+  playChestJackpot(highestRarity: 'common' | 'rare' | 'evo' = 'rare'): void {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    const notes =
+      highestRarity === 'evo'
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
+        : highestRarity === 'rare'
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : [523.25, 659.25, 783.99];
     notes.forEach((freq, idx) => {
       if (!this.ctx) return;
-      const t = now + idx * 0.06;
+      const t = now + idx * 0.058;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, t);
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      gain.gain.linearRampToValueAtTime(highestRarity === 'evo' ? 0.115 : 0.09, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.35);
+      osc.stop(t + 0.34);
     });
   }
 

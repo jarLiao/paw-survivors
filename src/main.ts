@@ -460,19 +460,43 @@ function showChestRoulette(rewards: UpgradeChoice[], tier: ChestTier): void {
   chestClaimBtn.classList.add('hidden');
   chestOverlay.classList.remove('hidden');
 
+  const classifyRarity = (r: UpgradeChoice): 'common' | 'rare' | 'evo' => {
+    if (r.isEvo || r.kind === 'evolution') return 'evo';
+    if (
+      r.badgeText === '新技能' ||
+      r.badgeText === 'Lv.4' ||
+      r.badgeText === 'Lv.5' ||
+      r.id === 'multishot' ||
+      (r.kind === 'passive' && r.badgeText.includes('4'))
+    ) {
+      return 'rare';
+    }
+    return 'common';
+  };
+
+  const conciseEffect = (r: UpgradeChoice): string => {
+    if (r.isEvo) return '★ 全屏超武觉醒爆发';
+    if (r.kind === 'passive') return r.description;
+    // Combine short level + real gameplay effect snippet so player always sees what they gained!
+    const shortDesc = r.description.length > 14 ? `${r.description.slice(0, 14)}…` : r.description;
+    return count >= 4 ? shortDesc : `${r.subtitle} · ${shortDesc}`;
+  };
+
   mainRoulette.start({
     tier,
     rewards: rewards.map((r) => ({
       iconKey: r.iconKey,
       title: r.title,
-      subtitle: count >= 4 ? r.subtitle : r.badgeText,
-      badgeText: r.badgeText,
+      subtitle: r.subtitle,
+      effectText: conciseEffect(r),
       badgeBg: r.badgeBg,
-      accent: r.accent,
       isPassive: r.kind === 'passive',
-      isEvo: r.isEvo
+      isEvo: r.isEvo,
+      rarity: classifyRarity(r)
     })),
+    candidatePool: engine.getAvailableReelPool(),
     sound: engine.sound,
+    modalBoxEl: chestModalBox,
     reelsContainer: chestReelsEl,
     subLabelEl: chestSubEl,
     critBannerEl: chestCritBannerEl,

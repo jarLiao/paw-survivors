@@ -771,6 +771,76 @@ export class GameEngine {
     this.emitHud();
   }
 
+  /** Returns the player's ACTUAL remaining unmaxed skills/passives + ready/teaser Evos for true physical reels! */
+  getAvailableReelPool(): Array<{
+    iconKey: ActiveSkillId | PassiveId | 'snack';
+    title: string;
+    badgeBg: string;
+    isPassive: boolean;
+    rarity: 'common' | 'rare' | 'evo';
+  }> {
+    const tiles: Array<{
+      iconKey: ActiveSkillId | PassiveId | 'snack';
+      title: string;
+      badgeBg: string;
+      isPassive: boolean;
+      rarity: 'common' | 'rare' | 'evo';
+    }> = [];
+
+    for (const id of ACTIVE_SKILL_ORDER) {
+      const def = ACTIVE_SKILLS[id];
+      const lv = this.activeLevels[id];
+      const evolved = this.evolvedSkills[id];
+      if (!evolved && lv >= 4) {
+        tiles.push({
+          iconKey: id,
+          title: def.evoName,
+          badgeBg: def.badgeBg,
+          isPassive: false,
+          rarity: 'evo'
+        });
+      }
+      if (lv < 5) {
+        tiles.push({
+          iconKey: id,
+          title: def.name,
+          badgeBg: def.badgeBg,
+          isPassive: false,
+          rarity: lv === 0 || lv >= 3 ? 'rare' : 'common'
+        });
+      }
+    }
+
+    for (const pid of PASSIVE_ORDER) {
+      const p = PASSIVES[pid];
+      const lv = this.passiveLevels[pid];
+      if (lv < p.maxLevel) {
+        tiles.push({
+          iconKey: pid,
+          title: p.name,
+          badgeBg: p.badgeBg,
+          isPassive: true,
+          rarity: pid === 'multishot' || lv >= 3 ? 'rare' : 'common'
+        });
+      }
+    }
+
+    // Always include at least 1 unowned Super Evo teaser so near-miss moments feel magical!
+    if (!tiles.some((t) => t.rarity === 'evo')) {
+      const candidateEvo = ACTIVE_SKILL_ORDER.find((id) => !this.evolvedSkills[id]) ?? 'cat_claw';
+      const def = ACTIVE_SKILLS[candidateEvo];
+      tiles.push({
+        iconKey: candidateEvo,
+        title: def.evoName,
+        badgeBg: def.badgeBg,
+        isPassive: false,
+        rarity: 'evo'
+      });
+    }
+
+    return tiles;
+  }
+
   private addZoomiesCharge(amount: number): void {
     if (this.zoomiesTimeLeft > 0) return;
     this.zoomiesCharge = Math.min(100, this.zoomiesCharge + amount);
