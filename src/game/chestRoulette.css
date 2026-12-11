@@ -302,21 +302,51 @@
   user-select: none;
 }
 
-/* ==================== Option B Physical Cat-Ear Wooden-Gold Cabinet Stage ==================== */
+/* ==================== Option B Physical Cat-Ear Wooden-Gold Cabinet Stage (Two-Act Scaler!) ==================== */
 .slot-cabinet-wrap {
   position: relative;
   display: flex;
   justify-content: center;
   width: 100%;
   padding-right: 26px; /* Visual balance for the golden pull lever mounted on the right */
-  transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.35, 1), filter 0.25s ease;
+  transition: filter 0.25s ease;
+}
+
+.slot-cabinet-scaler {
+  position: relative;
+  width: 100%;
+  height: var(--stage-h, 372px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: visible;
+  transition: height 0.44s cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 
 .slot-cabinet-stage {
   position: relative;
-  width: min(272px, 74vw);
+  width: min(312px, 78vw);
   aspect-ratio: 603 / 720;
   flex-shrink: 0;
+  transform-origin: top center;
+  transition: transform 0.44s cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+
+/* Act 2: Cabinet gracefully shrinks & glides up so flying loot cards shine in generous lower space! */
+.chest-modal-host.is-reveal-phase .slot-cabinet-scaler {
+  height: calc(var(--stage-h, 372px) * 0.67);
+}
+
+.chest-modal-host.is-reveal-phase .slot-cabinet-stage {
+  transform: scale(0.67);
+}
+
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-1 .slot-cabinet-scaler {
+  height: calc(var(--stage-h, 372px) * 0.78);
+}
+
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-1 .slot-cabinet-stage {
+  transform: scale(0.78);
 }
 
 /* Exact Hollow Inner Window Coordinates of ui_slot_cabinet.webp (603x720) */
@@ -414,13 +444,28 @@
 }
 
 .tray-jewel {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   border: 2px solid #ffeeb0;
   background: radial-gradient(circle at 35% 32%, #fff8d6 0%, #d4963c 65%, #7c4914 100%);
   box-shadow: 0 2px 5px rgba(32, 14, 4, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.85);
   transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.35, 1), background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.tray-jewel.col-center {
+  width: 17px;
+  height: 17px;
+}
+
+.tray-jewel.col-mid {
+  width: 14px;
+  height: 14px;
+}
+
+.tray-jewel.col-edge {
+  width: 12px;
+  height: 12px;
 }
 
 .tray-jewel.is-spinning {
@@ -514,7 +559,7 @@
   border-right: 8px solid #e08114;
 }
 
-/* Side-by-Side Drum Columns */
+/* Side-by-Side Drum Columns with Horizontal Center-Hero Prominence (Middle Big, Sides Smaller!) */
 .slot-drum-track {
   display: flex;
   align-items: stretch;
@@ -530,6 +575,40 @@
   display: flex;
   flex-direction: column;
   transition: filter 0.25s ease, background 0.25s ease;
+}
+
+/* 3-Lane Horizontal Center Prominence */
+.chest-reels.lanes-3 .reel-col.col-edge {
+  flex: 0.82 1 0;
+}
+
+.chest-reels.lanes-3 .reel-col.col-center {
+  flex: 1.36 1 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 240, 188, 0.14) 0%,
+    rgba(255, 250, 224, 0.42) 50%,
+    rgba(255, 240, 188, 0.14) 100%
+  );
+}
+
+/* 5-Lane Symmetrical Pyramid Prominence (Edge < Mid < BIG CENTER HERO!) */
+.chest-reels.lanes-5 .reel-col.col-edge {
+  flex: 0.78 1 0;
+}
+
+.chest-reels.lanes-5 .reel-col.col-mid {
+  flex: 0.96 1 0;
+}
+
+.chest-reels.lanes-5 .reel-col.col-center {
+  flex: 1.44 1 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 240, 188, 0.16) 0%,
+    rgba(255, 250, 224, 0.46) 50%,
+    rgba(255, 240, 188, 0.16) 100%
+  );
 }
 
 .reel-col + .reel-col {
@@ -590,7 +669,7 @@
   100% { background: transparent; }
 }
 
-/* Vertical Moving Tape + 5-Tier Rarity Glow Frames & Micro Level Badges */
+/* Vertical Moving Tape + True 3D Cylindrical Cells (ZERO overlapping text pills!) */
 .reel-strip {
   position: absolute;
   top: 0;
@@ -606,13 +685,15 @@
   justify-content: center;
   width: 100%;
   flex-shrink: 0;
+  transform-origin: center center;
+  will-change: transform, opacity;
 }
 
 .reel-cell-orb {
   position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
   padding: 2px;
   display: flex;
   align-items: center;
@@ -622,15 +703,37 @@
 }
 
 .chest-reels.lanes-1 .reel-cell-orb {
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
 }
 
-.chest-reels.lanes-5 .reel-cell-orb {
-  width: 39px;
-  height: 39px;
+.chest-reels.lanes-3 .reel-col.col-edge .reel-cell-orb {
+  width: 44px;
+  height: 44px;
+}
+
+.chest-reels.lanes-3 .reel-col.col-center .reel-cell-orb {
+  width: 60px;
+  height: 60px;
+}
+
+.chest-reels.lanes-5 .reel-col.col-edge .reel-cell-orb {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.chest-reels.lanes-5 .reel-col.col-mid .reel-cell-orb {
+  width: 41px;
+  height: 41px;
   border-radius: 10px;
+}
+
+.chest-reels.lanes-5 .reel-col.col-center .reel-cell-orb {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
 }
 
 .reel-cell-orb img,
@@ -711,19 +814,25 @@
   text-shadow: 0 1px 2px rgba(64, 12, 72, 0.7);
 }
 
-/* ==================== Bottom Staggered 5-Tier Loot Summary Shelf ==================== */
+/* ==================== Act 2 Flying Loot Summary Shelf ==================== */
 .slot-loot-summary {
+  position: relative;
+  z-index: 12;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   margin-top: 2px;
+}
+
+.slot-loot-summary.is-hidden-act1 {
+  display: none !important;
 }
 
 .chest-reels.lanes-5 .slot-loot-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: 6px;
 }
 
 .chest-reels.lanes-5 .slot-loot-chip:last-child:nth-child(odd) {
@@ -734,14 +843,14 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 6px 9px;
+  min-height: 50px;
+  padding: 7px 10px;
   border-radius: 13px;
-  background: linear-gradient(180deg, rgba(255, 252, 240, 0.96) 0%, rgba(247, 232, 198, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(255, 252, 240, 0.97) 0%, rgba(247, 232, 198, 0.97) 100%);
   border: 2px solid #c99252;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(24, 12, 4, 0.28);
   text-align: left;
-  transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.35, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+  will-change: transform, opacity;
 }
 
 .slot-loot-revealed-body {
@@ -752,47 +861,30 @@
   min-width: 0;
 }
 
-.slot-loot-mystery {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  color: #8c5624;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.4px;
+/* Invisible slot reservation until its turn to fly out of the corresponding reel column! */
+.slot-loot-chip.is-waiting-fly {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
-.slot-mystery-gem {
-  color: #e69d1e;
-  font-size: 13px;
-  animation: jewelBreathe 0.75s ease-in-out infinite alternate;
+.slot-loot-chip.is-flying-in {
+  animation: lootCardFlyOut 0.46s cubic-bezier(0.18, 1.24, 0.32, 1) forwards;
 }
 
-/* Warm golden wooden mystery slot while spinning (ZERO ugly grey blurred ghost cards!) */
-.slot-loot-chip.is-pending {
-  background: linear-gradient(180deg, rgba(255, 246, 222, 0.72) 0%, rgba(235, 208, 158, 0.72) 100%);
-  border: 1.8px dashed rgba(212, 154, 72, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.65);
-}
-
-.slot-loot-chip.is-pending .slot-loot-revealed-body {
-  display: none;
-}
-
-.slot-loot-chip.is-pending .slot-loot-mystery {
-  display: flex;
-}
-
-.slot-loot-chip.is-revealed {
-  animation: lootCardPop 0.32s cubic-bezier(0.2, 1.48, 0.36, 1);
-}
-
-@keyframes lootCardPop {
-  0% { transform: scale(0.86); opacity: 0.4; }
-  65% { transform: scale(1.04); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+@keyframes lootCardFlyOut {
+  0% {
+    opacity: 0.12;
+    transform: translate3d(var(--fly-dx, 0px), var(--fly-dy, -180px), 0) scale(0.24) rotate(-6deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(calc(var(--fly-dx, 0px) * 0.08), calc(var(--fly-dy, -180px) * 0.08 - 7px), 0) scale(1.06) rotate(1.2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
 }
 
 .slot-loot-chip.is-revealed.rarity-rare {
