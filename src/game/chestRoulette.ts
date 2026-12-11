@@ -13,8 +13,10 @@ export interface RouletteRewardItem {
   subtitle: string;
   /** Compact level/tier badge displayed on the flying loot card */
   levelBadge: string;
-  /** Real gameplay effect shown on the flying loot card */
+  /** Full gameplay effect shown on full-width cards (1-lane / 3-lane / 5-lane bottom hero card) */
   effectText: string;
+  /** Compact <=10.5 CJK-width effect shown on half-width 2-column cards (ZERO ellipsis!) */
+  compactEffectText?: string;
   badgeBg: string;
   isPassive: boolean;
   isEvo?: boolean;
@@ -509,8 +511,10 @@ export class MultiLaneRoulette {
         jewelEl.title = reward.title;
         jewelsRowEl?.appendChild(jewelEl);
 
+        const isFullWidthCard = laneCount < 4 || (laneCount % 2 === 1 && i === laneCount - 1);
+        const displayEffect = isFullWidthCard ? reward.effectText : reward.compactEffectText ?? reward.effectText;
         const lootChip = document.createElement('div');
-        lootChip.className = `slot-loot-chip is-waiting-fly rarity-${reward.rarity}`;
+        lootChip.className = `slot-loot-chip is-waiting-fly rarity-${reward.rarity}${isFullWidthCard ? ' is-full-card' : ''}`;
         lootChip.innerHTML = `
           <div class="slot-loot-revealed-body">
             <div class="slot-loot-icon rarity-${reward.rarity}">${renderIcon(reward.iconKey, reward.title)}</div>
@@ -519,7 +523,7 @@ export class MultiLaneRoulette {
                 <span class="slot-loot-title">${reward.title}</span>
                 <span class="slot-loot-lv rarity-${reward.rarity}">${reward.levelBadge}</span>
               </div>
-              <div class="slot-loot-effect">${reward.effectText}</div>
+              <div class="slot-loot-effect">${displayEffect}</div>
             </div>
           </div>
         `;

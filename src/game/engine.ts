@@ -767,7 +767,7 @@ export class GameEngine {
 
   private formatLevelBadge(currentLv: number, maxLv: number, bonusLevels = 1): string {
     const nextLv = Math.min(maxLv, currentLv + bonusLevels);
-    if (bonusLevels >= 2) return `+${bonusLevels} 暴击!`;
+    if (bonusLevels >= 2) return `Lv.${currentLv}→${nextLv} 暴击!`;
     if (currentLv === 0) return 'NEW!';
     if (nextLv >= maxLv) return `MAX Lv.${maxLv}`;
     return `Lv.${currentLv}→${nextLv}`;
@@ -813,6 +813,7 @@ export class GameEngine {
             title: def.name,
             subtitle: `双进化极光合体（${s1} × ${s2}）`,
             description: def.desc,
+            compactDescription: def.compactDesc,
             accent: def.accent,
             badgeBg: def.badgeBg,
             badgeText: '极光合体',
@@ -838,6 +839,7 @@ export class GameEngine {
               title: def.evoName,
               subtitle: `魔法进化（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
               description: def.evoDesc,
+              compactDescription: def.evoCompactDesc,
               accent: def.accent,
               badgeBg: def.badgeBg,
               badgeText: '魔法进化',
@@ -862,6 +864,11 @@ export class GameEngine {
             const nextLv = Math.min(5, lv + bonusLevels);
             const rarity = this.computeChoiceRarity('active', lv, id, 5, bonusLevels, simActive, simPassive);
             const levelBadge = this.formatLevelBadge(lv, 5, bonusLevels);
+            const fullDesc =
+              bonusLevels >= 2
+                ? `${def.levelCompactDescs[lv]} + ${def.levelCompactDescs[nextLv - 1]}`
+                : def.levelDescs[nextLv - 1] ?? def.desc;
+            const compactDesc = def.levelCompactDescs[nextLv - 1] ?? def.levelCompactDescs[0];
             cands.push({
               kind: 'active',
               id,
@@ -872,7 +879,8 @@ export class GameEngine {
                   : lv === 0
                     ? '解锁魔法技能'
                     : `Lv.${lv} → Lv.${nextLv}`,
-              description: def.levelDescs[nextLv - 1] ?? def.desc,
+              description: fullDesc,
+              compactDescription: compactDesc,
               accent: def.accent,
               badgeBg: def.badgeBg,
               badgeText: lv === 0 ? '新技能' : `Lv.${nextLv}`,
@@ -902,7 +910,8 @@ export class GameEngine {
                   : lv === 0
                     ? '强化宝物 · 全局增益'
                     : `Lv.${lv} → Lv.${nextLv}`,
-              description: def.desc,
+              description: bonusLevels >= 2 ? `连升 2 级！${def.desc}（×2）` : def.desc,
+              compactDescription: def.compactDesc,
               accent: def.accent,
               badgeBg: def.badgeBg,
               badgeText: lv === 0 ? '新宝物' : `宝物 Lv.${nextLv}`,
@@ -935,6 +944,7 @@ export class GameEngine {
             title: '星光魔力糖',
             subtitle: '满级传说祝福',
             description: '本局所有魔法技能伤害永久 +8%（可无限叠加）',
+            compactDescription: '全技能伤害永久 +8%',
             accent: '#e08b14',
             badgeBg: '#fff0c4',
             badgeText: '传说强化',

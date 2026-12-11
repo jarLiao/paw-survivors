@@ -1,7 +1,7 @@
 import './art-bible.css';
 import { ASSET_AI_SPECS, AssetAiSpec, formatFullSpecMarkdown } from './game/artSpecs';
 import { MultiLaneRoulette } from './game/chestRoulette';
-import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './game/config';
+import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, AURORA_FUSIONS, PASSIVES, PASSIVE_ORDER } from './game/config';
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
 import { createStorybookAssets, loadHandPaintedSprites, SpriteEntry } from './game/storybookArt';
@@ -735,28 +735,89 @@ function initVfxLab(): void {
   const closeBtn = document.getElementById('bible-chest-close')!;
   const bibleRoulette = new MultiLaneRoulette();
 
+  // Single Source of Truth: derive Art Bible slot machine demo pool directly from config.ts!
   const samplePool: Array<{
     key: ActiveSkillId | PassiveId;
     title: string;
     sub: string;
     levelBadge: string;
     effect: string;
+    compactEffect: string;
     bg: string;
     isPassive: boolean;
     rarity: RarityTier;
     isEvo?: boolean;
     isAurora?: boolean;
   }> = [
-    { key: 'cat_claw', title: '星虹风暴爪', sub: '双进化极光合体', levelBadge: '🌈 极光合体', effect: '6 道极光星刃环身 + 六向回旋星刃！', bg: '#ffe2f5', isPassive: false, rarity: 'aurora', isEvo: true, isAurora: true },
-    { key: 'cat_claw', title: '九尾星光爪', sub: '魔法进化', levelBadge: '★ 魔法进化', effect: '全屏粉金新月爆发 + 三向星光毛球', bg: '#ffd6e8', isPassive: false, rarity: 'legendary', isEvo: true },
-    { key: 'bear_paw', title: '熊掌拍', sub: 'Lv.4 → Lv.5', levelBadge: 'MAX Lv.5', effect: '重砸范围+25% 伤害大增', bg: '#ffefc2', isPassive: false, rarity: 'epic' },
-    { key: 'dog_swirl', title: '旋风骨', sub: 'Lv.1 → Lv.2', levelBadge: 'Lv.1→2', effect: '环绕骨头+1 转速提升', bg: '#d2f5ff', isPassive: false, rarity: 'common' },
-    { key: 'carrot_split', title: '飞萝卜', sub: 'Lv.3 → Lv.4', levelBadge: 'Lv.3→4', effect: '穿透+1 裂变双发强化', bg: '#ffe2cc', isPassive: false, rarity: 'rare' },
-    { key: 'haste', title: '猫薄荷', sub: '强化宝物', levelBadge: 'NEW!', effect: '全技能冷却缩短 12%', bg: '#dff7dc', isPassive: true, rarity: 'rare' },
-    { key: 'area', title: '蜂蜜罐', sub: '幸运连升！', levelBadge: '+2 暴击!', effect: '技能攻击范围连升两级！', bg: '#fff0c4', isPassive: true, rarity: 'legendary' },
-    { key: 'swift', title: '小跑鞋', sub: '强化宝物', levelBadge: 'Lv.1→2', effect: '移动速度 +10% 暴击+5%', bg: '#d6f4ff', isPassive: true, rarity: 'common' },
-    { key: 'multishot', title: '幸运草', sub: 'Lv.4 → Lv.5', levelBadge: 'MAX Lv.5', effect: '全技能弹幕数量 +1', bg: '#dcf8dd', isPassive: true, rarity: 'epic' },
-    { key: 'magnet', title: '招财铃', sub: '强化宝物', levelBadge: 'Lv.2→3', effect: '经验吸取范围 +35%', bg: '#ece0ff', isPassive: true, rarity: 'rare' }
+    {
+      key: AURORA_FUSIONS.star_rainbow_claw.primaryIcon,
+      title: AURORA_FUSIONS.star_rainbow_claw.name,
+      sub: '双进化极光合体',
+      levelBadge: '🌈 极光合体',
+      effect: AURORA_FUSIONS.star_rainbow_claw.desc,
+      compactEffect: AURORA_FUSIONS.star_rainbow_claw.compactDesc,
+      bg: AURORA_FUSIONS.star_rainbow_claw.badgeBg,
+      isPassive: false,
+      rarity: 'aurora',
+      isEvo: true,
+      isAurora: true
+    },
+    {
+      key: 'cat_claw',
+      title: ACTIVE_SKILLS.cat_claw.evoName,
+      sub: '魔法进化',
+      levelBadge: '★ 魔法进化',
+      effect: ACTIVE_SKILLS.cat_claw.evoDesc,
+      compactEffect: ACTIVE_SKILLS.cat_claw.evoCompactDesc,
+      bg: ACTIVE_SKILLS.cat_claw.badgeBg,
+      isPassive: false,
+      rarity: 'legendary',
+      isEvo: true
+    },
+    {
+      key: 'bear_paw',
+      title: ACTIVE_SKILLS.bear_paw.name,
+      sub: 'Lv.4 → Lv.5',
+      levelBadge: 'MAX Lv.5',
+      effect: ACTIVE_SKILLS.bear_paw.levelDescs[4],
+      compactEffect: ACTIVE_SKILLS.bear_paw.levelCompactDescs[4],
+      bg: ACTIVE_SKILLS.bear_paw.badgeBg,
+      isPassive: false,
+      rarity: 'epic'
+    },
+    {
+      key: 'dog_swirl',
+      title: ACTIVE_SKILLS.dog_swirl.name,
+      sub: 'Lv.1 → Lv.2',
+      levelBadge: 'Lv.1→2',
+      effect: ACTIVE_SKILLS.dog_swirl.levelDescs[1],
+      compactEffect: ACTIVE_SKILLS.dog_swirl.levelCompactDescs[1],
+      bg: ACTIVE_SKILLS.dog_swirl.badgeBg,
+      isPassive: false,
+      rarity: 'common'
+    },
+    {
+      key: 'carrot_split',
+      title: ACTIVE_SKILLS.carrot_split.name,
+      sub: 'Lv.2 → Lv.3',
+      levelBadge: 'Lv.2→3',
+      effect: ACTIVE_SKILLS.carrot_split.levelDescs[2],
+      compactEffect: ACTIVE_SKILLS.carrot_split.levelCompactDescs[2],
+      bg: ACTIVE_SKILLS.carrot_split.badgeBg,
+      isPassive: false,
+      rarity: 'rare'
+    },
+    ...PASSIVE_ORDER.map((pid, idx) => ({
+      key: pid,
+      title: PASSIVES[pid].name,
+      sub: idx === 1 ? '幸运连升！' : '强化宝物',
+      levelBadge: idx === 1 ? 'Lv.1→3 暴击!' : idx === 0 ? 'NEW!' : `Lv.${idx}→${idx + 1}`,
+      effect: idx === 1 ? `连升 2 级！${PASSIVES[pid].desc}（×2）` : PASSIVES[pid].desc,
+      compactEffect: PASSIVES[pid].compactDesc,
+      bg: PASSIVES[pid].badgeBg,
+      isPassive: true,
+      rarity: (idx === 1 ? 'legendary' : idx === 3 ? 'epic' : idx === 0 ? 'rare' : 'common') as RarityTier
+    }))
   ];
 
   function openDemoChest(originalTier: ChestTier, mode: 'normal' | 'upgrade' | 'aurora'): void {
@@ -789,6 +850,7 @@ function initVfxLab(): void {
         subtitle: r.sub,
         levelBadge: r.levelBadge,
         effectText: r.effect,
+        compactEffectText: r.compactEffect,
         badgeBg: r.bg,
         isPassive: r.isPassive,
         isEvo: r.isEvo,

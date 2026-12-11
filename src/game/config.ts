@@ -13,7 +13,15 @@ export const ACTIVE_SKILLS: Record<ActiveSkillId, ActiveSkillDef> = {
     accent: '#ef5b9c',
     badgeBg: '#ffd6e8',
     desc: '朝行进方向挥出粉金三连斜斩，暴击最高但身后易漏怪',
+    evoCompactDesc: '360°星光爪+毛球',
     evoDesc: '360° 九尾星光爪连斩，并炸出弹跳毛线球追击敌人！',
+    levelCompactDescs: [
+      '前方三连斩·高暴击',
+      '伤害+30% 范围扩大',
+      '冷却-15% 暴击提升',
+      '伤害+35% 背后补斩',
+      '大幅扩圈 伤害+40%'
+    ],
     levelDescs: [
       '朝前方挥出粉金三连斩，高暴击开路（身后需留心）',
       '伤害 +30%，斩击范围扩大',
@@ -32,7 +40,15 @@ export const ACTIVE_SKILLS: Record<ActiveSkillId, ActiveSkillDef> = {
     accent: '#e08b14',
     badgeBg: '#ffefc2',
     desc: '精准砸向怪群最密集处，重击退 + 蜂蜜减速控场（冷却偏长）',
+    evoCompactDesc: '双熊拍地+蜂蜜灼烧',
     evoDesc: '超大双连巨熊拍地，留下沸腾蜂蜜沼泽持续灼烧！',
+    levelCompactDescs: [
+      '砸密怪群·击退减速',
+      '范围+25% 伤害+30%',
+      '冷却-15% 减速延长',
+      '多拍 1 只黄金熊掌',
+      '范围+25% 伤害+45%'
+    ],
     levelDescs: [
       '锁定最密集怪群砸下熊掌，大范围重击退与蜂蜜减速',
       '冲击范围 +25%，伤害 +30%',
@@ -51,7 +67,15 @@ export const ACTIVE_SKILLS: Record<ActiveSkillId, ActiveSkillDef> = {
     accent: '#239ec0',
     badgeBg: '#d2f5ff',
     desc: '360° 发光大骨环身护盾，超强击退弹开贴脸小怪（手偏短）',
+    evoCompactDesc: '5彩虹骨+回旋大骨',
     evoDesc: '5 根极速彩虹旋风骨护体，并甩出巨型回旋大骨头！',
+    levelCompactDescs: [
+      '3骨环身·强力击退',
+      '转速加快 伤害+30%',
+      '大骨回旋穿透 +1根',
+      '4骨环身·击退更强',
+      '极速旋风 伤害+45%'
+    ],
     levelDescs: [
       '3 根发光大骨 360° 环绕护体，强力击退贴脸怪',
       '转速更快，碰撞与抛射伤害 +30%',
@@ -70,7 +94,15 @@ export const ACTIVE_SKILLS: Record<ActiveSkillId, ActiveSkillDef> = {
     accent: '#e86825',
     badgeBg: '#ffe2cc',
     desc: '超远优先狙击精英与 Boss，命中智能裂变追击（无击退）',
+    evoCompactDesc: '连珠萝卜+四向裂变',
     evoDesc: '连珠炮般齐射飞天萝卜弹幕，命中后四向智能裂变！',
+    levelCompactDescs: [
+      '双发狙精英·分裂',
+      '齐射3发 伤害+25%',
+      '穿透+1 飞行更迅猛',
+      '齐射4发 裂变大增',
+      '冷却大减 满屏萝卜'
+    ],
     levelDescs: [
       '双发甜橙萝卜远距狙击精英/Boss，命中智能分裂追怪',
       '齐射增至 3 发，单体与裂变伤害 +25%',
@@ -89,6 +121,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
     evoFor: 'cat_claw',
     accent: '#4ea854',
     badgeBg: '#dff7dc',
+    compactDesc: '全技能冷却 -12%',
     desc: '所有主动技能冷却缩短 12%',
     maxLevel: 5
   },
@@ -99,7 +132,8 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
     evoFor: 'bear_paw',
     accent: '#e08b14',
     badgeBg: '#fff0c4',
-    desc: '所有特效攻击范围扩大 15%',
+    compactDesc: '攻击范围 +16%',
+    desc: '所有特效攻击范围扩大 16%',
     maxLevel: 5
   },
   swift: {
@@ -109,6 +143,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
     evoFor: 'dog_swirl',
     accent: '#239ec0',
     badgeBg: '#d6f4ff',
+    compactDesc: '移速+10% 暴击+5%',
     desc: '移动速度 +10%，暴击率 +5%',
     maxLevel: 5
   },
@@ -119,6 +154,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
     evoFor: 'carrot_split',
     accent: '#48ab56',
     badgeBg: '#dcf8dd',
+    compactDesc: '数量+1 伤害+12%',
     desc: '弹幕/斩击数量 +1，整体伤害 +12%',
     maxLevel: 5
   },
@@ -129,6 +165,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
     evoFor: null,
     accent: '#8a5ee6',
     badgeBg: '#ece0ff',
+    compactDesc: '吸取+35% 经验+12%',
     desc: '经验宝石吸取范围 +35%，经验获取 +12%',
     maxLevel: 5
   }
@@ -151,6 +188,7 @@ export const AURORA_FUSIONS: Record<AuroraFusionId, AuroraFusionDef> = {
     primaryIcon: 'cat_claw',
     accent: '#ff4fa3',
     badgeBg: '#ffe2f5',
+    compactDesc: '6极光刃+六向星刃',
     desc: '九尾星光爪 × 彩虹旋风骨极光合体！6 道极光星刃环身疾旋，每次挥爪炸出六向极光回旋星刃！'
   },
   honey_meteor_rain: {
@@ -160,6 +198,7 @@ export const AURORA_FUSIONS: Record<AuroraFusionId, AuroraFusionDef> = {
     primaryIcon: 'bear_paw',
     accent: '#ff8a24',
     badgeBg: '#fff0cc',
+    compactDesc: '熊拍召流星萝卜雨',
     desc: '蜂蜜大地震 × 飞天萝卜雨极光合体！巨熊砸地同步召下极光流星巨萝卜，落地四向爆裂追击！'
   }
 };

@@ -991,16 +991,24 @@
   font-size: 10.5px;
   font-weight: 800;
   color: #7c4b22;
-  line-height: 1.28;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   margin-top: 1px;
 }
 
+/* Full-width cards (1-lane, 3-lane, and 5-lane bottom hero card) wrap cleanly to use 100% of card width — ZERO wasted space or ellipsis! */
+.slot-loot-chip.is-full-card .slot-loot-effect {
+  font-size: 11px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+
 .chest-reels.lanes-1 .slot-loot-effect {
   font-size: 12px;
-  white-space: normal;
 }
 
 .slot-rarity-dot {

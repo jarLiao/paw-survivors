@@ -536,29 +536,10 @@ const mainRoulette = new MultiLaneRoulette();
 function showChestRoulette(payload: ChestOpenPayload): void {
   const { originalTier, finalTier, didUpgrade, rewards } = payload;
   pendingChestRewards = rewards;
-  const count = rewards.length;
   chestModalBox.dataset.tier = finalTier;
 
   chestClaimBtn.classList.add('hidden');
   chestOverlay.classList.remove('hidden');
-
-  const compactPassiveMap: Record<string, string> = {
-    haste: '全技能冷却 -12%',
-    area: '攻击范围 +16%',
-    swift: '移速+10% 暴击+5%',
-    multishot: '数量+1 伤害+12%',
-    magnet: '吸取+35% 经验+12%'
-  };
-
-  const conciseEffect = (r: UpgradeChoice): string => {
-    if (r.isAurora) return '双进化极光终极形态！';
-    if (r.isEvo) return '全屏魔法进化大招！';
-    if (r.kind === 'passive') {
-      return count >= 4 ? compactPassiveMap[r.id] ?? r.description : r.description;
-    }
-    const shortDesc = r.description.length > 15 ? `${r.description.slice(0, 15)}…` : r.description;
-    return count >= 4 ? shortDesc : r.description;
-  };
 
   mainRoulette.start({
     originalTier,
@@ -569,7 +550,8 @@ function showChestRoulette(payload: ChestOpenPayload): void {
       title: r.title,
       subtitle: r.subtitle,
       levelBadge: r.levelBadge ?? r.badgeText,
-      effectText: conciseEffect(r),
+      effectText: r.description,
+      compactEffectText: r.compactDescription ?? r.description,
       badgeBg: r.badgeBg,
       isPassive: r.kind === 'passive',
       isEvo: r.isEvo,

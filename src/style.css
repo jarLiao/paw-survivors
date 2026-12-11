@@ -2506,9 +2506,8 @@ body {
   font-size: 9px;
   font-weight: 800;
   color: #8b4c24;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .guide-auroras {

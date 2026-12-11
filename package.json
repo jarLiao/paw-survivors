@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build",
+    "check:copy": "node scripts/check-copy.mjs",
+    "build": "node scripts/check-copy.mjs && tsc && vite build",
     "preview": "vite preview --host"
   },
   "devDependencies": {

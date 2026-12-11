@@ -10,6 +10,7 @@ export interface AuroraFusionDef {
   primaryIcon: ActiveSkillId;
   accent: string;
   badgeBg: string;
+  compactDesc: string;
   desc: string;
 }
 
@@ -23,7 +24,9 @@ export interface ActiveSkillDef {
   accent: string;
   badgeBg: string;
   desc: string;
+  evoCompactDesc: string;
   evoDesc: string;
+  levelCompactDescs: string[];
   levelDescs: string[];
 }
 
@@ -34,6 +37,7 @@ export interface PassiveDef {
   evoFor: ActiveSkillId | null;
   accent: string;
   badgeBg: string;
+  compactDesc: string;
   desc: string;
   maxLevel: number;
 }
@@ -52,6 +56,8 @@ export interface UpgradeChoice {
   title: string;
   subtitle: string;
   description: string;
+  /** Concise <=10.5 CJK-width effect copy for compact half-width cards (zero ellipsis!) */
+  compactDescription?: string;
   accent: string;
   badgeBg: string;
   badgeText: string;
