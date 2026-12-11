@@ -91,14 +91,6 @@ function tierRibbonTitle(tier: ChestTier): string {
   return '魔法木宝箱 · 幸运转盘';
 }
 
-function rarityTagLabel(r: RouletteRarity): string {
-  if (r === 'aurora') return '究极极光';
-  if (r === 'legendary') return '鎏金传说';
-  if (r === 'epic') return '秘境史诗';
-  if (r === 'rare') return '星辉精良';
-  return '暖木普通';
-}
-
 function getLayoutClass(laneCount: number): string {
   if (laneCount >= 4) return 'lanes-5';
   if (laneCount >= 3) return 'lanes-3';
@@ -454,10 +446,11 @@ export class MultiLaneRoulette {
 
         const strip = colEl.querySelector('.reel-strip') as HTMLElement;
         strip.innerHTML = tiles
-          .map((t) => {
+          .map((t, cellIdx) => {
             const miniBadge = t.levelBadge ? compactCellBadge(t.levelBadge) : '';
+            const winnerCls = cellIdx === targetIdx ? ' is-winner' : '';
             return `
-              <div class="reel-cell cell-${t.rarity}" style="height:${cellH}px">
+              <div class="reel-cell cell-${t.rarity}${winnerCls}" style="height:${cellH}px">
                 <div class="reel-cell-orb ${t.isPassive ? 'is-passive' : ''}">
                   ${renderIcon(t.iconKey, t.title)}
                   ${miniBadge ? `<span class="reel-cell-lv lv-${t.rarity}">${miniBadge}</span>` : ''}
@@ -475,19 +468,22 @@ export class MultiLaneRoulette {
         jewelEl.title = reward.title;
         jewelsRowEl?.appendChild(jewelEl);
 
-        // Bottom staggered loot summary chip revealing exact Level / Tier / Gameplay Effect!
+        // Bottom staggered loot summary chip: warm wooden mystery card while spinning -> pops into full-color prize on lock!
         const lootChip = document.createElement('div');
         lootChip.className = `slot-loot-chip is-pending rarity-${reward.rarity}`;
         lootChip.innerHTML = `
-          <div class="slot-loot-icon rarity-${reward.rarity}">${renderIcon(reward.iconKey, reward.title)}</div>
-          <div class="slot-loot-text">
-            <div class="slot-loot-head">
-              <span class="slot-loot-title">${reward.title}</span>
-              <span class="slot-loot-lv rarity-${reward.rarity}">${reward.levelBadge}</span>
-            </div>
-            <div class="slot-loot-effect">
-              <span class="slot-rarity-dot rarity-${reward.rarity}">${rarityTagLabel(reward.rarity)}</span>
-              ${reward.effectText}
+          <div class="slot-loot-mystery" aria-hidden="true">
+            <span class="slot-mystery-gem">✦</span>
+            <span class="slot-mystery-label">幸运揭晓中...</span>
+          </div>
+          <div class="slot-loot-revealed-body">
+            <div class="slot-loot-icon rarity-${reward.rarity}">${renderIcon(reward.iconKey, reward.title)}</div>
+            <div class="slot-loot-text">
+              <div class="slot-loot-head">
+                <span class="slot-loot-title">${reward.title}</span>
+                <span class="slot-loot-lv rarity-${reward.rarity}">${reward.levelBadge}</span>
+              </div>
+              <div class="slot-loot-effect">${reward.effectText}</div>
             </div>
           </div>
         `;

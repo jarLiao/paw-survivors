@@ -257,8 +257,9 @@
   100% { opacity: 0; transform: scale(1.06); }
 }
 
-.chest-modal-host.is-climax-spotlight .reel-col:not(.climax-spotlight) {
-  filter: brightness(0.56) saturate(0.68);
+/* Keep already-locked columns 100% vibrant (NEVER turn them grey!) — climax lane shines via additive golden glow */
+.chest-modal-host.is-climax-spotlight .reel-col.climax-spotlight {
+  filter: brightness(1.08) saturate(1.12);
 }
 
 /* Pre-Spin Upgrade Banner & Sub-Label */
@@ -542,37 +543,42 @@
   overflow: hidden;
 }
 
-/* Soft cylindrical drum shadow top & bottom */
+/* Light warm wood rim shadow top & bottom (no milky grey veil over drum icons!) */
 .reel-viewport::before,
 .reel-viewport::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
-  height: 26%;
+  height: 16%;
   pointer-events: none;
   z-index: 4;
 }
 
 .reel-viewport::before {
   top: 0;
-  background: linear-gradient(180deg, rgba(102, 62, 24, 0.28) 0%, rgba(255, 250, 232, 0.42) 50%, rgba(255, 250, 232, 0) 100%);
+  background: linear-gradient(180deg, rgba(102, 62, 24, 0.2) 0%, rgba(102, 62, 24, 0) 100%);
 }
 
 .reel-viewport::after {
   bottom: 0;
-  background: linear-gradient(0deg, rgba(102, 62, 24, 0.28) 0%, rgba(255, 250, 232, 0.42) 50%, rgba(255, 250, 232, 0) 100%);
+  background: linear-gradient(0deg, rgba(102, 62, 24, 0.2) 0%, rgba(102, 62, 24, 0) 100%);
 }
 
 /* Climax Spotlight Glow */
 .reel-col.climax-spotlight {
   z-index: 8;
-  background: rgba(255, 240, 185, 0.36);
-  box-shadow: inset 0 0 22px rgba(255, 196, 56, 0.72);
+  background: rgba(255, 240, 175, 0.32);
+  box-shadow: inset 0 0 24px rgba(255, 196, 56, 0.8);
 }
 
 .reel-col.locked {
-  animation: reelColPulse 0.34s cubic-bezier(0.2, 1.4, 0.35, 1);
+  animation: reelColPulse 0.36s cubic-bezier(0.2, 1.4, 0.35, 1);
+}
+
+.reel-col.locked .reel-cell.is-winner .reel-cell-orb {
+  transform: scale(1.08);
+  transition: transform 0.28s cubic-bezier(0.2, 1.6, 0.35, 1);
 }
 
 .reel-col.locked.rarity-aurora {
@@ -725,28 +731,68 @@
 }
 
 .slot-loot-chip {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  min-height: 48px;
   padding: 6px 9px;
   border-radius: 13px;
   background: linear-gradient(180deg, rgba(255, 252, 240, 0.96) 0%, rgba(247, 232, 198, 0.96) 100%);
   border: 2px solid #c99252;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(24, 12, 4, 0.28);
   text-align: left;
-  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.2, 1.4, 0.35, 1);
+  transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.35, 1), border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
+.slot-loot-revealed-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.slot-loot-mystery {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  color: #8c5624;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+}
+
+.slot-mystery-gem {
+  color: #e69d1e;
+  font-size: 13px;
+  animation: jewelBreathe 0.75s ease-in-out infinite alternate;
+}
+
+/* Warm golden wooden mystery slot while spinning (ZERO ugly grey blurred ghost cards!) */
 .slot-loot-chip.is-pending {
-  opacity: 0.24;
-  filter: grayscale(0.85) blur(1.4px);
-  transform: scale(0.96);
+  background: linear-gradient(180deg, rgba(255, 246, 222, 0.72) 0%, rgba(235, 208, 158, 0.72) 100%);
+  border: 1.8px dashed rgba(212, 154, 72, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.65);
+}
+
+.slot-loot-chip.is-pending .slot-loot-revealed-body {
+  display: none;
+}
+
+.slot-loot-chip.is-pending .slot-loot-mystery {
+  display: flex;
 }
 
 .slot-loot-chip.is-revealed {
-  opacity: 1;
-  filter: none;
-  transform: scale(1);
+  animation: lootCardPop 0.32s cubic-bezier(0.2, 1.48, 0.36, 1);
+}
+
+@keyframes lootCardPop {
+  0% { transform: scale(0.86); opacity: 0.4; }
+  65% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 .slot-loot-chip.is-revealed.rarity-rare {

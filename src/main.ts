@@ -556,8 +556,8 @@ function showChestRoulette(payload: ChestOpenPayload): void {
     if (r.kind === 'passive') {
       return count >= 4 ? compactPassiveMap[r.id] ?? r.description : r.description;
     }
-    const shortDesc = r.description.length > 12 ? `${r.description.slice(0, 12)}…` : r.description;
-    return count >= 4 ? shortDesc : `${r.subtitle} · ${shortDesc}`;
+    const shortDesc = r.description.length > 15 ? `${r.description.slice(0, 15)}…` : r.description;
+    return count >= 4 ? shortDesc : r.description;
   };
 
   mainRoulette.start({
