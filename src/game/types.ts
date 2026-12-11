@@ -176,7 +176,7 @@ export interface SparkleParticle {
   color: string;
   life: number;
   maxLife: number;
-  shape: 'star' | 'circle' | 'heart' | 'ring';
+  shape: 'star' | 'circle' | 'heart' | 'ring' | 'puff';
   rotation: number;
   rotSpeed: number;
 }

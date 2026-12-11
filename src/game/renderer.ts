@@ -78,13 +78,13 @@ export class StorybookRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // 7. Off-screen directional pointer bubbles for Magnets & Hearts
-    if (engine.mode === 'playing') {
+    // 7. Off-screen directional pointer bubbles for Elites, Boss, Chests, Magnets & Hearts
+    if (engine.mode === 'playing' && !engine.sandboxMode) {
       this.drawOffscreenItemPointers(ctx, engine, camX, camY, w, h);
     }
 
     // 8. Adorable B+ Paw-Print Virtual Joystick (bottom center or active touch position)
-    if (engine.mode === 'playing') {
+    if (engine.mode === 'playing' && !engine.sandboxMode) {
       this.drawPawJoystick(ctx, engine);
     }
 
@@ -200,52 +200,85 @@ export class StorybookRenderer {
 
     if (b.life > 0) {
       const progress = 1 - b.life / b.maxLife;
-      const alpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
-      const slamScale = progress < 0.15 ? 1.38 - (progress / 0.15) * 0.38 : 1 + progress * 0.08;
+      const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
+      // Overhead falling-slam descent during first 14% of life for heavy impact weight!
+      const dropPhase = Math.min(1, progress / 0.14);
+      const dropOffsetY = (1 - dropPhase * dropPhase) * -86;
+      const impactBounce =
+        progress < 0.14
+          ? 0.85 + dropPhase * 0.22
+          : progress < 0.26
+            ? 1.07 - ((progress - 0.14) / 0.12) * 0.07
+            : 1 + (progress - 0.26) * 0.06;
 
       ctx.globalAlpha = Math.max(0, alpha);
 
-      // Expanding radiant golden shockwave rings
-      const ringR = b.radius * (0.45 + progress * 0.65);
-      const glow = ctx.createRadialGradient(0, 0, ringR * 0.3, 0, 0, ringR);
-      glow.addColorStop(0, 'rgba(255, 240, 140, 0.45)');
-      glow.addColorStop(0.75, 'rgba(255, 200, 60, 0.38)');
-      glow.addColorStop(1, 'rgba(255, 200, 60, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, ringR, ringR * 0.74, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Ground shockwave + radial crack lines appear the moment the paw lands!
+      if (progress >= 0.1) {
+        const landP = Math.min(1, (progress - 0.1) / 0.9);
+        const ringR = b.radius * (0.42 + landP * 0.66);
+        const glow = ctx.createRadialGradient(0, 0, ringR * 0.28, 0, 0, ringR);
+        glow.addColorStop(0, 'rgba(255, 240, 140, 0.5)');
+        glow.addColorStop(0.75, 'rgba(255, 198, 52, 0.42)');
+        glow.addColorStop(1, 'rgba(255, 198, 52, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ringR, ringR * 0.74, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.strokeStyle = '#fff5a8';
-      ctx.lineWidth = 5 * (1 - progress * 0.5);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, ringR, ringR * 0.74, 0, 0, Math.PI * 2);
-      ctx.stroke();
+        // Crisp golden jagged impact cracks radiating out from slam center
+        ctx.save();
+        ctx.strokeStyle = `rgba(181, 99, 18, ${(0.72 * (1 - landP * 0.7)).toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        for (let c = 0; c < 6; c++) {
+          const ca = (c / 6) * Math.PI * 2 + 0.35;
+          const cr1 = b.radius * 0.28;
+          const cr2 = b.radius * (0.58 + landP * 0.24);
+          const midA = ca + (c % 2 === 0 ? 0.14 : -0.14);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ca) * cr1, Math.sin(ca) * cr1 * 0.74);
+          ctx.lineTo(Math.cos(midA) * ((cr1 + cr2) * 0.5), Math.sin(midA) * ((cr1 + cr2) * 0.5) * 0.74);
+          ctx.lineTo(Math.cos(ca) * cr2, Math.sin(ca) * cr2 * 0.74);
+          ctx.stroke();
+        }
+        ctx.restore();
 
-      ctx.strokeStyle = '#ffb82e';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, ringR * 0.82, ringR * 0.61, 0, 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.strokeStyle = '#fff5a8';
+        ctx.lineWidth = 5.2 * (1 - landP * 0.55);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ringR, ringR * 0.74, 0, 0, Math.PI * 2);
+        ctx.stroke();
 
-      // Big adorable glowing Golden Bear Paw Stamp right in the center!
+        ctx.strokeStyle = '#ffb82e';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ringR * 0.82, ringR * 0.61, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Brief ground shadow growing as paw slams down from above
+        ctx.fillStyle = `rgba(60, 42, 16, ${(0.18 + dropPhase * 0.24).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.radius * (0.35 + dropPhase * 0.25), b.radius * (0.24 + dropPhase * 0.18), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Big adorable glowing Golden Bear Paw Stamp descending & slamming down!
       ctx.save();
-      ctx.scale(slamScale, slamScale * 0.84);
+      ctx.translate(0, dropOffsetY);
+      ctx.scale(impactBounce, impactBounce * 0.84);
       const pawUnit = b.radius * 0.38;
 
       ctx.shadowColor = 'rgba(255, 210, 60, 0.9)';
       ctx.shadowBlur = 14;
       ctx.fillStyle = '#ffcb47';
-      ctx.strokeStyle = '#b56312';
+      ctx.strokeStyle = '#994f0c';
       ctx.lineWidth = 3.2;
 
-      // Main bear palm pad
       ctx.beginPath();
       ctx.ellipse(0, pawUnit * 0.38, pawUnit * 0.85, pawUnit * 0.58, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // 4 plump bear toes
       const toes = [
         [-0.86, -0.25, -0.35],
         [-0.3, -0.68, -0.12],
@@ -277,66 +310,88 @@ export class StorybookRenderer {
 
   private drawSingleClawSlash(ctx: CanvasRenderingContext2D, c: ClawSlashVfx): void {
     const progress = 1 - c.life / c.maxLife;
-    const alpha = progress < 0.55 ? 1 : (1 - progress) / 0.45;
-    const sweep = Math.min(1, progress * 2.2);
+    const alpha = progress < 0.52 ? 1 : (1 - progress) / 0.48;
+    const sweep = Math.min(1, progress * 2.5);
+    const tailTrim = Math.max(0, (progress - 0.28) * 1.45);
 
     ctx.save();
     ctx.translate(c.x, c.y);
     ctx.rotate(c.angle);
     ctx.globalAlpha = Math.max(0, alpha);
 
-    // Draw 3 (or 4 Evo) luminous rosy-pink & white curved claw ribbons with cute pink paw pads!
+    // Tapered razor-sharp pink-to-gold crescent claw blades matching icon_s1_cat_slash.webp!
     const count = c.clawCount;
     for (let i = 0; i < count; i++) {
-      const offset = (i - (count - 1) / 2) * (c.isEvo ? 21 : 24);
-      const r = c.radius * (0.82 + (i % 2) * 0.12);
-      const startA = -1.05;
-      const endA = -1.05 + 2.1 * sweep;
+      const offset = (i - (count - 1) / 2) * (c.isEvo ? 19 : 22);
+      const r = c.radius * (0.84 + (i % 2) * 0.11);
+      const startA = -1.12 + tailTrim * 1.1;
+      const endA = -1.12 + 2.24 * sweep;
+      if (endA <= startA + 0.08) continue;
 
-      // Outer magenta-pink glow
-      ctx.strokeStyle = c.isEvo ? 'rgba(255, 86, 178, 0.85)' : 'rgba(255, 110, 175, 0.78)';
-      ctx.lineWidth = c.isEvo ? 16 : 13;
+      const ox = -r * 0.5;
+      const oy = offset * 0.52;
+      const maxThickness = (c.isEvo ? 16 : 13) * (1 - progress * 0.32);
+
+      // Build tapered crescent polygon (sharp needle tail -> lush thick middle -> sharp leading blade tip)
+      const steps = 14;
+      const outerPts: Array<[number, number]> = [];
+      const innerPts: Array<[number, number]> = [];
+      for (let s = 0; s <= steps; s++) {
+        const u = s / steps;
+        const ang = startA + (endA - startA) * u;
+        const wProfile = Math.sin(u * Math.PI) * (0.45 + u * 0.55);
+        const halfW = maxThickness * wProfile * 0.55;
+        outerPts.push([ox + Math.cos(ang) * (r + halfW), oy + Math.sin(ang) * (r + halfW)]);
+        innerPts.push([ox + Math.cos(ang) * (r - halfW), oy + Math.sin(ang) * (r - halfW)]);
+      }
+
+      const traceCrescent = () => {
+        ctx.beginPath();
+        ctx.moveTo(outerPts[0][0], outerPts[0][1]);
+        for (let s = 1; s <= steps; s++) ctx.lineTo(outerPts[s][0], outerPts[s][1]);
+        for (let s = steps; s >= 0; s--) ctx.lineTo(innerPts[s][0], innerPts[s][1]);
+        ctx.closePath();
+      };
+
+      // Radiant pink-gold blade gradient
+      const sx = outerPts[0][0];
+      const sy = outerPts[0][1];
+      const ex = outerPts[steps][0];
+      const ey = outerPts[steps][1];
+      const grad = ctx.createLinearGradient(sx, sy, ex, ey);
+      grad.addColorStop(0, c.isEvo ? 'rgba(255, 72, 165, 0.25)' : 'rgba(255, 92, 168, 0.22)');
+      grad.addColorStop(0.45, c.isEvo ? '#ff5db1' : '#ff77b7');
+      grad.addColorStop(0.82, '#ffe169');
+      grad.addColorStop(1, '#fffef2');
+
+      ctx.shadowColor = c.isEvo ? 'rgba(255, 92, 180, 0.85)' : 'rgba(255, 130, 195, 0.72)';
+      ctx.shadowBlur = 10;
+      traceCrescent();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Subtle warm storybook outline on outer slash edge
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(138, 42, 74, 0.52)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Luminous pure-white razor core highlight along blade spine
+      ctx.strokeStyle = 'rgba(255, 255, 245, 0.92)';
+      ctx.lineWidth = c.isEvo ? 3.2 : 2.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(-r * 0.52, offset * 0.55, r, startA, endA);
+      ctx.arc(ox, oy, r, startA + (endA - startA) * 0.28, endA - 0.04);
       ctx.stroke();
 
-      // Inner bright white-pink core
-      ctx.strokeStyle = '#fff5fb';
-      ctx.lineWidth = c.isEvo ? 6.5 : 5;
-      ctx.beginPath();
-      ctx.arc(-r * 0.52, offset * 0.55, r, startA + 0.12, endA);
-      ctx.stroke();
-
-      // Cute glowing Pink Cat Paw Pad leading the slash arc! (Signature B+ motif!)
-      const tipX = -r * 0.52 + Math.cos(endA) * r;
-      const tipY = offset * 0.55 + Math.sin(endA) * r;
-      ctx.save();
-      ctx.translate(tipX, tipY);
-      ctx.rotate(endA + Math.PI / 2);
-      const ps = (1 - progress * 0.25) * (c.isEvo ? 1.15 : 0.96);
-      ctx.scale(ps, ps);
-
-      ctx.fillStyle = '#ff9ecb';
-      ctx.strokeStyle = '#d64488';
-      ctx.lineWidth = 2;
-      // Paw palm
-      ctx.beginPath();
-      ctx.ellipse(0, 4, 8.5, 6.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // 3 little pink toe beans
-      for (const [bx, by] of [
-        [-7, -4.5],
-        [0, -7.5],
-        [7, -4.5]
-      ]) {
-        ctx.beginPath();
-        ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+      // Twinkling leading star glint at tip of center blade
+      if (i === Math.floor(count / 2)) {
+        const tipX = ox + Math.cos(endA) * r;
+        const tipY = oy + Math.sin(endA) * r;
+        ctx.fillStyle = '#fff9c4';
+        drawStar(ctx, tipX, tipY, 4, (c.isEvo ? 11 : 8.5) * (1 - progress * 0.35), 3.2);
         ctx.fill();
-        ctx.stroke();
       }
-      ctx.restore();
     }
 
     ctx.restore();
@@ -849,7 +904,16 @@ export class StorybookRenderer {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rotation);
 
-      if (p.shape === 'star') {
+      if (p.shape === 'puff') {
+        const expand = 0.72 + (1 - alpha) * 0.75;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = 'rgba(75, 45, 27, 0.22)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * expand, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.shape === 'star') {
         ctx.fillStyle = p.color;
         drawStar(ctx, 0, 0, 4, p.size, p.size * 0.42);
         ctx.fill();

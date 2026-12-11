@@ -1,6 +1,9 @@
 import './art-bible.css';
 import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './game/config';
-import { createStorybookAssets } from './game/storybookArt';
+import { GameEngine } from './game/engine';
+import { StorybookRenderer } from './game/renderer';
+import { createStorybookAssets, loadHandPaintedSprites, SpriteEntry } from './game/storybookArt';
+import { ActiveSkillId, PassiveId } from './game/types';
 import { uiIcon } from './game/uiIcons';
 import { paintedIconHtml } from './game/upgradedSkillIcons';
 import { DOG_DESIGN_OPTIONS, ICON_STYLE_OPTIONS } from './game/iconStyleShowcase';
@@ -406,3 +409,223 @@ DROPS.forEach((d) => {
   card.appendChild(meta);
   dropsGrid.appendChild(card);
 });
+
+// ==================== Live VFX & Animation Showcase Lab ====================
+function initVfxLab(): void {
+  const vfxCanvas = document.getElementById('vfx-canvas') as HTMLCanvasElement | null;
+  if (!vfxCanvas) return;
+  const vfxCtx = vfxCanvas.getContext('2d')!;
+  const nowLabel = document.getElementById('vfx-now-label')!;
+
+  const labAssets = createStorybookAssets();
+  const labRenderer = new StorybookRenderer(labAssets);
+  const labEngine = new GameEngine({
+    onHudUpdate: () => {},
+    onLevelUp: () => {},
+    onChestOpen: () => {},
+    onGameOver: () => {},
+    onToast: () => {}
+  });
+
+  // Override logical viewport slightly for the 9:11 lab window so everything frames nicely
+  (labEngine as unknown as { viewW: number }).viewW = 420;
+  (labEngine as unknown as { viewH: number }).viewH = 510;
+  labEngine.enterVfxSandbox();
+
+  // Preload all 4 hero sprites for live swapping in the VFX Lab!
+  const heroSpriteCache = new Map<string, SpriteEntry>();
+  const heroFiles: Record<string, string> = {
+    cat: './sprites/cat_hero.webp',
+    dog: './sprites/dog_explorer.webp',
+    rabbit: './sprites/rabbit_hero.webp',
+    bear: './sprites/bear_hero.webp'
+  };
+  const heroNames: Record<string, string> = {
+    cat: '橘猫法师',
+    dog: '探险帽小奶狗',
+    rabbit: '元气小兔',
+    bear: '蜂蜜小棕熊'
+  };
+
+  void loadHandPaintedSprites(labAssets).then(() => {
+    heroSpriteCache.set('cat', labAssets.catHero);
+  });
+
+  Object.entries(heroFiles).forEach(([key, url]) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d')!.drawImage(img, 0, 0);
+      const scale = 86 / Math.max(img.naturalWidth, img.naturalHeight);
+      heroSpriteCache.set(key, {
+        canvas: c,
+        w: Math.round(img.naturalWidth * scale),
+        h: Math.round(img.naturalHeight * scale)
+      });
+    };
+    img.src = url;
+  });
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  vfxCanvas.width = Math.round(labEngine.viewW * dpr);
+  vfxCanvas.height = Math.round(labEngine.viewH * dpr);
+  vfxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  let timeScale = 1.0;
+  let currentHero = 'cat';
+
+  // Speed toggle
+  document.querySelectorAll<HTMLButtonElement>('.speed-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      timeScale = Number(btn.dataset.speed ?? '1');
+      document.querySelectorAll('.speed-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  // Hero switcher
+  document.querySelectorAll<HTMLButtonElement>('#lab-hero-btns .lab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const heroKey = btn.dataset.hero ?? 'cat';
+      currentHero = heroKey;
+      const spr = heroSpriteCache.get(heroKey);
+      if (spr) labAssets.catHero = spr;
+      document.querySelectorAll('#lab-hero-btns .lab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      nowLabel.textContent = `当前预览：${heroNames[heroKey]}`;
+    });
+  });
+
+  // Motion state switcher
+  document.querySelectorAll<HTMLButtonElement>('#lab-motion-btns .lab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = (btn.dataset.motion ?? 'idle') as 'idle' | 'run' | 'zoomies';
+      labEngine.sound.unlock();
+      labEngine.setSandboxHeroMotion(m);
+      document.querySelectorAll('#lab-motion-btns .lab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      const mText = m === 'idle' ? '待机呼吸' : m === 'run' ? '草坪奔跑' : '1.72x 疯跑变大';
+      nowLabel.textContent = `当前预览：${heroNames[currentHero]} · ${mText}`;
+    });
+  });
+
+  // Skill & Evolution triggers
+  document.querySelectorAll<HTMLButtonElement>('.lab-btn[data-skill]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sk = btn.dataset.skill as ActiveSkillId;
+      const evo = btn.dataset.evo === '1';
+      labEngine.triggerSandboxSkill(sk, evo);
+      nowLabel.textContent = `点播特效：${evo ? ACTIVE_SKILLS[sk].evoName : ACTIVE_SKILLS[sk].name}`;
+    });
+  });
+
+  // Boss & Reset buttons
+  document.getElementById('lab-boss-btn')?.addEventListener('click', () => {
+    labEngine.triggerSandboxBossSlam();
+    nowLabel.textContent = '点播特效：菇王红圈蓄力重砸 + 紫色孢子弹幕';
+  });
+  document.getElementById('lab-reset-btn')?.addEventListener('click', () => {
+    labEngine.dogOrbit.count = 0;
+    labEngine.respawnSandboxTargets();
+    nowLabel.textContent = `已重置草坪假人 · ${heroNames[currentHero]}`;
+  });
+
+  // Chest Slot-Machine Demo Modal (1 / 3 / 5 draws!)
+  const chestBackdrop = document.getElementById('bible-chest-modal')!;
+  const chestTitle = document.getElementById('bible-chest-title')!;
+  const chestSub = document.getElementById('bible-chest-sub')!;
+  const slotStage = document.getElementById('bible-slot-stage')!;
+  const slotIcon = document.getElementById('bible-slot-icon')!;
+  const slotName = document.getElementById('bible-slot-name')!;
+  const rewardsBox = document.getElementById('bible-chest-rewards')!;
+  const closeBtn = document.getElementById('bible-chest-close')!;
+  let demoSlotTimer: number | null = null;
+
+  const samplePool: Array<{
+    key: ActiveSkillId | PassiveId;
+    title: string;
+    sub: string;
+    bg: string;
+    isPassive: boolean;
+    isEvo?: boolean;
+  }> = [
+    { key: 'cat_claw', title: '九尾星光爪', sub: '超武觉醒', bg: '#ffd6e8', isPassive: false, isEvo: true },
+    { key: 'bear_paw', title: '熊掌拍', sub: 'Lv.2 → Lv.3', bg: '#ffefc2', isPassive: false },
+    { key: 'dog_swirl', title: '旋风骨', sub: 'Lv.1 → Lv.2', bg: '#d2f5ff', isPassive: false },
+    { key: 'carrot_split', title: '飞萝卜', sub: 'Lv.3 → Lv.4', bg: '#ffe2cc', isPassive: false },
+    { key: 'haste', title: '猫薄荷', sub: '冷却缩短 12%', bg: '#dff7dc', isPassive: true },
+    { key: 'area', title: '蜂蜜罐', sub: '攻击范围 +15%', bg: '#fff0c4', isPassive: true },
+    { key: 'swift', title: '小跑鞋', sub: '移速 +10%', bg: '#d6f4ff', isPassive: true },
+    { key: 'multishot', title: '幸运草', sub: '弹幕数量 +1', bg: '#dcf8dd', isPassive: true },
+    { key: 'magnet', title: '招财铃', sub: '吸豆范围 +35%', bg: '#ece0ff', isPassive: true }
+  ];
+
+  function openDemoChest(count: number): void {
+    labEngine.sound.unlock();
+    const picked = [...samplePool].sort(() => Math.random() - 0.5).slice(0, count);
+    chestTitle.textContent = count >= 5 ? '五连超级大奖！！' : count >= 3 ? '三连幸运大奖！' : '魔法木宝箱！';
+    chestSub.textContent = '幸运轮盘加速旋转中...';
+    slotStage.classList.remove('hidden');
+    rewardsBox.classList.add('hidden');
+    closeBtn.classList.add('hidden');
+    chestBackdrop.classList.remove('hidden');
+
+    if (demoSlotTimer !== null) window.clearTimeout(demoSlotTimer);
+    let step = 0;
+    const total = 12;
+    const tick = () => {
+      const cur = step === total - 1 ? picked[0] : samplePool[step % samplePool.length];
+      slotIcon.innerHTML = paintedIconHtml(cur.key, cur.title);
+      slotName.textContent = cur.title;
+      labEngine.sound.playSlotTick(step);
+      step++;
+      if (step < total) {
+        demoSlotTimer = window.setTimeout(tick, Math.round(50 + Math.pow(step / total, 2) * 130));
+      } else {
+        demoSlotTimer = window.setTimeout(() => {
+          labEngine.sound.playChestJackpot();
+          slotStage.classList.add('hidden');
+          chestSub.textContent = `恭喜开出 ${count} 项萌宠祝福！（${count >= 4 ? '双列紧凑一屏全览' : '经典卡片排版'}）`;
+          rewardsBox.classList.toggle('is-grid', count >= 4);
+          rewardsBox.innerHTML = picked
+            .map(
+              (r) => `
+            <div class="b-reward-card ${r.isEvo ? 'is-evo' : ''}">
+              <div class="b-reward-icon ${r.isPassive ? 'is-passive' : ''}" style="background:${r.bg}">
+                ${paintedIconHtml(r.key, r.title)}
+              </div>
+              <div>
+                <div class="b-reward-title">${r.title}</div>
+                <div class="b-reward-sub">${r.sub}</div>
+              </div>
+            </div>
+          `
+            )
+            .join('');
+          rewardsBox.classList.remove('hidden');
+          closeBtn.classList.remove('hidden');
+        }, 220);
+      }
+    };
+    tick();
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.lab-btn-chest').forEach((btn) => {
+    btn.addEventListener('click', () => openDemoChest(Number(btn.dataset.chest ?? '1')));
+  });
+  closeBtn.addEventListener('click', () => chestBackdrop.classList.add('hidden'));
+  chestBackdrop.addEventListener('click', (e) => {
+    if (e.target === chestBackdrop) chestBackdrop.classList.add('hidden');
+  });
+
+  // Live animation loop for the VFX Sandbox Canvas
+  let last = performance.now();
+  function frame(now: number): void {
+    const dt = ((now - last) / 1000) * timeScale;
+    last = now;
+    labEngine.updateSandbox(dt);
+    labRenderer.render(vfxCtx, labEngine);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+initVfxLab();

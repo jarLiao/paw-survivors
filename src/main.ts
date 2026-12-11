@@ -14,6 +14,12 @@ function renderItemIcon(key: UiIconName, alt = ''): string {
   return uiIcon(key);
 }
 
+const IS_DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
+const devDockEl = document.getElementById('dev-dock');
+if (IS_DEV_MODE && devDockEl) {
+  devDockEl.classList.remove('hidden');
+}
+
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 
@@ -434,10 +440,11 @@ function showChestRoulette(rewards: UpgradeChoice[]): void {
         engine.sound.playChestJackpot();
         slotStageEl.classList.add('hidden');
         chestSubEl.textContent = `恭喜开出 ${count} 项萌宠祝福！`;
+        chestRewardsListEl.classList.toggle('is-grid', count >= 4);
         chestRewardsListEl.innerHTML = rewards
           .map(
             (r, idx) => `
-          <div class="chest-reward-item ${r.isEvo ? 'is-evo' : ''}" style="animation-delay:${idx * 0.07}s">
+          <div class="chest-reward-item ${r.isEvo ? 'is-evo' : ''} ${count >= 4 ? 'is-compact' : ''}" style="animation-delay:${idx * 0.07}s">
             <div class="chest-reward-icon ${r.kind === 'passive' ? 'is-passive' : ''}" style="background:${r.badgeBg}">
               ${renderItemIcon(r.iconKey, r.title)}
             </div>
@@ -446,7 +453,7 @@ function showChestRoulette(rewards: UpgradeChoice[]): void {
                 <span class="chest-reward-title">${r.title}</span>
                 <span class="upgrade-pill" style="background:${r.accent}">${r.badgeText}</span>
               </div>
-              <div class="chest-reward-desc">${r.description}</div>
+              <div class="chest-reward-desc">${count >= 4 ? r.subtitle : r.description}</div>
             </div>
           </div>
         `
@@ -536,11 +543,11 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
       togglePauseUI();
     }
-  } else if (e.code === 'KeyL') {
+  } else if (IS_DEV_MODE && e.code === 'KeyL') {
     engine.debugForceLevelUp();
-  } else if (e.code === 'KeyZ') {
+  } else if (IS_DEV_MODE && e.code === 'KeyZ') {
     engine.debugTriggerZoomies();
-  } else if (e.code === 'KeyC') {
+  } else if (IS_DEV_MODE && e.code === 'KeyC') {
     engine.debugOpenChest();
   }
 });

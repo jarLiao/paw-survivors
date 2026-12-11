@@ -32,17 +32,102 @@
       </div>
 
       <nav class="section-nav">
-        <a href="#review-lab">本期选稿对比</a>
-        <a href="#palette">色彩与材质</a>
+        <a href="#vfx-lab">实机动效审查台</a>
         <a href="#heroes">主角全阵容</a>
         <a href="#enemies">怪物与 Boss</a>
-        <a href="#skill-icons">技能图标升级</a>
-        <a href="#drops-ui">掉落物与 UI 规范</a>
+        <a href="#skill-icons">技能与道具定稿</a>
+        <a href="#review-lab">选稿历史对比</a>
+        <a href="#palette">色彩与材质</a>
+        <a href="#drops-ui">掉落物规范</a>
       </nav>
     </header>
 
     <main class="bible-main">
-      <!-- 0. 本期美术选稿评审区（图标 3 风格 + 小奶狗 A/B 直立造型） -->
+      <!-- 0. 实机动效与 VFX 审查台（直接运行游戏真实渲染引擎，支持慢放与一键点播！） -->
+      <section id="vfx-lab" class="bible-section vfx-lab-section">
+        <div class="section-head">
+          <h2>实机动效与技能特效审查台（所见即所得）</h2>
+          <p>直接复用线上游戏真实渲染引擎。点击右侧按钮可随时点播任意技能、觉醒超武、4 位主角待机/疯跑变大、Boss 预警重砸弹幕，以及 1/3/5 连魔法木宝箱老虎机。</p>
+        </div>
+
+        <div class="vfx-lab-layout">
+          <div class="vfx-stage-col">
+            <div class="vfx-canvas-frame">
+              <canvas id="vfx-canvas"></canvas>
+              <div class="vfx-stage-overlay-bar">
+                <span id="vfx-now-label" class="vfx-now-pill">当前预览：橘猫小法师 · 待机</span>
+                <div class="vfx-speed-toggle">
+                  <button class="speed-btn active" data-speed="1">1.0x 正常</button>
+                  <button class="speed-btn" data-speed="0.35">0.35x 慢放审帧</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="vfx-controls-col">
+            <div class="lab-control-group">
+              <div class="lab-group-title">1. 主角模型 & 动作状态</div>
+              <div class="lab-btn-row" id="lab-hero-btns">
+                <button class="lab-btn active" data-hero="cat">橘猫法师</button>
+                <button class="lab-btn" data-hero="dog">探险帽小奶狗</button>
+                <button class="lab-btn" data-hero="rabbit">元气小兔</button>
+                <button class="lab-btn" data-hero="bear">蜂蜜小棕熊</button>
+              </div>
+              <div class="lab-btn-row" id="lab-motion-btns">
+                <button class="lab-btn active" data-motion="idle">待机呼吸</button>
+                <button class="lab-btn" data-motion="run">草坪奔跑</button>
+                <button class="lab-btn lab-btn-fever" data-motion="zoomies">1.72x 疯跑变大</button>
+              </div>
+            </div>
+
+            <div class="lab-control-group">
+              <div class="lab-group-title">2. 四大技能 & 觉醒超武特效点播</div>
+              <div class="lab-btn-grid">
+                <button class="lab-btn" data-skill="cat_claw" data-evo="0">猫爪斩（新月光刃）</button>
+                <button class="lab-btn lab-btn-evo" data-skill="cat_claw" data-evo="1">★ 九尾星光爪</button>
+                <button class="lab-btn" data-skill="bear_paw" data-evo="0">熊掌拍（高空重砸）</button>
+                <button class="lab-btn lab-btn-evo" data-skill="bear_paw" data-evo="1">★ 蜂蜜大地震</button>
+                <button class="lab-btn" data-skill="dog_swirl" data-evo="0">旋风骨（纯骨环绕）</button>
+                <button class="lab-btn lab-btn-evo" data-skill="dog_swirl" data-evo="1">★ 彩虹旋风骨</button>
+                <button class="lab-btn" data-skill="carrot_split" data-evo="0">飞萝卜（分裂弹幕）</button>
+                <button class="lab-btn lab-btn-evo" data-skill="carrot_split" data-evo="1">★ 飞天萝卜雨</button>
+              </div>
+            </div>
+
+            <div class="lab-control-group">
+              <div class="lab-group-title">3. Boss 技能 & 魔法木宝箱老虎机</div>
+              <div class="lab-btn-row">
+                <button class="lab-btn lab-btn-boss" id="lab-boss-btn">召唤菇王 · 红圈重砸孢子</button>
+                <button class="lab-btn" id="lab-reset-btn">重置假人蘑菇</button>
+              </div>
+              <div class="lab-btn-row">
+                <button class="lab-btn lab-btn-chest" data-chest="1">试抽 1 连宝箱</button>
+                <button class="lab-btn lab-btn-chest" data-chest="3">试抽 3 连大奖</button>
+                <button class="lab-btn lab-btn-chest" data-chest="5">试抽 5 连超级大奖</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 美术手册内嵌宝箱老虎机试抽弹窗 -->
+      <div id="bible-chest-modal" class="bible-modal-backdrop hidden">
+        <div class="bible-chest-box">
+          <img src="./sprites/item_chest.webp" alt="魔法木宝箱" class="bible-chest-img" />
+          <h3 id="bible-chest-title">魔法木宝箱！</h3>
+          <p id="bible-chest-sub">幸运轮盘转动中...</p>
+          <div id="bible-slot-stage" class="bible-slot-stage">
+            <div class="bible-slot-window">
+              <div id="bible-slot-icon" class="bible-slot-icon"></div>
+            </div>
+            <div id="bible-slot-name" class="bible-slot-name">正在抽取...</div>
+          </div>
+          <div id="bible-chest-rewards" class="bible-chest-rewards hidden"></div>
+          <button id="bible-chest-close" class="bible-chest-btn hidden">关闭预览</button>
+        </div>
+      </div>
+
+      <!-- 1. 本期美术选稿评审区（存档参考） -->
       <section id="review-lab" class="bible-section review-highlight-section">
         <div class="section-head">
           <h2>本期美术选稿对比（请挑选定稿方向）</h2>

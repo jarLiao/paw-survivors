@@ -460,6 +460,129 @@ export class GameEngine {
     }
   }
 
+  /** Sandbox helper for Art Bible Live VFX Showcase */
+  public sandboxMode = false;
+  private sandboxMotion: 'idle' | 'run' | 'zoomies' = 'idle';
+
+  enterVfxSandbox(): void {
+    this.sandboxMode = true;
+    this.clearPools();
+    this.mode = 'playing';
+    this.player.x = 0;
+    this.player.y = 20;
+    this.player.hp = 6;
+    this.player.maxHp = 6;
+    this.player.level = 5;
+    this.zoomiesTimeLeft = 0;
+    this.heroScale = 1.0;
+    this.dogOrbit.count = 0;
+    this.activeLevels = { cat_claw: 0, bear_paw: 0, dog_swirl: 0, carrot_split: 0 };
+    this.evolvedSkills = { cat_claw: false, bear_paw: false, dog_swirl: false, carrot_split: false };
+    this.respawnSandboxTargets();
+  }
+
+  respawnSandboxTargets(): void {
+    for (const e of this.enemies) e.active = false;
+    this.activeBoss = null;
+    this.bossTelegraph.active = false;
+    const spots: Array<[EnemyKind, number, number]> = [
+      ['mushroom', -120, -90],
+      ['mushroom', 120, -85],
+      ['bunny', -135, 75],
+      ['bunny', 135, 80],
+      ['mushroom', 0, -140],
+      ['mushroom', 95, -135]
+    ];
+    for (const [k, x, y] of spots) {
+      const e = this.spawnEnemyAt(k, x, y, 4);
+      if (e) e.speed = 14;
+    }
+  }
+
+  setSandboxHeroMotion(motion: 'idle' | 'run' | 'zoomies'): void {
+    this.sandboxMotion = motion;
+    if (motion === 'zoomies') {
+      this.zoomiesTimeLeft = 999;
+      this.zoomiesPulseTimer = 0.25;
+      this.sound.playZoomiesStart();
+    } else {
+      this.zoomiesTimeLeft = 0;
+    }
+  }
+
+  triggerSandboxSkill(id: ActiveSkillId, evolved: boolean): void {
+    this.sound.unlock();
+    if (this.countActiveEnemies() < 3) this.respawnSandboxTargets();
+    this.activeLevels[id] = 5;
+    this.evolvedSkills[id] = evolved;
+    if (id === 'cat_claw') {
+      this.castCatClaw(5, evolved);
+    } else if (id === 'bear_paw') {
+      this.castBearPaw(5, evolved);
+    } else if (id === 'carrot_split') {
+      this.castCarrotSplit(5, evolved);
+    } else if (id === 'dog_swirl') {
+      this.dogOrbit.evolved = evolved;
+      this.dogOrbit.count = evolved ? 4 : 3;
+      this.dogOrbit.radius = evolved ? 98 : 82;
+      this.castDogBones(5, evolved);
+    }
+  }
+
+  triggerSandboxBossSlam(): void {
+    this.sound.unlock();
+    for (const e of this.enemies) e.active = false;
+    const boss = this.spawnEnemyAt('boss_shroom', 0, -110, 1);
+    if (boss) {
+      boss.speed = 8;
+      this.activeBoss = boss;
+      this.bossTelegraph.active = true;
+      this.bossTelegraph.x = boss.x;
+      this.bossTelegraph.y = boss.y;
+      this.bossTelegraph.radius = 115;
+      this.bossTelegraph.timer = 0;
+      this.bossTelegraph.duration = 1.15;
+    }
+  }
+
+  updateSandbox(dt: number): void {
+    const safeDt = Math.min(dt, 0.05);
+    this.timeSec += safeDt;
+    if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - safeDt * 28);
+    if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - safeDt * 2.6);
+
+    // Gentle idle/run animation on the spot so hero stays centered in the showcase canvas
+    this.player.x = 0;
+    this.player.y = 24;
+    if (this.sandboxMotion === 'idle') {
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.player.walkPhase += safeDt * 3.2;
+    } else {
+      this.player.vx = 120;
+      this.player.vy = 0;
+      this.player.walkPhase += safeDt * (this.sandboxMotion === 'zoomies' ? 14 : 11);
+    }
+
+    this.updateZoomies(safeDt);
+    this.rebuildSpatialHash();
+    if (this.dogOrbit.count > 0) {
+      this.dogOrbit.angle += (this.dogOrbit.evolved ? 4.8 : 3.2) * safeDt;
+    }
+    this.updateProjectiles(safeDt);
+    this.updateVfx(safeDt);
+    this.updateEnemies(safeDt);
+    this.updateBossBehavior(safeDt);
+    this.updateEnemySpores(safeDt);
+    this.updateParticlesAndTexts(safeDt);
+
+    // Keep player healthy & dummy targets populated in sandbox mode
+    this.player.hp = this.player.maxHp;
+    if (this.sandboxMode && !this.activeBoss && this.countActiveEnemies() < 2) {
+      this.respawnSandboxTargets();
+    }
+  }
+
   /** Debug / showcase helper: trigger an instant level up (key L) */
   debugForceLevelUp(): void {
     if (this.mode !== 'playing') return;
@@ -1131,18 +1254,19 @@ export class GameEngine {
         }
       }
 
-      for (let s = 0; s < 10; s++) {
-        const a = (s / 10) * Math.PI * 2 + Math.random() * 0.3;
-        const spd = 65 + Math.random() * 75;
+      // Golden honey burst droplets & sparkles
+      for (let s = 0; s < 12; s++) {
+        const a = (s / 12) * Math.PI * 2 + Math.random() * 0.3;
+        const spd = 72 + Math.random() * 88;
         this.spawnParticle(
-          tx + Math.cos(a) * radius * 0.35,
-          ty + Math.sin(a) * radius * 0.35,
+          tx + Math.cos(a) * radius * 0.3,
+          ty + Math.sin(a) * radius * 0.28,
           Math.cos(a) * spd,
-          Math.sin(a) * spd,
-          6 + Math.random() * 4,
-          s % 2 === 0 ? '#ffd84d' : '#fff5ad',
-          0.55,
-          'star'
+          Math.sin(a) * spd - 24,
+          s % 3 === 0 ? 7.5 : 5.5 + Math.random() * 3,
+          s % 3 === 0 ? '#ffbb29' : s % 2 === 0 ? '#ffd84d' : '#fff7be',
+          0.56,
+          s % 3 === 0 ? 'circle' : 'star'
         );
       }
     }
@@ -1714,19 +1838,35 @@ export class GameEngine {
     this.kills += 1;
     this.addZoomiesCharge(e.isElite ? 16 : 2.3);
 
-    const burstColor = e.kind === 'bunny' ? '#928de8' : '#ff8a75';
-    for (let i = 0; i < (e.isElite ? 14 : 6); i++) {
+    // Fairy-tale white smoke poof cloud + popping golden stars!
+    const puffCount = e.isElite ? 7 : 4;
+    for (let i = 0; i < puffCount; i++) {
+      const a = (i / puffCount) * Math.PI * 2 + Math.random() * 0.6;
+      const spd = 22 + Math.random() * 34;
+      this.spawnParticle(
+        e.x + (Math.random() - 0.5) * 14,
+        e.y + (Math.random() - 0.5) * 12,
+        Math.cos(a) * spd,
+        Math.sin(a) * spd - 14,
+        (e.isElite ? 16 : 11) + Math.random() * 5,
+        '#fffaf0',
+        0.44,
+        'puff'
+      );
+    }
+    const burstColor = e.kind === 'bunny' ? '#9c97f2' : '#ff8a75';
+    for (let i = 0; i < (e.isElite ? 10 : 5); i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 85;
+      const spd = 55 + Math.random() * 80;
       this.spawnParticle(
         e.x,
         e.y,
         Math.cos(a) * spd,
         Math.sin(a) * spd,
-        5 + Math.random() * 4,
-        i % 2 === 0 ? burstColor : '#fff7cc',
-        0.42,
-        i % 2 === 0 ? 'circle' : 'star'
+        5 + Math.random() * 3.5,
+        i % 2 === 0 ? '#fff28c' : burstColor,
+        0.46,
+        'star'
       );
     }
 

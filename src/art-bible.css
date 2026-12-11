@@ -786,6 +786,324 @@ body[data-stage-bg='parchment'] .drop-stage {
   font-weight: 600;
 }
 
+/* ==================== 0. 实机动效与 VFX 审查台 ==================== */
+.vfx-lab-section {
+  background: linear-gradient(180deg, #fffdf6 0%, #f9ecc9 100%);
+  border-color: #c97728;
+}
+
+.vfx-lab-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .vfx-lab-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vfx-canvas-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 11;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 3.5px solid var(--ink);
+  box-shadow: 0 10px 24px rgba(58, 34, 14, 0.24);
+  background: #8dc658;
+}
+
+#vfx-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vfx-stage-overlay-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.vfx-now-pill {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(255, 250, 236, 0.94);
+  border: 2px solid var(--ink);
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.vfx-speed-toggle {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.speed-btn {
+  padding: 3px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  background: rgba(255, 250, 236, 0.88);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.speed-btn.active {
+  background: #ffe066;
+}
+
+.vfx-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lab-control-group {
+  background: #fffdf8;
+  border: 2.2px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lab-group-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.lab-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.lab-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.lab-btn {
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, #fffaf0 0%, #f3dfb5 100%);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+
+.lab-btn:hover {
+  filter: brightness(1.04);
+}
+
+.lab-btn:active {
+  transform: translateY(2px);
+}
+
+.lab-btn.active {
+  background: linear-gradient(180deg, #ffe77a 0%, #f5b436 100%);
+}
+
+.lab-btn-evo {
+  background: linear-gradient(180deg, #fff4be 0%, #ffd8ee 100%);
+}
+
+.lab-btn-fever {
+  background: linear-gradient(90deg, #ffe17a 0%, #ffc8e8 100%);
+}
+
+.lab-btn-boss {
+  background: linear-gradient(180deg, #ffd6dd 0%, #ff9eb0 100%);
+}
+
+.lab-btn-chest {
+  background: linear-gradient(180deg, #fff1aa 0%, #f5b638 100%);
+}
+
+/* 美术手册宝箱老虎机演示弹窗 */
+.bible-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(34, 48, 20, 0.56);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.bible-modal-backdrop.hidden {
+  display: none;
+}
+
+.bible-chest-box {
+  width: 100%;
+  max-width: 420px;
+  background: linear-gradient(180deg, #fffbe8 0%, #fce5aa 68%, #f2c872 100%);
+  border: 4px solid #d9821e;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 18px 36px rgba(24, 15, 6, 0.45);
+  border-radius: 22px;
+  padding: 18px 16px;
+  text-align: center;
+}
+
+.bible-chest-img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  margin-bottom: 4px;
+}
+
+.bible-chest-box h3 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.bible-chest-box p {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #9e5312;
+  margin-bottom: 12px;
+}
+
+.bible-slot-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fffdf6;
+  border: 2.5px solid var(--ink);
+  margin-bottom: 12px;
+}
+
+.bible-slot-stage.hidden {
+  display: none;
+}
+
+.bible-slot-window {
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  border: 3px solid var(--ink);
+  background: radial-gradient(circle at 40% 35%, #fffef2 0%, #ffe699 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.bible-slot-icon {
+  width: 64px;
+  height: 64px;
+}
+
+.bible-slot-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+.bible-chest-rewards {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.bible-chest-rewards.is-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.bible-chest-rewards.is-grid .b-reward-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.bible-chest-rewards.hidden,
+.bible-chest-btn.hidden {
+  display: none;
+}
+
+.b-reward-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 13px;
+  background: #fffdf7;
+  border: 2.2px solid var(--ink);
+  text-align: left;
+}
+
+.b-reward-card.is-evo {
+  background: linear-gradient(135deg, #fff5b8 0%, #ffe0f0 100%);
+}
+
+.b-reward-icon {
+  width: 38px;
+  height: 38px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.b-reward-icon.is-passive {
+  border-radius: 10px;
+}
+
+.b-reward-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
+.b-reward-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.bible-chest-btn {
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 15px;
+  border: 2.6px solid var(--ink);
+  background: linear-gradient(180deg, #ffce54 0%, #f59824 100%);
+  color: #fffef8;
+  font-family: var(--font-display);
+  font-size: 18px;
+  text-shadow: 0 1.5px 0 var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: pointer;
+}
+
 /* ==================== 0. 本期美术选稿评审区 ==================== */
 .review-highlight-section {
   background: linear-gradient(180deg, #fffdf5 0%, #fff2cf 100%);
