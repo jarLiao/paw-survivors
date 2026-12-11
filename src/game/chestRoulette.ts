@@ -45,7 +45,6 @@ export interface RouletteMountOptions {
   reelsContainer: HTMLElement;
   subLabelEl: HTMLElement;
   critBannerEl: HTMLElement;
-  skipHintEl: HTMLElement;
   chestImgEl?: HTMLImageElement | null;
   ribbonTextEl?: HTMLElement | null;
   onComplete: () => void;
@@ -139,16 +138,12 @@ export class MultiLaneRoulette {
   private timers: number[] = [];
   private activeAnims: Animation[] = [];
   private stage: 'prelude' | 'spinning' | 'flying' | 'done' = 'prelude';
-  private speedMult = 1.0;
-  private skipStage: 0 | 1 = 0;
   private lastClickAudioAt = 0;
 
   private modalBoxEl: HTMLElement | null = null;
   private confettiLayer: HTMLElement | null = null;
   private flashOverlay: HTMLElement | null = null;
   private sunburstLayer: HTMLElement | null = null;
-  private activeTapNodes: HTMLElement[] = [];
-  private tapHandler: ((e: Event) => void) | null = null;
 
   stop(): void {
     if (this.rafId !== null) {
@@ -165,12 +160,6 @@ export class MultiLaneRoulette {
     this.activeAnims = [];
     for (const id of this.timers) window.clearTimeout(id);
     this.timers = [];
-
-    for (const el of this.activeTapNodes) {
-      if (this.tapHandler) el.removeEventListener('click', this.tapHandler);
-    }
-    this.activeTapNodes = [];
-    this.tapHandler = null;
 
     if (this.modalBoxEl) {
       this.modalBoxEl.classList.remove(
@@ -316,8 +305,6 @@ export class MultiLaneRoulette {
   start(opts: RouletteMountOptions): void {
     this.stop();
     this.stage = 'prelude';
-    this.speedMult = 1.0;
-    this.skipStage = 0;
 
     const {
       originalTier,
@@ -328,7 +315,6 @@ export class MultiLaneRoulette {
       reelsContainer,
       subLabelEl,
       critBannerEl,
-      skipHintEl,
       chestImgEl,
       ribbonTextEl,
       onComplete
@@ -343,8 +329,6 @@ export class MultiLaneRoulette {
 
     critBannerEl.classList.add('hidden');
     critBannerEl.textContent = '';
-    skipHintEl.textContent = '轻点机台：2.5× 加速（再点直接全停）';
-    skipHintEl.classList.remove('hidden', 'is-fast');
 
     if (chestImgEl) chestImgEl.src = tierChestSrc(originalTier);
     if (ribbonTextEl) ribbonTextEl.textContent = tierRibbonTitle(originalTier);
@@ -636,7 +620,7 @@ export class MultiLaneRoulette {
       }
     };
 
-    const finishAct2Now = (highestRarity: RouletteRarity, viaSkip: boolean) => {
+    const finishAct2Now = (highestRarity: RouletteRarity) => {
       if (this.stage === 'done') return;
       this.stage = 'done';
       for (const id of this.timers) window.clearTimeout(id);
@@ -649,7 +633,6 @@ export class MultiLaneRoulette {
         }
       }
       this.activeAnims = [];
-      skipHintEl.classList.add('hidden');
       syncMetricsToWindow();
       for (const lane of lanes) {
         const chip = lane.lootChip;
@@ -659,9 +642,8 @@ export class MultiLaneRoulette {
         chip.style.opacity = '';
         chip.style.transform = '';
       }
-      subLabelEl.textContent = viaSkip
-        ? `已解锁全部 ${laneCount} 项魔法收获！`
-        : highestRarity === 'aurora'
+      subLabelEl.textContent =
+        highestRarity === 'aurora'
           ? '究极奇迹！双进化极光合体震撼觉醒！'
           : highestRarity === 'legendary'
             ? `★ 超级好运！斩获传说大奖等 ${laneCount} 项收获！`
@@ -703,7 +685,7 @@ export class MultiLaneRoulette {
       triggerJackpotAtmosphere(highestRarity);
 
       if (instant) {
-        finishAct2Now(highestRarity, true);
+        finishAct2Now(highestRarity);
         return;
       }
 
@@ -741,8 +723,6 @@ export class MultiLaneRoulette {
         }
       }
 
-      skipHintEl.textContent = '轻点立刻展开全部奖励';
-      skipHintEl.classList.remove('is-fast');
       subLabelEl.textContent = '战利品飞出展台中...';
 
       // Launch cards right AFTER the 320ms cabinet glide completes — ZERO competing animations, 100% silky GPU compositor flight!
@@ -806,7 +786,7 @@ export class MultiLaneRoulette {
       });
 
       const doneTimer = window.setTimeout(
-        () => finishAct2Now(highestRarity, false),
+        () => finishAct2Now(highestRarity),
         startDelay + (lanes.length - 1) * stepDelay + flyDuration + 80
       );
       this.timers.push(doneTimer);
@@ -823,17 +803,16 @@ export class MultiLaneRoulette {
       for (const lane of lanes) {
         if (lane.locked) continue;
         allLocked = false;
-        lane.elapsedSec += dt * this.speedMult;
+        lane.elapsedSec += dt;
         const u = Math.min(1, lane.elapsedSec / lane.durationSec);
 
-        const timeLeft = (lane.durationSec - lane.elapsedSec) / this.speedMult;
+        const timeLeft = lane.durationSec - lane.elapsedSec;
         if (
           lane.isClimax &&
           RARITY_RANK[lane.reward.rarity] >= 2 &&
           !lane.spotlightTriggered &&
           timeLeft <= 1.2 &&
-          u > 0.42 &&
-          this.speedMult < 2.0
+          u > 0.42
         ) {
           lane.spotlightTriggered = true;
           lane.colEl.classList.add('climax-spotlight');
@@ -887,31 +866,6 @@ export class MultiLaneRoulette {
 
       this.rafId = requestAnimationFrame(stepFrame);
     };
-
-    const handleTap = () => {
-      if (this.stage === 'done') return;
-      if (this.stage === 'prelude') {
-        enterAct2FlyOut(true);
-        return;
-      }
-      if (this.stage === 'flying') {
-        finishAct2Now(getHighestRarity(), true);
-        return;
-      }
-      if (this.skipStage === 0) {
-        this.skipStage = 1;
-        this.speedMult = 2.6;
-        sound.playReelClick(0.95);
-        skipHintEl.textContent = '已开启 2.5× 极速，再点立刻全停！';
-        skipHintEl.classList.add('is-fast');
-      } else {
-        enterAct2FlyOut(false);
-      }
-    };
-    this.tapHandler = handleTap;
-    this.activeTapNodes = [reelsContainer, skipHintEl];
-    reelsContainer.addEventListener('click', handleTap);
-    skipHintEl.addEventListener('click', handleTap);
 
     spawnAllLanes();
 

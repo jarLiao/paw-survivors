@@ -731,7 +731,6 @@ function initVfxLab(): void {
   const chestSub = document.getElementById('bible-chest-sub')!;
   const critBanner = document.getElementById('bible-crit-banner')!;
   const reelsBox = document.getElementById('bible-chest-reels')!;
-  const skipHint = document.getElementById('bible-skip-hint')!;
   const closeBtn = document.getElementById('bible-chest-close')!;
   const bibleRoulette = new MultiLaneRoulette();
 
@@ -870,7 +869,6 @@ function initVfxLab(): void {
       reelsContainer: reelsBox,
       subLabelEl: chestSub,
       critBannerEl: critBanner,
-      skipHintEl: skipHint,
       chestImgEl: chestImg,
       ribbonTextEl: chestTitle,
       onComplete: () => {

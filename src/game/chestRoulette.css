@@ -209,10 +209,6 @@
   transform: scale(0.96);
 }
 
-.chest-modal-host.is-prelude .chest-skip-hint {
-  opacity: 0.45;
-}
-
 /* Modal Shake & Screen White Flash FX */
 .chest-modal-host.fx-shake-soft {
   animation: modalShakeSoft 0.24s ease-out;
@@ -280,8 +276,7 @@
   animation: rouletteCritPop 0.36s cubic-bezier(0.2, 1.5, 0.35, 1);
 }
 
-.chest-crit-banner.hidden,
-.chest-skip-hint.hidden {
+.chest-crit-banner.hidden {
   display: none !important;
 }
 
@@ -299,7 +294,6 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  cursor: pointer;
   user-select: none;
 }
 
@@ -1044,32 +1038,6 @@
 .slot-rarity-dot.rarity-aurora {
   background: linear-gradient(90deg, rgba(255, 86, 190, 0.22), rgba(40, 214, 255, 0.22));
   color: #96167a;
-}
-
-/* Two-stage anti-misclick skip pill */
-.chest-skip-hint {
-  position: relative;
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 4px auto 2px;
-  padding: 4px 14px;
-  border-radius: 999px;
-  background: rgba(255, 248, 224, 0.94);
-  border: 1.8px solid #c99252;
-  font-size: 11px;
-  font-weight: 900;
-  color: #6b4120;
-  cursor: pointer;
-  box-shadow: 0 3px 8px rgba(24, 12, 4, 0.35);
-  transition: transform 0.12s ease, background 0.15s ease;
-}
-
-.chest-skip-hint.is-fast {
-  background: #ffe996;
-  border-color: #d46a0a;
-  color: #6b2c04;
 }
 
 /* ==================== Confetti Burst Particles Layer ==================== */

@@ -76,7 +76,6 @@ const chestTitleEl = document.getElementById('chest-title')!;
 const chestSubEl = document.getElementById('chest-sub')!;
 const chestCritBannerEl = document.getElementById('chest-crit-banner')!;
 const chestReelsEl = document.getElementById('chest-reels')!;
-const chestSkipHintEl = document.getElementById('chest-skip-hint')!;
 const chestClaimBtn = document.getElementById('chest-claim-btn')!;
 
 // Title & GameOver Records / Evo Codex elements
@@ -359,8 +358,20 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
 
   choices.forEach((choice) => {
     const rarity: RarityTier = choice.rarity ?? (choice.isAurora ? 'aurora' : choice.isEvo ? 'legendary' : 'common');
+    // D.2: Highlight normal active/passive cards that complete a missing half of an un-evolved Evolution pair!
+    let completesEvoPair = false;
+    if (choice.evoHint && (choice.kind === 'active' || choice.kind === 'passive')) {
+      const h = choice.evoHint;
+      if (!engine.evolvedSkills[h.activeId]) {
+        completesEvoPair =
+          choice.kind === 'active'
+            ? engine.activeLevels[h.activeId] === 0 && h.passiveOwned
+            : engine.passiveLevels[h.passiveId] === 0 && h.activeOwned;
+      }
+    }
+
     const btn = document.createElement('button');
-    btn.className = `upgrade-option rarity-${rarity} ${choice.isEvo ? 'evo-option' : ''} ${choice.isAurora ? 'aurora-option' : ''}`;
+    btn.className = `upgrade-option rarity-${rarity} ${choice.isEvo ? 'evo-option' : ''} ${choice.isAurora ? 'aurora-option' : ''} ${completesEvoPair ? 'evo-pair-pulse' : ''}`;
 
     let recipeHtml = '';
     if (choice.evoHint) {
@@ -368,7 +379,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
       const aDef = ACTIVE_SKILLS[h.activeId];
       const pDef = PASSIVES[h.passiveId];
       recipeHtml = `
-        <div class="evo-recipe-strip">
+        <div class="evo-recipe-strip ${completesEvoPair ? 'is-pair-match' : ''}">
           <span class="recipe-chip ${h.activeOwned ? 'owned' : ''}">
             <span class="recipe-chip-icon">${renderItemIcon(h.activeId, aDef.name)}</span>${aDef.shortName}
           </span>
@@ -376,7 +387,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
           <span class="recipe-chip ${h.passiveOwned ? 'owned' : ''}">
             <span class="recipe-chip-icon">${renderItemIcon(h.passiveId, pDef.name)}</span>${pDef.shortName}
           </span>
-          <span class="recipe-result">→ ${h.evoName}</span>
+          <span class="recipe-result">${completesEvoPair ? `<span class="evo-pair-star" aria-hidden="true">${uiIcon('sparkle')}</span>` : ''}→ ${h.evoName}</span>
         </div>
       `;
     }
@@ -564,7 +575,6 @@ function showChestRoulette(payload: ChestOpenPayload): void {
     reelsContainer: chestReelsEl,
     subLabelEl: chestSubEl,
     critBannerEl: chestCritBannerEl,
-    skipHintEl: chestSkipHintEl,
     chestImgEl: chestHeroImgEl,
     ribbonTextEl: chestTitleEl,
     onComplete: () => {
