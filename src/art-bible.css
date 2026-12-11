@@ -944,8 +944,8 @@ body[data-stage-bg='parchment'] .drop-stage {
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: radial-gradient(circle at 50% 40%, rgba(62, 38, 16, 0.72) 0%, rgba(16, 11, 7, 0.86) 100%);
-  backdrop-filter: blur(5px);
+  background: radial-gradient(circle at 50% 40%, rgba(54, 34, 14, 0.82) 0%, rgba(14, 10, 6, 0.92) 100%);
+  backdrop-filter: none;
   display: flex;
   align-items: center;
   justify-content: center;

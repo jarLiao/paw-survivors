@@ -135,7 +135,7 @@ interface PhysicalLane {
 export class MultiLaneRoulette {
   private rafId: number | null = null;
   private timers: number[] = [];
-  private resizeObs: ResizeObserver | null = null;
+  private activeAnims: Animation[] = [];
   private stage: 'prelude' | 'spinning' | 'flying' | 'done' = 'prelude';
   private speedMult = 1.0;
   private skipStage: 0 | 1 = 0;
@@ -153,10 +153,14 @@ export class MultiLaneRoulette {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    if (this.resizeObs) {
-      this.resizeObs.disconnect();
-      this.resizeObs = null;
+    for (const anim of this.activeAnims) {
+      try {
+        anim.cancel();
+      } catch {
+        // ignore
+      }
     }
+    this.activeAnims = [];
     for (const id of this.timers) window.clearTimeout(id);
     this.timers = [];
 
@@ -545,12 +549,6 @@ export class MultiLaneRoulette {
         positionStrip(lane, startIdx, 0, false);
         lanes.push(lane);
       }
-
-      // Live ResizeObserver keeps locked icons mathematically centered at native 1:1 DPI during Act 2 width shrink!
-      if (reelWindowEl && typeof ResizeObserver !== 'undefined') {
-        this.resizeObs = new ResizeObserver(() => syncMetricsToWindow());
-        this.resizeObs.observe(reelWindowEl);
-      }
     };
 
     const lockPhysicalLane = (lane: PhysicalLane, playFx: boolean) => {
@@ -608,7 +606,7 @@ export class MultiLaneRoulette {
         this.triggerWhiteFlash();
         if (chestImgEl) chestImgEl.src = './sprites/chest_gold_open.webp';
         if (ribbonTextEl) ribbonTextEl.textContent = '★ 极光终极合体！ ★';
-        this.burstConfetti(cabinetStageEl ?? reelsContainer, 42, [
+        this.burstConfetti(cabinetStageEl ?? reelsContainer, 24, [
           '#ff5ac8',
           '#ffe659',
           '#4ef0ff',
@@ -623,12 +621,12 @@ export class MultiLaneRoulette {
         if (ribbonTextEl) {
           ribbonTextEl.textContent = ordered.some((r) => r.isEvo) ? '★ 魔法进化降临！ ★' : '★ 幸运大满贯！ ★';
         }
-        this.burstConfetti(cabinetStageEl ?? reelsContainer, 30, ['#ffd642', '#ff74b5', '#fff8c2', '#52e4ff']);
+        this.burstConfetti(cabinetStageEl ?? reelsContainer, 20, ['#ffd642', '#ff74b5', '#fff8c2', '#52e4ff']);
       } else if (highestRarity === 'epic') {
         modalBoxEl.classList.add('is-jackpot-legendary');
         if (chestImgEl && finalTier !== 'wood') chestImgEl.src = './sprites/chest_gold_open.webp';
         if (ribbonTextEl) ribbonTextEl.textContent = '✦ 史诗幸运收获！ ✦';
-        this.burstConfetti(cabinetStageEl ?? reelsContainer, 18, ['#c57aff', '#ffe159', '#ffffff']);
+        this.burstConfetti(cabinetStageEl ?? reelsContainer, 14, ['#c57aff', '#ffe159', '#ffffff']);
       } else {
         if (ribbonTextEl) ribbonTextEl.textContent = '✦ 收获满满！ ✦';
       }
@@ -639,12 +637,23 @@ export class MultiLaneRoulette {
       this.stage = 'done';
       for (const id of this.timers) window.clearTimeout(id);
       this.timers = [];
+      for (const anim of this.activeAnims) {
+        try {
+          anim.finish();
+        } catch {
+          // ignore
+        }
+      }
+      this.activeAnims = [];
       skipHintEl.classList.add('hidden');
       syncMetricsToWindow();
       for (const lane of lanes) {
         const chip = lane.lootChip;
         chip.classList.remove('is-waiting-fly', 'is-flying-in');
         chip.classList.add('is-revealed');
+        chip.style.willChange = 'auto';
+        chip.style.opacity = '';
+        chip.style.transform = '';
       }
       subLabelEl.textContent = viaSkip
         ? `已解锁全部 ${laneCount} 项魔法收获！`
@@ -656,6 +665,12 @@ export class MultiLaneRoulette {
       onComplete();
     };
 
+    /**
+     * Zero-Reflow 120fps Act 2 Transition (CSS FLIP + Batched Web Animations API):
+     * 1. Measure Act-1 cabinet rect -> switch to final Act-2 native layout ONCE (zero per-frame width reflow!)
+     * 2. FLIP-animate cabinet purely via GPU transform (scale + translate) for 320ms, settling at transform:none (100% Retina sharp!)
+     * 3. Batch-measure all source reel -> destination card deltas ONCE -> launch cards via pure GPU WAAPI transform + opacity!
+     */
     const enterAct2FlyOut = (instant: boolean) => {
       if (this.stage === 'flying' || this.stage === 'done') return;
       this.stage = 'flying';
@@ -672,49 +687,113 @@ export class MultiLaneRoulette {
       lanes.forEach((lane) => lockPhysicalLane(lane, false));
 
       const highestRarity = getHighestRarity();
-      triggerJackpotAtmosphere(highestRarity);
 
+      // 1. FLIP First: measure Act-1 cabinet position BEFORE switching to final Act-2 native layout
+      const firstRect = cabinetStageEl?.getBoundingClientRect() ?? null;
+
+      // Apply final Act-2 layout ONCE (single layout pass, ZERO per-frame reflow!)
       summaryShelfEl?.classList.remove('is-hidden-act1');
       modalBoxEl.classList.add('is-reveal-phase');
-      // Re-sync after native width transition starts & settles
-      const syncLate = window.setTimeout(() => syncMetricsToWindow(), 450);
-      this.timers.push(syncLate);
+      syncMetricsToWindow();
+
+      triggerJackpotAtmosphere(highestRarity);
 
       if (instant) {
         finishAct2Now(highestRarity, true);
         return;
       }
 
+      // 2. Batch-measure ALL card flight deltas ONCE while layout is at its exact final Act-2 resting coordinates!
+      const flightDeltas = lanes.map((lane) => {
+        const srcRect = lane.colEl.getBoundingClientRect();
+        const dstRect = lane.lootChip.getBoundingClientRect();
+        return {
+          dx: srcRect.left + srcRect.width / 2 - (dstRect.left + dstRect.width / 2),
+          dy: srcRect.top + srcRect.height / 2 - (dstRect.top + dstRect.height / 2)
+        };
+      });
+
+      // 3. FLIP Last + Invert + Play: silky pure-GPU glide from old big size into exact new crisp resting layout!
+      if (cabinetStageEl && firstRect) {
+        const lastRect = cabinetStageEl.getBoundingClientRect();
+        if (lastRect.width > 10) {
+          const invScale = firstRect.width / lastRect.width;
+          const invDx = firstRect.left + firstRect.width / 2 - (lastRect.left + lastRect.width / 2);
+          const invDy = firstRect.top + firstRect.height / 2 - (lastRect.top + lastRect.height / 2);
+          if (typeof cabinetStageEl.animate === 'function') {
+            const cabAnim = cabinetStageEl.animate(
+              [
+                { transform: `translate3d(${invDx.toFixed(1)}px, ${invDy.toFixed(1)}px, 0) scale(${invScale.toFixed(3)})` },
+                { transform: 'translate3d(0, 0, 0) scale(1)' }
+              ],
+              {
+                duration: 320,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'none'
+              }
+            );
+            this.activeAnims.push(cabAnim);
+          }
+        }
+      }
+
       skipHintEl.textContent = '轻点立刻展开全部奖励';
       skipHintEl.classList.remove('is-fast');
       subLabelEl.textContent = '战利品飞出展台中...';
 
-      const startDelay = 280;
-      const stepDelay = laneCount >= 5 ? 150 : 185;
+      // Launch cards right AFTER the 320ms cabinet glide completes — ZERO competing animations, 100% silky GPU compositor flight!
+      const startDelay = 340;
+      const stepDelay = laneCount >= 5 ? 115 : 145;
+      const flyDuration = 400;
 
       lanes.forEach((lane, seqIdx) => {
         const tId = window.setTimeout(() => {
           if (this.stage !== 'flying') return;
           const chip = lane.lootChip;
-          const srcRect = lane.colEl.getBoundingClientRect();
-          const dstRect = chip.getBoundingClientRect();
-          const dx = srcRect.left + srcRect.width / 2 - (dstRect.left + dstRect.width / 2);
-          const dy = srcRect.top + srcRect.height / 2 - (dstRect.top + dstRect.height / 2);
-          chip.style.setProperty('--fly-dx', `${dx.toFixed(1)}px`);
-          chip.style.setProperty('--fly-dy', `${dy.toFixed(1)}px`);
+          const { dx, dy } = flightDeltas[seqIdx];
 
           chip.classList.remove('is-waiting-fly');
-          chip.classList.add('is-flying-in', 'is-revealed');
+          chip.classList.add('is-revealed');
+          chip.style.willChange = 'transform, opacity';
+
+          if (typeof chip.animate === 'function') {
+            const anim = chip.animate(
+              [
+                {
+                  opacity: 0,
+                  transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.32)`
+                },
+                {
+                  opacity: 1,
+                  transform: `translate3d(${(dx * 0.14).toFixed(1)}px, ${(dy * 0.14 - 6).toFixed(1)}px, 0) scale(1.03)`,
+                  offset: 0.72
+                },
+                {
+                  opacity: 1,
+                  transform: 'translate3d(0, 0, 0) scale(1)'
+                }
+              ],
+              {
+                duration: flyDuration,
+                easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                fill: 'none'
+              }
+            );
+            anim.onfinish = () => {
+              chip.style.willChange = 'auto';
+            };
+            this.activeAnims.push(anim);
+          } else {
+            chip.style.willChange = 'auto';
+          }
 
           const r = lane.reward.rarity;
           if (r === 'aurora') {
             sound.playReelLock(seqIdx, 'aurora');
-            this.triggerModalShake(true);
-            this.burstConfetti(chip, 28, ['#ff5ac8', '#ffe659', '#4ef0ff', '#a87bff', '#6bffb8']);
+            this.burstConfetti(chip, 18, ['#ff5ac8', '#ffe659', '#4ef0ff', '#a87bff', '#6bffb8']);
           } else if (r === 'legendary') {
             sound.playReelLock(seqIdx, 'legendary');
-            this.triggerModalShake(false);
-            this.burstConfetti(chip, 18, ['#ffd642', '#ff78b8', '#fff5b0']);
+            this.burstConfetti(chip, 14, ['#ffd642', '#ff78b8', '#fff5b0']);
           } else {
             sound.playReelClick(0.35 + seqIdx * 0.14);
           }
@@ -724,7 +803,7 @@ export class MultiLaneRoulette {
 
       const doneTimer = window.setTimeout(
         () => finishAct2Now(highestRarity, false),
-        startDelay + lanes.length * stepDelay + 340
+        startDelay + (lanes.length - 1) * stepDelay + flyDuration + 80
       );
       this.timers.push(doneTimer);
     };
