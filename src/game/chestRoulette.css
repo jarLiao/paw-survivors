@@ -302,25 +302,14 @@
   user-select: none;
 }
 
-/* ==================== Option B Physical Cat-Ear Wooden-Gold Cabinet Stage (Two-Act Scaler!) ==================== */
+/* ==================== Option B Physical Cat-Ear Wooden-Gold Cabinet Stage (Native-DPI Layout Resize!) ==================== */
 .slot-cabinet-wrap {
   position: relative;
   display: flex;
   justify-content: center;
   width: 100%;
-  padding-right: 26px; /* Visual balance for the golden pull lever mounted on the right */
+  padding-right: 24px; /* Visual balance for the golden pull lever mounted on the right */
   transition: filter 0.25s ease;
-}
-
-.slot-cabinet-scaler {
-  position: relative;
-  width: 100%;
-  height: var(--stage-h, 372px);
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  overflow: visible;
-  transition: height 0.44s cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 
 .slot-cabinet-stage {
@@ -328,25 +317,16 @@
   width: min(312px, 78vw);
   aspect-ratio: 603 / 720;
   flex-shrink: 0;
-  transform-origin: top center;
-  transition: transform 0.44s cubic-bezier(0.22, 1.12, 0.36, 1);
+  transition: width 0.42s cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 
-/* Act 2: Cabinet gracefully shrinks & glides up so flying loot cards shine in generous lower space! */
-.chest-modal-host.is-reveal-phase .slot-cabinet-scaler {
-  height: calc(var(--stage-h, 372px) * 0.67);
-}
-
+/* Act 2: Native layout width transition (ZERO transform:scale() bitmap blur — 100% Retina sharp!) */
 .chest-modal-host.is-reveal-phase .slot-cabinet-stage {
-  transform: scale(0.67);
-}
-
-.chest-modal-host.is-reveal-phase .chest-reels.lanes-1 .slot-cabinet-scaler {
-  height: calc(var(--stage-h, 372px) * 0.78);
+  width: min(216px, 58vw);
 }
 
 .chest-modal-host.is-reveal-phase .chest-reels.lanes-1 .slot-cabinet-stage {
-  transform: scale(0.78);
+  width: min(244px, 64vw);
 }
 
 /* Exact Hollow Inner Window Coordinates of ui_slot_cabinet.webp (603x720) */
@@ -444,8 +424,8 @@
 }
 
 .tray-jewel {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 2px solid #ffeeb0;
   background: radial-gradient(circle at 35% 32%, #fff8d6 0%, #d4963c 65%, #7c4914 100%);
@@ -453,19 +433,10 @@
   transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.35, 1), background 0.25s ease, box-shadow 0.25s ease;
 }
 
-.tray-jewel.col-center {
-  width: 17px;
-  height: 17px;
-}
-
-.tray-jewel.col-mid {
-  width: 14px;
-  height: 14px;
-}
-
-.tray-jewel.col-edge {
-  width: 12px;
-  height: 12px;
+.chest-modal-host.is-reveal-phase .tray-jewel {
+  width: 11px;
+  height: 11px;
+  border-width: 1.5px;
 }
 
 .tray-jewel.is-spinning {
@@ -514,31 +485,35 @@
   to { filter: hue-rotate(360deg) brightness(1.1); }
 }
 
-/* Shared Luminous Center Payline inside the hollow window */
+/* Payline highlight band sits BEHIND drum icons (z-index: 1) so it NEVER clouds/blurs winning icons! */
 .slot-shared-payline {
   position: absolute;
   left: 0;
   right: 0;
   top: 50%;
-  height: 54px;
+  height: 44%;
   transform: translateY(-50%);
-  border-top: 1.5px dashed rgba(218, 140, 26, 0.62);
-  border-bottom: 1.5px dashed rgba(218, 140, 26, 0.62);
-  background: linear-gradient(90deg, rgba(255, 226, 120, 0.24) 0%, rgba(255, 244, 186, 0.14) 50%, rgba(255, 226, 120, 0.24) 100%);
+  border-top: 1.5px dashed rgba(218, 140, 26, 0.52);
+  border-bottom: 1.5px dashed rgba(218, 140, 26, 0.52);
+  background: linear-gradient(90deg, rgba(255, 232, 138, 0.28) 0%, rgba(255, 248, 206, 0.22) 50%, rgba(255, 232, 138, 0.28) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Crisp left/right golden pointer arrows on the outer window edge ONLY */
+.slot-payline-pointers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 14px;
+  transform: translateY(-50%);
   pointer-events: none;
   z-index: 6;
 }
 
-.chest-reels.lanes-1 .slot-shared-payline {
-  height: 70px;
-}
-
-.chest-reels.lanes-5 .slot-shared-payline {
-  height: 48px;
-}
-
-.slot-shared-payline::before,
-.slot-shared-payline::after {
+.slot-payline-pointers::before,
+.slot-payline-pointers::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -549,18 +524,20 @@
   border-bottom: 6px solid transparent;
 }
 
-.slot-shared-payline::before {
+.slot-payline-pointers::before {
   left: 0;
   border-left: 8px solid #e08114;
 }
 
-.slot-shared-payline::after {
+.slot-payline-pointers::after {
   right: 0;
   border-right: 8px solid #e08114;
 }
 
-/* Side-by-Side Drum Columns with Horizontal Center-Hero Prominence (Middle Big, Sides Smaller!) */
+/* Equal-Width Symmetrical Horizontal Drum Columns (All lanes identical width!) */
 .slot-drum-track {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: stretch;
   width: 100%;
@@ -575,40 +552,6 @@
   display: flex;
   flex-direction: column;
   transition: filter 0.25s ease, background 0.25s ease;
-}
-
-/* 3-Lane Horizontal Center Prominence */
-.chest-reels.lanes-3 .reel-col.col-edge {
-  flex: 0.82 1 0;
-}
-
-.chest-reels.lanes-3 .reel-col.col-center {
-  flex: 1.36 1 0;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 240, 188, 0.14) 0%,
-    rgba(255, 250, 224, 0.42) 50%,
-    rgba(255, 240, 188, 0.14) 100%
-  );
-}
-
-/* 5-Lane Symmetrical Pyramid Prominence (Edge < Mid < BIG CENTER HERO!) */
-.chest-reels.lanes-5 .reel-col.col-edge {
-  flex: 0.78 1 0;
-}
-
-.chest-reels.lanes-5 .reel-col.col-mid {
-  flex: 0.96 1 0;
-}
-
-.chest-reels.lanes-5 .reel-col.col-center {
-  flex: 1.44 1 0;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 240, 188, 0.16) 0%,
-    rgba(255, 250, 224, 0.46) 50%,
-    rgba(255, 240, 188, 0.16) 100%
-  );
 }
 
 .reel-col + .reel-col {
@@ -652,24 +595,46 @@
 }
 
 .reel-col.locked {
-  animation: reelColPulse 0.36s cubic-bezier(0.2, 1.4, 0.35, 1);
+  animation: reelColPulse 0.34s cubic-bezier(0.2, 1.4, 0.35, 1);
 }
 
+/* Crisp 1:1 native-DPI lock pop (settles at exact scale(1) so zero blur!) */
 .reel-col.locked .reel-cell.is-winner .reel-cell-orb {
-  transform: scale(1.08);
-  transition: transform 0.28s cubic-bezier(0.2, 1.6, 0.35, 1);
+  animation: winnerLockPop 0.34s cubic-bezier(0.2, 1.55, 0.35, 1) forwards;
+}
+
+@keyframes winnerLockPop {
+  0% { transform: scale(0.92); }
+  55% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+/* Crisp diagonal glossy sheen flash sweeping across newly locked winning icon! */
+.reel-col.locked .reel-cell.is-winner .reel-cell-orb::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  background: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.88) 48%, transparent 74%);
+  transform: translateX(-140%);
+  animation: winnerSheenSweep 0.56s ease-out 0.04s forwards;
+  pointer-events: none;
+}
+
+@keyframes winnerSheenSweep {
+  0% { transform: translateX(-130%); opacity: 0.95; }
+  100% { transform: translateX(130%); opacity: 0; }
 }
 
 .reel-col.locked.rarity-aurora {
-  background: linear-gradient(180deg, rgba(255, 92, 198, 0.14) 0%, rgba(78, 240, 255, 0.2) 50%, rgba(255, 230, 88, 0.14) 100%);
+  background: linear-gradient(180deg, rgba(255, 92, 198, 0.08) 0%, rgba(78, 240, 255, 0.16) 50%, rgba(255, 230, 88, 0.08) 100%);
 }
 
 @keyframes reelColPulse {
-  0% { background: rgba(255, 242, 172, 0.7); }
+  0% { background: rgba(255, 242, 172, 0.6); }
   100% { background: transparent; }
 }
 
-/* Vertical Moving Tape + True 3D Cylindrical Cells (ZERO overlapping text pills!) */
+/* Vertical Moving Tape + Crisp Equal-Width Native-DPI Icon Cells */
 .reel-strip {
   position: absolute;
   top: 0;
@@ -686,54 +651,45 @@
   width: 100%;
   flex-shrink: 0;
   transform-origin: center center;
-  will-change: transform, opacity;
 }
 
+/* Responsive native sizing inside equal-width columns (scales cleanly with Act 2 width!) */
 .reel-cell-orb {
   position: relative;
-  width: 50px;
-  height: 50px;
-  border-radius: 13px;
+  width: 78%;
+  max-width: 56px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
   padding: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
-  filter: drop-shadow(0 2px 4px rgba(75, 45, 27, 0.22));
+  overflow: hidden;
+}
+
+.reel-cell-orb.is-passive {
+  border-radius: 12px;
 }
 
 .chest-reels.lanes-1 .reel-cell-orb {
   width: 72px;
-  height: 72px;
-  border-radius: 18px;
+  max-width: 72px;
 }
 
-.chest-reels.lanes-3 .reel-col.col-edge .reel-cell-orb {
-  width: 44px;
-  height: 44px;
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-1 .reel-cell-orb {
+  width: 58px;
+  max-width: 58px;
 }
 
-.chest-reels.lanes-3 .reel-col.col-center .reel-cell-orb {
-  width: 60px;
-  height: 60px;
+.chest-reels.lanes-3 .reel-cell-orb {
+  width: 76%;
+  max-width: 58px;
 }
 
-.chest-reels.lanes-5 .reel-col.col-edge .reel-cell-orb {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-}
-
-.chest-reels.lanes-5 .reel-col.col-mid .reel-cell-orb {
-  width: 41px;
-  height: 41px;
-  border-radius: 10px;
-}
-
-.chest-reels.lanes-5 .reel-col.col-center .reel-cell-orb {
-  width: 54px;
-  height: 54px;
-  border-radius: 14px;
+.chest-reels.lanes-5 .reel-cell-orb {
+  width: 86%;
+  max-width: 44px;
 }
 
 .reel-cell-orb img,
@@ -741,31 +697,51 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  display: block;
 }
 
-/* 5-Tier Rarity Glow Halos (ZERO dark black frames!) */
-.reel-cell.cell-common .reel-cell-orb {
-  filter: drop-shadow(0 2px 4px rgba(96, 56, 20, 0.24));
+/* Razor-Sharp Rarity Rim Highlights on Locked Winners (ZERO muddy fog or blurred background!) */
+.reel-col.locked .reel-cell.is-winner.cell-common .reel-cell-orb {
+  box-shadow: 0 0 0 2px #fff8e2, 0 0 0 3.5px #c9863e, 0 3px 8px rgba(72, 38, 12, 0.32);
 }
 
-.reel-cell.cell-rare .reel-cell-orb {
-  background: radial-gradient(circle, rgba(96, 218, 255, 0.34) 0%, rgba(96, 218, 255, 0) 72%);
-  filter: drop-shadow(0 0 6px rgba(56, 202, 255, 0.92));
+.reel-col.locked .reel-cell.is-winner.cell-rare .reel-cell-orb {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #28c2ff, 0 0 12px rgba(40, 194, 255, 0.78);
 }
 
-.reel-cell.cell-epic .reel-cell-orb {
-  background: radial-gradient(circle, rgba(196, 120, 255, 0.42) 0%, rgba(196, 120, 255, 0) 74%);
-  filter: drop-shadow(0 0 8px rgba(176, 86, 255, 0.96));
+.reel-col.locked .reel-cell.is-winner.cell-epic .reel-cell-orb {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #ae5cff, 0 0 14px rgba(174, 92, 255, 0.85);
 }
 
-.reel-cell.cell-legendary .reel-cell-orb {
-  background: radial-gradient(circle, rgba(255, 214, 68, 0.5) 0%, rgba(255, 214, 68, 0) 76%);
-  filter: drop-shadow(0 0 9px rgba(255, 188, 32, 0.98)) drop-shadow(0 0 4px rgba(255, 245, 168, 0.95));
+.reel-col.locked .reel-cell.is-winner.cell-legendary .reel-cell-orb {
+  box-shadow: 0 0 0 2px #fffef0, 0 0 0 4px #ffb81c, 0 0 16px rgba(255, 192, 36, 0.92);
 }
 
-.reel-cell.cell-aurora .reel-cell-orb {
-  background: conic-gradient(from 0deg, rgba(255, 92, 198, 0.65), rgba(255, 232, 92, 0.65), rgba(78, 240, 255, 0.65), rgba(168, 123, 255, 0.65), rgba(255, 92, 198, 0.65));
-  filter: drop-shadow(0 0 11px rgba(84, 236, 255, 0.98)) drop-shadow(0 0 6px rgba(255, 92, 198, 0.95));
+.reel-col.locked .reel-cell.is-winner.cell-aurora .reel-cell-orb {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px #ff5cc6,
+    0 0 16px rgba(64, 232, 255, 0.95);
+}
+
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-5 .reel-col.locked .reel-cell.is-winner .reel-cell-orb {
+  width: 82%;
+}
+
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-5 .reel-col.locked .reel-cell.is-winner.cell-common .reel-cell-orb {
+  box-shadow: 0 0 0 1.5px #fff8e2, 0 0 0 2.8px #c9863e;
+}
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-5 .reel-col.locked .reel-cell.is-winner.cell-rare .reel-cell-orb {
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 3px #28c2ff, 0 0 8px rgba(40, 194, 255, 0.72);
+}
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-5 .reel-col.locked .reel-cell.is-winner.cell-epic .reel-cell-orb {
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 3px #ae5cff, 0 0 9px rgba(174, 92, 255, 0.78);
+}
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-5 .reel-col.locked .reel-cell.is-winner.cell-legendary .reel-cell-orb {
+  box-shadow: 0 0 0 1.5px #fffef0, 0 0 0 3px #ffb81c, 0 0 10px rgba(255, 192, 36, 0.85);
+}
+.chest-modal-host.is-reveal-phase .chest-reels.lanes-5 .reel-col.locked .reel-cell.is-winner.cell-aurora .reel-cell-orb {
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 3px #ff5cc6, 0 0 11px rgba(64, 232, 255, 0.9);
 }
 
 /* Crisp Level / Tier Micro-Pill tucked at bottom of icon */
