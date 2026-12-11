@@ -141,7 +141,6 @@ function initStaticIcons(): void {
 initStaticIcons();
 
 const assets = createStorybookAssets();
-void loadHandPaintedSprites(assets);
 const renderer = new StorybookRenderer(assets);
 
 let toastTimeout: number | null = null;
@@ -662,6 +661,37 @@ muteBtn.addEventListener('click', () => {
   muteBtn.innerHTML = uiIcon(muted ? 'sound_off' : 'sound_on');
 });
 
+const bootCurtainEl = document.getElementById('boot-curtain');
+const bootProgressEl = document.getElementById('boot-progress-fill');
+
+function preloadTitleIcons(): Promise<void> {
+  const urls = [
+    './sprites/icon_s1_cat_slash.webp',
+    './sprites/icon_s1_bear_slam.webp',
+    './sprites/icon_s1_bone_swirl.webp',
+    './sprites/icon_s1_carrot_split.webp'
+  ];
+  return Promise.all(
+    urls.map(
+      (url) =>
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+          img.src = url;
+        })
+    )
+  ).then(() => {});
+}
+
+function waitFontsBounded(maxMs: number): Promise<void> {
+  if (!('fonts' in document) || !document.fonts?.ready) return Promise.resolve();
+  return Promise.race([
+    document.fonts.ready.then(() => {}),
+    new Promise<void>((resolve) => window.setTimeout(resolve, maxMs))
+  ]);
+}
+
 let lastTs = performance.now();
 function loop(now: number): void {
   const dt = (now - lastTs) / 1000;
@@ -670,4 +700,29 @@ function loop(now: number): void {
   renderer.render(ctx, engine);
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+
+// Wait for ALL B+ hand-painted WebP sprites + title icons + fonts (bounded) before painting frame 1!
+async function bootApp(): Promise<void> {
+  if (bootProgressEl) bootProgressEl.style.width = '58%';
+  const spritePromise = Promise.all([loadHandPaintedSprites(assets), preloadTitleIcons()]).then(() => {
+    if (bootProgressEl) bootProgressEl.style.width = '92%';
+  });
+  const hardTimeout = new Promise<void>((resolve) => window.setTimeout(resolve, 3500));
+
+  await Promise.race([Promise.all([spritePromise, waitFontsBounded(650)]), hardTimeout]);
+
+  if (bootProgressEl) bootProgressEl.style.width = '100%';
+  resizeCanvas();
+  // Paint the crisp first frame using 100% loaded B+ gouache sprites before fading out the curtain!
+  engine.update(0);
+  renderer.render(ctx, engine);
+  lastTs = performance.now();
+  requestAnimationFrame(loop);
+
+  if (bootCurtainEl) {
+    bootCurtainEl.classList.add('is-done');
+    window.setTimeout(() => bootCurtainEl.remove(), 340);
+  }
+}
+
+void bootApp();

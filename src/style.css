@@ -1809,6 +1809,55 @@ body {
   color: #9e7f63;
 }
 
+/* ==================== 0. 绘本启动预加载幕布（零旧图闪烁） ==================== */
+.boot-paw-badge {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 6px 10px rgba(48, 78, 22, 0.3));
+  animation: bootPawHop 0.72s ease-in-out infinite alternate;
+}
+
+@keyframes bootPawHop {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(-7px) scale(1.06);
+  }
+}
+
+.boot-loading-pill {
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: #fff9e6;
+  border: 2.4px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.boot-progress-track {
+  width: 150px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(75, 45, 27, 0.28);
+  border: 2px solid var(--ink);
+  overflow: hidden;
+}
+
+.boot-progress-fill {
+  width: 24%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffd84d 0%, #ff8ac0 100%);
+  transition: width 0.22s ease-out;
+}
+
 /* 三档宝箱弹窗差异化边框与标题氛围 */
 .chest-modal[data-tier='silver'] {
   border-color: #36b8e0;

@@ -623,7 +623,7 @@ function initVfxLab(): void {
     bear: '蜂蜜小棕熊'
   };
 
-  void loadHandPaintedSprites(labAssets).then(() => {
+  const spritesReady = loadHandPaintedSprites(labAssets).then(() => {
     heroSpriteCache.set('cat', labAssets.catHero);
   });
 
@@ -818,7 +818,7 @@ function initVfxLab(): void {
     if (e.target === chestBackdrop) closeBibleChest();
   });
 
-  // Live animation loop for the VFX Sandbox Canvas
+  // Wait for hand-painted WebP sprites before starting the VFX Lab canvas loop (zero v1 fallback flash!)
   let last = performance.now();
   function frame(now: number): void {
     const dt = ((now - last) / 1000) * timeScale;
@@ -827,6 +827,12 @@ function initVfxLab(): void {
     labRenderer.render(vfxCtx, labEngine);
     requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+  void Promise.race([
+    spritesReady,
+    new Promise<void>((resolve) => window.setTimeout(resolve, 2500))
+  ]).then(() => {
+    last = performance.now();
+    requestAnimationFrame(frame);
+  });
 }
 initVfxLab();

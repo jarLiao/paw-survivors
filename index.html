@@ -14,11 +14,49 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=ZCOOL+KuaiLe&display=swap"
       rel="stylesheet"
     />
+    <!-- Critical inline styles so the warm meadow loading curtain paints on frame 0 with ZERO FOUC -->
+    <style>
+      html, body { background: #7cb853; }
+      #boot-curtain {
+        position: absolute;
+        inset: 0;
+        z-index: 95;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: radial-gradient(circle at 50% 42%, #b5e17c 0%, #86be52 65%, #6aa13d 100%);
+        transition: opacity 0.3s ease;
+      }
+      #boot-curtain.is-done {
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
   </head>
   <body>
     <div id="app">
       <div class="stage-frame">
         <canvas id="game-canvas"></canvas>
+
+        <!-- 绘本启动预加载幕布：所有 B+ 水粉原画与字体就绪后再平滑淡出，彻底杜绝闪旧图 -->
+        <div id="boot-curtain" aria-live="polite">
+          <div class="boot-paw-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+              <circle cx="32" cy="32" r="29" fill="#FFF8E2" stroke="#4B2D1B" stroke-width="3.5" />
+              <ellipse cx="32" cy="39" rx="11.5" ry="9" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.6" />
+              <circle cx="19" cy="27" r="4.6" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
+              <circle cx="27.5" cy="21" r="4.8" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
+              <circle cx="36.5" cy="21" r="4.8" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
+              <circle cx="45" cy="27" r="4.6" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
+            </svg>
+          </div>
+          <div class="boot-loading-pill">正在铺开阳光草坪…</div>
+          <div class="boot-progress-track">
+            <div id="boot-progress-fill" class="boot-progress-fill"></div>
+          </div>
+        </div>
 
         <!-- 顶部 B+ 暖木雕手绘 HUD -->
         <div id="hud" class="hud hidden">
