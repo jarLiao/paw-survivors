@@ -1398,6 +1398,492 @@ body[data-stage-bg='parchment'] .dog-lineup-stage {
   flex: 1;
 }
 
+/* ==================== Finalized Active Skill Cards (No Old Comparison) ==================== */
+.final-icons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 780px) {
+  .final-icons-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.final-skill-card {
+  background: #fffdf7;
+  border: 2.6px solid var(--ink);
+  border-radius: 18px;
+  padding: 15px 16px;
+  box-shadow: 0 5px 14px rgba(75, 45, 27, 0.09);
+}
+
+.final-skill-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.final-medallion-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.final-medallion-big {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  padding: 5px;
+  box-shadow: 0 6px 14px rgba(75, 45, 27, 0.18);
+  overflow: hidden;
+}
+
+.final-hud-badge-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: #f9ecc9;
+  border: 1.5px solid rgba(75, 45, 27, 0.35);
+}
+
+.hud-mini-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.final-skill-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.final-skill-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.final-skill-name-row h3 {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.shape-tag {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 9px;
+  border: 1.6px solid var(--ink);
+  white-space: nowrap;
+}
+
+.shape-round {
+  background: #ffe1ee;
+  color: #8f1d4e;
+}
+
+.shape-square {
+  background: #dff6ff;
+  color: #125874;
+}
+
+.final-evo-pill {
+  font-size: 12px;
+  font-weight: 900;
+  color: #a85408;
+}
+
+.final-skill-note {
+  font-size: 12.5px;
+  color: #5b3822;
+  font-weight: 600;
+}
+
+.final-recipe-chip {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: #fff6dc;
+  border: 1.4px dashed rgba(182, 113, 54, 0.5);
+}
+
+.passive-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.passive-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.passive-evo-link {
+  font-size: 11px;
+  font-weight: 800;
+  color: #9e5614;
+}
+
+/* ==================== Three-Tier Chest Showcase ==================== */
+.chest-tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 920px) {
+  .chest-tiers-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chest-tier-card {
+  background: #fffdf7;
+  border: 2.8px solid var(--ink);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 7px 18px rgba(75, 45, 27, 0.12);
+}
+
+.chest-tier-card.tier-silver {
+  border-color: #1a6d8f;
+}
+
+.chest-tier-card.tier-gold {
+  border-color: #b85c08;
+  box-shadow: 0 8px 22px rgba(245, 178, 36, 0.28);
+}
+
+.chest-stage {
+  position: relative;
+  height: 190px;
+  border-bottom: 2.4px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+body[data-stage-bg='meadow'] .chest-stage {
+  background-image: var(--meadow-url);
+  background-size: 260px 260px;
+  background-repeat: repeat;
+}
+
+body[data-stage-bg='checker'] .chest-stage {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e7e7e7 25%, transparent 25%),
+    linear-gradient(-45deg, #e7e7e7 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e7e7e7 75%),
+    linear-gradient(-45deg, transparent 75%, #e7e7e7 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+body[data-stage-bg='parchment'] .chest-stage {
+  background: radial-gradient(circle at 50% 45%, #fffdf5 0%, #f1ddb0 100%);
+}
+
+.chest-beam-fx {
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 78px;
+  height: 145px;
+  clip-path: polygon(22% 0%, 78% 0%, 100% 100%, 0% 100%);
+  pointer-events: none;
+}
+
+.tier-stage-wood .chest-beam-fx {
+  width: 64px;
+  height: 112px;
+  background: linear-gradient(180deg, rgba(255, 240, 170, 0) 0%, rgba(248, 188, 72, 0.56) 100%);
+}
+
+.tier-stage-silver .chest-beam-fx {
+  width: 82px;
+  height: 136px;
+  background: linear-gradient(180deg, rgba(220, 248, 255, 0) 0%, rgba(102, 224, 255, 0.68) 100%);
+}
+
+.tier-stage-gold .chest-beam-fx {
+  width: 102px;
+  height: 158px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 134, 198, 0.45) 48%,
+    rgba(255, 220, 62, 0.8) 100%
+  );
+}
+
+.chest-ring-fx {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 108px;
+  height: 44px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.tier-stage-wood .chest-ring-fx {
+  border: 3.2px solid rgba(245, 184, 68, 0.9);
+  background: radial-gradient(ellipse, rgba(255, 224, 120, 0.34), transparent 70%);
+}
+
+.tier-stage-silver .chest-ring-fx {
+  width: 122px;
+  height: 48px;
+  border: 3.4px solid rgba(92, 224, 255, 0.95);
+  box-shadow: inset 0 0 0 4px rgba(236, 252, 255, 0.65);
+  background: radial-gradient(ellipse, rgba(164, 242, 255, 0.48), transparent 72%);
+}
+
+.tier-stage-gold .chest-ring-fx {
+  width: 136px;
+  height: 54px;
+  border: 4px solid rgba(255, 214, 48, 0.98);
+  box-shadow:
+    inset 0 0 0 4px rgba(255, 118, 190, 0.72),
+    0 0 18px rgba(255, 214, 48, 0.68);
+  background: radial-gradient(ellipse, rgba(255, 240, 130, 0.62), rgba(255, 132, 194, 0.22) 60%, transparent 78%);
+}
+
+.chest-stage-img {
+  position: relative;
+  z-index: 2;
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 8px rgba(42, 68, 22, 0.3));
+}
+
+.chest-draw-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  padding: 3px 10px;
+  border-radius: 11px;
+  border: 2px solid var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  background: #fff6dc;
+  color: var(--ink);
+}
+
+.tier-silver .chest-draw-pill {
+  background: #dff8ff;
+  color: #0e5874;
+}
+
+.tier-gold .chest-draw-pill {
+  background: linear-gradient(180deg, #fff099 0%, #ffc940 100%);
+  color: #6b2d04;
+}
+
+.chest-tier-body {
+  padding: 13px 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+}
+
+.chest-spec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #5b3822;
+  font-weight: 600;
+}
+
+.pointer-preview-strip {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: #f9efda;
+  border: 1.8px solid rgba(75, 45, 27, 0.32);
+}
+
+.pointer-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pointer-preview-label {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: var(--ink-soft);
+}
+
+.pointer-preview-text {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pointer-bubble-demo {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2.8px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 10px;
+}
+
+.pointer-bubble-demo img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.pointer-arrow-demo {
+  position: absolute;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 10px solid #f2b346;
+}
+
+/* Lab 3-tier chest buttons & modal accents */
+.lab-btn-chest-wood {
+  background: linear-gradient(180deg, #fff4d6 0%, #f5cc78 100%) !important;
+}
+
+.lab-btn-chest-silver {
+  background: linear-gradient(180deg, #e8faff 0%, #9ce4ff 100%) !important;
+  border-color: #145e7a !important;
+  color: #0e465e !important;
+}
+
+.lab-btn-chest-gold {
+  background: linear-gradient(180deg, #fff3a3 0%, #ffbe2e 100%) !important;
+  border-color: #8f3e07 !important;
+  color: #632702 !important;
+}
+
+.bible-chest-box[data-tier='silver'] {
+  border-color: #36b8e0;
+  box-shadow:
+    0 0 0 3px #125673,
+    0 0 28px rgba(84, 218, 255, 0.5);
+}
+
+.bible-chest-box[data-tier='gold'] {
+  border-color: #f5b31a;
+  background: linear-gradient(180deg, #fffdf0 0%, #fff0bf 100%);
+  box-shadow:
+    0 0 0 3px #8a3d0a,
+    0 0 34px rgba(255, 208, 48, 0.65);
+}
+
+/* ==================== Collapsed History Archive Drawer ==================== */
+.archive-drawer {
+  background: rgba(255, 251, 240, 0.78);
+  border: 2.4px dashed rgba(119, 77, 49, 0.55);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.archive-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 15px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--ink-soft);
+  user-select: none;
+}
+
+.archive-summary::-webkit-details-marker {
+  display: none;
+}
+
+.archive-summary::before {
+  content: '▸';
+  margin-right: 6px;
+  display: inline-block;
+  transition: transform 0.16s ease;
+}
+
+.archive-drawer[open] .archive-summary::before {
+  transform: rotate(90deg);
+}
+
+.archive-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9c724d;
+}
+
+.archive-content {
+  padding: 6px 20px 22px;
+  border-top: 1.8px dashed rgba(119, 77, 49, 0.3);
+}
+
+.legacy-icons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.legacy-icon-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-radius: 14px;
+  background: #fffdf7;
+  border: 2px solid var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
 /* Toast */
 .copy-toast {
   position: fixed;

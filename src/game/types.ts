@@ -122,12 +122,14 @@ export interface BearStampVfx {
   damagePerTick: number;
 }
 
+export type ChestTier = 'wood' | 'silver' | 'gold';
+
 export interface ExpGem {
   active: boolean;
   x: number;
   y: number;
   value: number;
-  tier: 'cyan' | 'gold' | 'pink' | 'magnet' | 'heart' | 'chest';
+  tier: 'cyan' | 'gold' | 'pink' | 'magnet' | 'heart' | 'chest_wood' | 'chest_silver' | 'chest_gold';
   magnetized: boolean;
   bobPhase: number;
 }

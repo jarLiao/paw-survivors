@@ -1701,6 +1701,32 @@ body {
   box-shadow: 0 2px 0 var(--ink);
 }
 
+/* 三档宝箱弹窗差异化边框与标题氛围 */
+.chest-modal[data-tier='silver'] {
+  border-color: #36b8e0;
+  box-shadow:
+    0 0 0 3px #125673,
+    0 0 28px rgba(84, 218, 255, 0.45),
+    0 18px 42px rgba(24, 52, 74, 0.4);
+}
+
+.chest-modal[data-tier='silver'] .chest-hero-img {
+  filter: drop-shadow(0 6px 14px rgba(54, 198, 245, 0.55));
+}
+
+.chest-modal[data-tier='gold'] {
+  border-color: #f5b31a;
+  background: linear-gradient(180deg, #fffdf0 0%, #fff1c2 68%, #f8db8b 100%);
+  box-shadow:
+    0 0 0 3px #8a3d0a,
+    0 0 34px rgba(255, 208, 48, 0.65),
+    0 18px 44px rgba(72, 34, 8, 0.45);
+}
+
+.chest-modal[data-tier='gold'] .chest-hero-img {
+  filter: drop-shadow(0 6px 18px rgba(255, 196, 36, 0.72));
+}
+
 /* 仅在 ?dev=1 下出现的隐蔽开发者工具条 */
 .dev-dock {
   position: fixed;

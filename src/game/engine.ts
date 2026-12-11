@@ -5,6 +5,7 @@ import {
   ActiveSkillId,
   BearStampVfx,
   BossTelegraph,
+  ChestTier,
   ClawSlashVfx,
   Enemy,
   EnemyKind,
@@ -41,7 +42,7 @@ export interface DogOrbitState {
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
   onLevelUp: (choices: UpgradeChoice[], level: number, rerollsLeft: number) => void;
-  onChestOpen: (rewards: UpgradeChoice[]) => void;
+  onChestOpen: (rewards: UpgradeChoice[], tier: ChestTier) => void;
   onGameOver: (victory: boolean, hud: HudSnapshot) => void;
   onToast: (message: string, icon: UiIconName) => void;
 }
@@ -545,6 +546,18 @@ export class GameEngine {
     }
   }
 
+  /** Sandbox helper: showcase all 3 chest tiers (Wood / Silver / Gold) side-by-side on the live lawn! */
+  spawnSandboxChests(): void {
+    this.sound.unlock();
+    for (const g of this.gems) g.active = false;
+    for (const e of this.enemies) e.active = false;
+    this.activeBoss = null;
+    this.bossTelegraph.active = false;
+    this.spawnGem(-116, -68, 0, 'chest_wood');
+    this.spawnGem(0, -108, 0, 'chest_silver');
+    this.spawnGem(116, -68, 0, 'chest_gold');
+  }
+
   updateSandbox(dt: number): void {
     const safeDt = Math.min(dt, 0.05);
     this.timeSec += safeDt;
@@ -568,6 +581,9 @@ export class GameEngine {
     this.rebuildSpatialHash();
     if (this.dogOrbit.count > 0) {
       this.dogOrbit.angle += (this.dogOrbit.evolved ? 4.8 : 3.2) * safeDt;
+    }
+    for (const g of this.gems) {
+      if (g.active) g.bobPhase += safeDt * 4.2;
     }
     this.updateProjectiles(safeDt);
     this.updateVfx(safeDt);
@@ -597,15 +613,29 @@ export class GameEngine {
     this.triggerZoomies();
   }
 
-  /** Debug / showcase helper: open a Magic Chest Slot Machine immediately (key C) */
+  /** Debug / showcase helper: cycle Wood -> Silver -> Gold Magic Chest Slot Machine (key C) */
+  private debugChestCycle = 0;
+
   debugOpenChest(): void {
     if (this.mode !== 'playing') return;
-    this.openMagicChest();
+    const tiers: ChestTier[] = ['wood', 'silver', 'gold'];
+    const tier = tiers[this.debugChestCycle % tiers.length];
+    this.debugChestCycle += 1;
+    this.openMagicChest(tier);
   }
 
-  private openMagicChest(): void {
+  private openMagicChest(tier: ChestTier): void {
     const roll = Math.random();
-    const rewardCount = roll < 0.14 ? 5 : roll < 0.55 ? 3 : 1;
+    const rewardCount =
+      tier === 'gold'
+        ? 5
+        : tier === 'silver'
+          ? roll < 0.14
+            ? 5
+            : 3
+          : roll < 0.16
+            ? 3
+            : 1;
     const rewards: UpgradeChoice[] = [];
 
     // Temporarily clone progression levels to roll cohesive non-overflowing chest rewards
@@ -696,7 +726,7 @@ export class GameEngine {
 
     this.mode = 'chest';
     this.sound.setBgmMode(this.zoomiesTimeLeft > 0, true);
-    this.callbacks.onChestOpen(rewards);
+    this.callbacks.onChestOpen(rewards, tier);
   }
 
   applyChestRewards(rewards: UpgradeChoice[]): void {
@@ -826,6 +856,9 @@ export class GameEngine {
     this.rebuildSpatialHash();
     this.updateSkills(safeDt);
     this.updateDogOrbit(safeDt);
+    for (const g of this.gems) {
+      if (g.active) g.bobPhase += safeDt * 4.2;
+    }
     this.updateProjectiles(safeDt);
     this.updateVfx(safeDt);
     this.updateEnemies(safeDt);
@@ -1871,8 +1904,16 @@ export class GameEngine {
     }
 
     if (e.isElite) {
-      // Crown Elite drops a gleaming Magic Wooden Chest (Slot-Machine Roulette!) + gems!
-      this.spawnGem(e.x, e.y, 0, 'chest');
+      // 3-Tier Magic Chest drop progression: early Wood -> mid Silver -> late/Boss Gold!
+      const chestTier: ExpGem['tier'] =
+        e.isBoss || this.timeSec >= 195
+          ? 'chest_gold'
+          : this.timeSec >= 100
+            ? 'chest_silver'
+            : Math.random() < 0.25
+              ? 'chest_silver'
+              : 'chest_wood';
+      this.spawnGem(e.x, e.y, 0, chestTier);
       if (this.player.hp < this.player.maxHp) {
         this.spawnGem(e.x + 26, e.y - 14, 0, 'heart');
       }
@@ -1880,7 +1921,13 @@ export class GameEngine {
         const a = (i / 6) * Math.PI * 2;
         this.spawnGem(e.x + Math.cos(a) * 32, e.y + Math.sin(a) * 32, 4, i % 2 === 0 ? 'gold' : 'pink');
       }
-      this.callbacks.onToast('皇冠精英掉落了【魔法木宝箱】！快去捡起抽大奖！', 'trophy');
+      const chestLabel =
+        chestTier === 'chest_gold'
+          ? '皇家金宝箱（必出五连超级大奖！）'
+          : chestTier === 'chest_silver'
+            ? '星辉银宝箱（必出三连幸运大奖！）'
+            : '魔法木宝箱';
+      this.callbacks.onToast(`皇冠精英掉落了【${chestLabel}】！快去捡起抽大奖！`, 'trophy');
     } else {
       const tier = e.xpValue >= 4 ? 'pink' : e.xpValue >= 2 ? 'gold' : 'cyan';
       this.spawnGem(e.x, e.y, e.xpValue, tier);
@@ -1918,7 +1965,8 @@ export class GameEngine {
       const dy = this.player.y - g.y;
       const d = Math.hypot(dx, dy) || 1;
 
-      if (d <= pickupR && g.tier !== 'chest') {
+      const isChest = g.tier === 'chest_wood' || g.tier === 'chest_silver' || g.tier === 'chest_gold';
+      if (d <= pickupR && !isChest) {
         g.magnetized = true;
       }
 
@@ -1928,16 +1976,20 @@ export class GameEngine {
         g.y += (dy / d) * pullSpeed * dt;
       }
 
-      if (d <= (g.tier === 'chest' ? 32 : 24)) {
+      if (d <= (isChest ? 34 : 24)) {
         g.active = false;
-        if (g.tier === 'chest') {
-          this.openMagicChest();
+        if (isChest) {
+          const chestTier: ChestTier =
+            g.tier === 'chest_gold' ? 'gold' : g.tier === 'chest_silver' ? 'silver' : 'wood';
+          this.openMagicChest(chestTier);
           return;
         } else if (g.tier === 'magnet') {
           this.sound.playLevelUp(false);
           this.callbacks.onToast('全屏星光磁铁发动！经验宝石统统飞过来啦', 'magnet_event');
           for (const other of this.gems) {
-            if (other.active && other.tier !== 'heart' && other.tier !== 'chest') other.magnetized = true;
+            const otherIsChest =
+              other.tier === 'chest_wood' || other.tier === 'chest_silver' || other.tier === 'chest_gold';
+            if (other.active && other.tier !== 'heart' && !otherIsChest) other.magnetized = true;
           }
         } else if (g.tier === 'heart') {
           this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);

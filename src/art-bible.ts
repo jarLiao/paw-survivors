@@ -3,13 +3,16 @@ import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './ga
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
 import { createStorybookAssets, loadHandPaintedSprites, SpriteEntry } from './game/storybookArt';
-import { ActiveSkillId, PassiveId } from './game/types';
+import { ActiveSkillId, ChestTier, PassiveId } from './game/types';
 import { uiIcon } from './game/uiIcons';
 import { paintedIconHtml } from './game/upgradedSkillIcons';
 import { DOG_DESIGN_OPTIONS, ICON_STYLE_OPTIONS } from './game/iconStyleShowcase';
 
-// Default stage background: sunlit meadow (relative to art-bible.html so it works on both localhost and GitHub Pages subpath!)
-document.documentElement.style.setProperty('--meadow-url', `url("${new URL('./sprites/meadow_tile.webp', window.location.href).href}")`);
+// Default stage background: sunlit meadow (works on both localhost and GitHub Pages subpath!)
+document.documentElement.style.setProperty(
+  '--meadow-url',
+  `url("${new URL('./sprites/meadow_tile.webp', window.location.href).href}")`
+);
 document.body.dataset.stageBg = 'meadow';
 
 // Stage background switcher
@@ -32,118 +35,13 @@ function showCopyToast(text: string): void {
   toastTimer = window.setTimeout(() => copyToast.classList.add('hidden'), 1800);
 }
 
-// 0. Render Interactive A/B/C Art Review Lab
-const iconTrioGrid = document.getElementById('icon-trio-grid')!;
-iconTrioGrid.innerHTML = ICON_STYLE_OPTIONS.map(
-  (opt) => `
-  <article class="trio-card">
-    <div class="trio-top">
-      <span class="trio-title">${opt.name}</span>
-      <span class="trio-tag">${opt.tag}</span>
-    </div>
-    <div class="trio-stage">
-      <div class="trio-pair">
-        <div class="trio-item">
-          <div class="trio-active-big" style="${opt.activeBg ? `background:${opt.activeBg};padding:7px` : ''}">${opt.activeHtml}</div>
-          <span class="trio-caption">猫爪斩（圆形主动）</span>
-        </div>
-        <div class="trio-item">
-          <div class="trio-passive-big" style="${opt.passiveBg ? `background:${opt.passiveBg};padding:7px` : ''}">${opt.passiveHtml}</div>
-          <span class="trio-caption">蜂蜜罐（方形被动）</span>
-        </div>
-      </div>
-      <div class="trio-hud-bar">
-        <span>实战小尺寸预览：</span>
-        <div class="trio-mini-row">
-          <div class="trio-mini-active" style="${opt.activeBg ? `background:${opt.activeBg};padding:4px` : ''}">${opt.activeHtml}</div>
-          <div class="trio-mini-passive" style="${opt.passiveBg ? `background:${opt.passiveBg};padding:3px` : ''}">${opt.passiveHtml}</div>
-        </div>
-      </div>
-    </div>
-    <div class="trio-body">
-      <p>${opt.summary}</p>
-      <div class="trio-pro">${opt.pros}</div>
-    </div>
-  </article>
-`
-).join('');
-
-const dogAbGrid = document.getElementById('dog-ab-grid')!;
-dogAbGrid.innerHTML = DOG_DESIGN_OPTIONS.map(
-  (opt) => `
-  <article class="dog-ab-card">
-    <div class="dog-ab-head">
-      <span class="dog-ab-title">${opt.title}</span>
-      <span class="trio-tag">${opt.tag}</span>
-    </div>
-    <div class="dog-lineup-stage">
-      <div class="lineup-member lineup-ref">
-        <img src="./sprites/cat_hero.webp" alt="橘猫法师" />
-        <span>橘猫法师（定稿）</span>
-      </div>
-      <div class="lineup-member lineup-featured">
-        <img src="${opt.img}" alt="${opt.title}" class="dog-real-hero-img" />
-        <span>${opt.title}</span>
-      </div>
-      <div class="lineup-member lineup-ref">
-        <img src="./sprites/rabbit_hero.webp" alt="元气小兔兔" />
-        <span>元气小兔（定稿）</span>
-      </div>
-    </div>
-    <div class="dog-ab-body">
-      <p><strong>造型元素：</strong>${opt.costume}</p>
-      <p><strong>团队气质：</strong>${opt.vibe}</p>
-      <div class="zoomies-box"><strong>疯跑变身联动：</strong>${opt.zoomiesNote}</div>
-    </div>
-  </article>
-`
-).join('');
-
-// 1. B+ Color Palette Swatches
-const PALETTE = [
-  { name: '暖棕手绘墨线', hex: '#4B2D1B', role: '全局统一角色/UI描边' },
-  { name: '春日阳光草坪', hex: '#8DC658', role: '低噪点水粉草坪基底' },
-  { name: '暖木雕框色', hex: '#B67136', role: '经验条/标题牌/按钮木框' },
-  { name: '绘本羊皮纸', hex: '#FFFBF0', role: '弹窗/计时牌/手账底色' },
-  { name: '橘猫暖柑色', hex: '#F59C42', role: '主角橘猫与温暖高光' },
-  { name: '樱花粉猫爪', hex: '#FF6CA8', role: '猫爪肉垫斩特效主色' },
-  { name: '琥珀蜂蜜金', hex: '#FFB838', role: '黄金熊掌与超武光效' },
-  { name: '天青旋风蓝', hex: '#37B8D8', role: '骨头旋风与钻晶经验豆' },
-  { name: '甜橙胡萝卜', hex: '#FF7D24', role: '分裂胡萝卜弹幕主色' },
-  { name: '樱桃红蘑菇', hex: '#DF3D33', role: '暴躁红蘑菇与 Boss 主色' }
-];
-
-const swatchGrid = document.getElementById('swatch-grid')!;
-swatchGrid.innerHTML = PALETTE.map(
-  (s) => `
-  <button class="swatch-card" data-hex="${s.hex}" title="点击复制 ${s.hex}">
-    <div class="swatch-color" style="background:${s.hex}"></div>
-    <div class="swatch-info">
-      <div class="swatch-name">${s.name}</div>
-      <div class="swatch-hex">${s.hex}</div>
-    </div>
-  </button>
-`
-).join('');
-
-swatchGrid.querySelectorAll<HTMLButtonElement>('.swatch-card').forEach((card) => {
-  card.addEventListener('click', () => {
-    const hex = card.dataset.hex ?? '';
-    void navigator.clipboard?.writeText(hex);
-    showCopyToast(`已复制色值 ${hex}`);
-  });
-});
-
-// 2. Playable Heroes Roster
+// 1. Finalized Playable Heroes Roster (4 upright B+ gouache heroes — no A/B comparison clutter!)
 interface HeroSpec {
   id: string;
   name: string;
   file: string;
-  img?: string;
-  placeholderIcon?: 'bear_paw';
-  altImg?: string;
-  altLabel?: string;
-  status: 'confirmed' | 'review' | 'pending';
+  img: string;
+  status: 'confirmed' | 'review';
   statusText: string;
   starter: string;
   trait: string;
@@ -157,20 +55,18 @@ const HEROES: HeroSpec[] = [
     file: 'cat_hero.webp',
     img: './sprites/cat_hero.webp',
     status: 'confirmed',
-    statusText: '已定稿入游',
+    statusText: '已入游 · 首发主角',
     starter: '猫爪斩',
     trait: '暴击率更高、攻击节奏明快',
-    zoomies: '【九尾星光爪】体型变大 1.8 倍无敌冲撞，每步炸出巨大粉金斜斩波！'
+    zoomies: '【九尾星光爪】体型变大 1.72 倍无敌冲撞，每步炸出巨大粉金新月光刃！'
   },
   {
     id: 'dog',
-    name: '阳光小奶狗',
+    name: '探险帽小奶狗',
     file: 'dog_explorer.webp',
     img: './sprites/dog_explorer.webp',
-    altImg: './sprites/dog_knight.webp',
-    altLabel: '对比备选红披风',
     status: 'confirmed',
-    statusText: '暂定方案 A · 探险小帽',
+    statusText: '已定稿 · 直立二头身',
     starter: '旋风骨',
     trait: '基础移速更快、体力上限更高',
     zoomies: '【彩虹旋风骨】拉下护目镜化身疾风犬，拖着彩虹尾迹把怪群撞飞！'
@@ -191,8 +87,8 @@ const HEROES: HeroSpec[] = [
     name: '蜂蜜小棕熊',
     file: 'bear_hero.webp',
     img: './sprites/bear_hero.webp',
-    status: 'review',
-    statusText: '新定稿 · 直立二头身',
+    status: 'confirmed',
+    statusText: '已定稿 · 直立二头身',
     starter: '熊掌拍',
     trait: '技能范围 +20%、抗击退厚血量',
     zoomies: '【蜂蜜大地震】变身巨型发光小熊原地拍地连震，留下满地金色蜂蜜池！'
@@ -203,24 +99,10 @@ const heroesGrid = document.getElementById('heroes-grid')!;
 HEROES.forEach((h) => {
   const card = document.createElement('article');
   card.className = 'asset-card';
-  const statusClass =
-    h.status === 'confirmed'
-      ? 'status-confirmed'
-      : h.status === 'review'
-        ? 'status-review'
-        : 'status-pending';
-  const stageVisual = h.img
-    ? `<img src="${h.img}" alt="${h.name}" />`
-    : `<div class="pending-art-slot">
-         <div class="pending-emblem">${paintedIconHtml(h.placeholderIcon ?? 'bear_paw', h.name)}</div>
-         <div class="pending-note">待补齐原画</div>
-       </div>`;
-
   card.innerHTML = `
     <div class="sprite-stage">
-      <span class="status-badge ${statusClass}">${h.statusText}</span>
-      ${stageVisual}
-      ${h.altImg ? `<button class="stage-toggle-btn">${h.altLabel}</button>` : ''}
+      <span class="status-badge status-confirmed">${h.statusText}</span>
+      <img src="${h.img}" alt="${h.name}" />
     </div>
     <div class="asset-body">
       <div class="asset-top">
@@ -231,22 +113,10 @@ HEROES.forEach((h) => {
       <div class="zoomies-box"><strong>疯跑时刻：</strong>${h.zoomies}</div>
     </div>
   `;
-
-  if (h.altImg && h.img) {
-    const imgEl = card.querySelector('img')!;
-    const toggleBtn = card.querySelector<HTMLButtonElement>('.stage-toggle-btn')!;
-    let showingAlt = false;
-    toggleBtn.addEventListener('click', () => {
-      showingAlt = !showingAlt;
-      imgEl.src = showingAlt ? h.altImg! : h.img!;
-      toggleBtn.textContent = showingAlt ? '切回小奶狗原态' : h.altLabel!;
-    });
-  }
-
   heroesGrid.appendChild(card);
 });
 
-// 3. Enemies & Bosses (with interactive white hit-flash & jelly squash preview!)
+// 2. Enemies & Bosses (with interactive white hit-flash & jelly squash preview!)
 const ENEMIES = [
   {
     name: '暴躁红点蘑菇',
@@ -264,7 +134,7 @@ const ENEMIES = [
     name: '皇冠暴躁菇王 Boss',
     file: 'boss_shroom.webp',
     img: './sprites/boss_shroom.webp',
-    desc: '小尺寸兼任皇冠精英菇，全尺寸担任 5 分钟终极 Boss！歪戴金冠的鼓脸设计保持童话萌系基调。'
+    desc: '小尺寸兼任皇冠精英菇，全尺寸担任 5 分钟终极 Boss！带红圈蓄力重砸与 10 发紫色孢子环弹幕。'
   }
 ];
 
@@ -297,88 +167,169 @@ ENEMIES.forEach((e) => {
   enemiesGrid.appendChild(card);
 });
 
-// 4. Upgraded Skill Icons Comparison (Old flat v1 SVG vs Final Style 1 B+ Gouache WebP Icons!)
-const SKILL_NEW_ICONS: Record<string, { title: string; evo: string; note: string }> = {
-  cat_claw: {
-    title: '猫爪斩',
-    evo: '大招：九尾星光爪',
-    note: '三道粉金斜劈光刃，彻底告别静态肉垫'
-  },
-  bear_paw: {
-    title: '熊掌拍',
-    evo: '大招：蜂蜜大地震',
-    note: '毛绒大熊拳俯冲重砸 + 裂地金波与蜂蜜水花'
-  },
-  carrot_split: {
-    title: '飞萝卜',
-    evo: '大招：飞天萝卜雨',
-    note: '大萝卜领飞 + 扇形裂变双小萝卜彗星尾'
-  },
-  dog_swirl: {
-    title: '旋风骨',
-    evo: '大招：彩虹旋风骨',
-    note: '纯双骨高速飞旋 + 天青魔法旋风闭环'
-  }
+// 3. Finalized Current Active Skill & Passive Charm Icons (NO old vs new comparison!)
+const ACTIVE_ICON_NOTES: Record<ActiveSkillId, string> = {
+  cat_claw: '三道粉金斜劈新月光刃，高光星芒领航，出招干脆利落',
+  bear_paw: '毛绒大熊掌高空俯冲重砸，落地震出金裂纹与蜂蜜水花',
+  dog_swirl: '纯双骨环绕飞旋 + 天青魔法旋风轨迹，远近攻防一体',
+  carrot_split: '元气胡萝卜直线穿透，命中后扇形裂变出双发迷你小萝卜'
 };
 
-const skillCompareGrid = document.getElementById('skill-compare-grid')!;
+const activeIconsGrid = document.getElementById('active-icons-grid')!;
 ACTIVE_SKILL_ORDER.forEach((id) => {
   const def = ACTIVE_SKILLS[id];
-  const info = SKILL_NEW_ICONS[id];
+  const passiveName = PASSIVES[def.evoPassive].name;
   const card = document.createElement('article');
-  card.className = 'compare-card';
+  card.className = 'final-skill-card';
   card.innerHTML = `
-    <div class="compare-head">
-      <h3>${info.title}</h3>
-      <span class="compare-evo">${info.evo}</span>
-    </div>
-    <div class="compare-visuals">
-      <div class="icon-col">
-        <div class="old-circle" style="background:${def.badgeBg}">${uiIcon(id)}</div>
-        <span class="icon-col-label">旧版扁平</span>
-      </div>
-      <div class="compare-arrow">→</div>
-      <div class="icon-col">
-        <div class="new-circle" style="background:${def.badgeBg}">
-          ${paintedIconHtml(id, info.title)}
+    <div class="final-skill-top">
+      <div class="final-medallion-stage">
+        <div class="final-medallion-big" style="background:${def.badgeBg}">
+          ${paintedIconHtml(id, def.name)}
         </div>
-        <span class="icon-col-label">定稿 · 样式 1</span>
+        <div class="final-hud-badge-pair">
+          <span class="hud-mini-label">实战 42px</span>
+          <div class="mini-hud-medallion" style="background:${def.badgeBg}">
+            ${paintedIconHtml(id, def.name)}
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="hud-preview-strip">
-      <span>42px 实战槽位：${info.note}</span>
-      <div class="mini-hud-medallion" style="background:${def.badgeBg}">
-        ${paintedIconHtml(id, info.title)}
+      <div class="final-skill-info">
+        <div class="final-skill-name-row">
+          <h3>${def.name}</h3>
+          <span class="shape-tag shape-round">圆形主动技</span>
+        </div>
+        <div class="final-evo-pill">★ 觉醒超武：${def.evoName}</div>
+        <p class="final-skill-note">${ACTIVE_ICON_NOTES[id]}</p>
+        <div class="final-recipe-chip">觉醒配方：<b>${def.name} Lv.5</b> + <b>${passiveName}</b></div>
       </div>
     </div>
   `;
-  skillCompareGrid.appendChild(card);
+  activeIconsGrid.appendChild(card);
 });
 
-// Passive props family (all 5 real Style 1 B+ Gouache WebP icons inside rounded-square charm frames!)
 const passiveGrid = document.getElementById('passive-grid')!;
 passiveGrid.innerHTML = PASSIVE_ORDER.map((pid) => {
   const p = PASSIVES[pid];
+  const evoSkill = p.evoFor ? ACTIVE_SKILLS[p.evoFor].name : '通用属性强化';
   return `
     <div class="passive-card">
       <div class="passive-icon-wrap" style="background:${p.badgeBg}">${paintedIconHtml(pid, p.name)}</div>
-      <div>
-        <div class="passive-title">${p.name}</div>
+      <div class="passive-meta">
+        <div class="passive-title-row">
+          <span class="passive-title">${p.name}</span>
+          <span class="shape-tag shape-square">方形被动</span>
+        </div>
         <div class="passive-desc">${p.desc}</div>
+        <div class="passive-evo-link">联动：${evoSkill}</div>
       </div>
     </div>
   `;
 }).join('');
 
-// 5. Ground Drops Specimen (renders real procedural high-visibility sprites from storybookArt.ts!)
+// 4. Three-Tier Magic Chests (Wood / Silver / Gold) + Ground Drops Specimen
+interface ChestSpec {
+  tier: ChestTier;
+  name: string;
+  file: string;
+  img: string;
+  drawLabel: string;
+  dropRule: string;
+  auraSpec: string;
+  pointerSpec: string;
+  pointerBg: string;
+  pointerBorder: string;
+  pointerArrow: string;
+  pointerHalo?: string;
+}
+
+const CHEST_SPECS: ChestSpec[] = [
+  {
+    tier: 'wood',
+    name: '魔法木宝箱',
+    file: 'chest_wood.webp',
+    img: './sprites/chest_wood.webp',
+    drawLabel: '1 连抽（小概率暴击 3 连）',
+    dropRule: '开局 ~ 01:40 皇冠精英掉落',
+    auraSpec: '暖琥珀单层脉冲环 + 柔和暖金短光柱（74px）',
+    pointerSpec: '暖橡木奶油气泡 + 琥珀箭头',
+    pointerBg: '#fff5dc',
+    pointerBorder: '#7a451a',
+    pointerArrow: '#f2b346'
+  },
+  {
+    tier: 'silver',
+    name: '星辉银宝箱',
+    file: 'chest_silver.webp',
+    img: './sprites/chest_silver.webp',
+    drawLabel: '保底 3 连大奖（可暴击 5 连）',
+    dropRule: '01:40 ~ 03:15 中期精英掉落',
+    auraSpec: '冰蓝星辉双层脉冲环 + 银蓝光柱（102px）+ 3 颗升空星芒',
+    pointerSpec: '冰晶星辉气泡 + 天青外光环 + 亮蓝箭头',
+    pointerBg: '#e8faff',
+    pointerBorder: '#116a8a',
+    pointerArrow: '#4ad8ff',
+    pointerHalo: 'rgba(90, 224, 255, 0.78)'
+  },
+  {
+    tier: 'gold',
+    name: '皇家金宝箱',
+    file: 'chest_gold.webp',
+    img: './sprites/chest_gold.webp',
+    drawLabel: '必出 5 连超级大奖！',
+    dropRule: '03:15 后高阶精英 & 菇王 Boss 掉落',
+    auraSpec: '金粉虹彩双脉冲环 + 通天金虹光柱（132px）+ 5 颗彩金星芒',
+    pointerSpec: '鎏金太阳气泡 + 樱粉呼吸外光环 + 皇冠金箭头',
+    pointerBg: '#fff3b8',
+    pointerBorder: '#c25906',
+    pointerArrow: '#ffd026',
+    pointerHalo: 'rgba(255, 118, 190, 0.85)'
+  }
+];
+
+const chestTiersGrid = document.getElementById('chest-tiers-grid')!;
+chestTiersGrid.innerHTML = CHEST_SPECS.map(
+  (c) => `
+  <article class="chest-tier-card tier-${c.tier}">
+    <div class="chest-stage tier-stage-${c.tier}">
+      <div class="chest-beam-fx"></div>
+      <div class="chest-ring-fx"></div>
+      <img src="${c.img}" alt="${c.name}" class="chest-stage-img" />
+      <span class="chest-draw-pill">${c.drawLabel}</span>
+    </div>
+    <div class="chest-tier-body">
+      <div class="asset-top">
+        <span class="asset-name">${c.name}</span>
+        <span class="asset-file">${c.file}</span>
+      </div>
+      <div class="chest-spec-list">
+        <div><strong>掉落时机：</strong>${c.dropRule}</div>
+        <div><strong>落地光芒：</strong>${c.auraSpec}</div>
+      </div>
+      <div class="pointer-preview-strip">
+        <div class="pointer-preview-meta">
+          <span class="pointer-preview-label">离屏方向指引样式</span>
+          <span class="pointer-preview-text">${c.pointerSpec}</span>
+        </div>
+        <div class="pointer-bubble-demo" style="background:${c.pointerBg};border-color:${c.pointerBorder};${
+          c.pointerHalo ? `box-shadow: 0 0 0 3.5px ${c.pointerHalo};` : ''
+        }">
+          <img src="${c.img}" alt="${c.name}指引" />
+          <span class="pointer-arrow-demo" style="border-left-color:${c.pointerArrow}"></span>
+        </div>
+      </div>
+    </div>
+  </article>
+`
+).join('');
+
 const artAssets = createStorybookAssets();
 const DROPS = [
   { name: '天青经验钻', desc: '基础小怪掉落，粗白贴纸外边 + 青蓝光晕', sprite: artAssets.gemCyan },
   { name: '金星经验豆', desc: '高速毛球兔掉落，双倍经验 + 暖金星芒', sprite: artAssets.gemGold },
   { name: '粉晶大宝石', desc: '精英与高阶怪掉落，四倍经验 + 樱粉晶芒', sprite: artAssets.gemPink },
   { name: '全屏星光磁铁', desc: '奶油圆章 + 垂直青光柱 + 离屏方向气泡', sprite: artAssets.itemMagnet },
-  { name: '草坪回血红心', desc: '奶油圆章 + 垂直粉光柱 + 离屏方向气泡', sprite: artAssets.itemHeart },
-  { name: '魔法木宝箱', desc: '皇冠精英掉落 + 黄金光柱 + 老虎机连抽大奖', imgSrc: './sprites/item_chest.webp' }
+  { name: '草坪回血红心', desc: '奶油圆章 + 垂直粉光柱 + 离屏方向气泡', sprite: artAssets.itemHeart }
 ];
 
 const dropsGrid = document.getElementById('drops-grid')!;
@@ -388,16 +339,9 @@ DROPS.forEach((d) => {
   const stage = document.createElement('div');
   stage.className = 'drop-stage';
   const img = document.createElement('img');
-  if ('imgSrc' in d && d.imgSrc) {
-    img.src = d.imgSrc;
-    img.style.width = '78px';
-    img.style.height = '78px';
-    img.style.objectFit = 'contain';
-  } else if ('sprite' in d && d.sprite) {
-    img.src = d.sprite.canvas.toDataURL();
-    img.style.width = `${Math.round(d.sprite.w * 1.45)}px`;
-    img.style.height = `${Math.round(d.sprite.h * 1.45)}px`;
-  }
+  img.src = d.sprite.canvas.toDataURL();
+  img.style.width = `${Math.round(d.sprite.w * 1.45)}px`;
+  img.style.height = `${Math.round(d.sprite.h * 1.45)}px`;
   img.alt = d.name;
   stage.appendChild(img);
 
@@ -409,6 +353,117 @@ DROPS.forEach((d) => {
   card.appendChild(meta);
   dropsGrid.appendChild(card);
 });
+
+// 5. B+ Color Palette Swatches
+const PALETTE = [
+  { name: '暖棕手绘墨线', hex: '#4B2D1B', role: '全局统一角色/UI描边' },
+  { name: '春日阳光草坪', hex: '#8DC658', role: '低噪点水粉草坪基底' },
+  { name: '暖木雕框色', hex: '#B67136', role: '经验条/标题牌/按钮木框' },
+  { name: '绘本羊皮纸', hex: '#FFFBF0', role: '弹窗/计时牌/手账底色' },
+  { name: '橘猫暖柑色', hex: '#F59C42', role: '主角橘猫与温暖高光' },
+  { name: '樱花粉猫爪', hex: '#FF6CA8', role: '猫爪斩新月光刃主色' },
+  { name: '琥珀蜂蜜金', hex: '#FFB838', role: '熊掌拍与皇家金宝箱' },
+  { name: '星辉天青蓝', hex: '#37B8D8', role: '旋风骨与星辉银宝箱' },
+  { name: '甜橙胡萝卜', hex: '#FF7D24', role: '分裂飞萝卜弹幕主色' },
+  { name: '樱桃红蘑菇', hex: '#DF3D33', role: '暴躁红蘑菇与 Boss 主色' }
+];
+
+const swatchGrid = document.getElementById('swatch-grid')!;
+swatchGrid.innerHTML = PALETTE.map(
+  (s) => `
+  <button class="swatch-card" data-hex="${s.hex}" title="点击复制 ${s.hex}">
+    <div class="swatch-color" style="background:${s.hex}"></div>
+    <div class="swatch-info">
+      <div class="swatch-name">${s.name}</div>
+      <div class="swatch-hex">${s.hex}</div>
+    </div>
+  </button>
+`
+).join('');
+
+swatchGrid.querySelectorAll<HTMLButtonElement>('.swatch-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    const hex = card.dataset.hex ?? '';
+    void navigator.clipboard?.writeText(hex);
+    showCopyToast(`已复制色值 ${hex}`);
+  });
+});
+
+// 6. Collapsed History Archive (populated inside <details id="history-archive"> so main page stays pure!)
+const iconTrioGrid = document.getElementById('icon-trio-grid');
+if (iconTrioGrid) {
+  iconTrioGrid.innerHTML = ICON_STYLE_OPTIONS.map(
+    (opt) => `
+    <article class="trio-card">
+      <div class="trio-top">
+        <span class="trio-title">${opt.name}</span>
+        <span class="trio-tag">${opt.tag}</span>
+      </div>
+      <div class="trio-stage">
+        <div class="trio-pair">
+          <div class="trio-item">
+            <div class="trio-active-big" style="${opt.activeBg ? `background:${opt.activeBg};padding:7px` : ''}">${opt.activeHtml}</div>
+            <span class="trio-caption">猫爪斩（圆形主动）</span>
+          </div>
+          <div class="trio-item">
+            <div class="trio-passive-big" style="${opt.passiveBg ? `background:${opt.passiveBg};padding:7px` : ''}">${opt.passiveHtml}</div>
+            <span class="trio-caption">蜂蜜罐（方形被动）</span>
+          </div>
+        </div>
+      </div>
+      <div class="trio-body">
+        <p>${opt.summary}</p>
+        <div class="trio-pro">${opt.pros}</div>
+      </div>
+    </article>
+  `
+  ).join('');
+}
+
+const dogAbGrid = document.getElementById('dog-ab-grid');
+if (dogAbGrid) {
+  dogAbGrid.innerHTML = DOG_DESIGN_OPTIONS.map(
+    (opt) => `
+    <article class="dog-ab-card">
+      <div class="dog-ab-head">
+        <span class="dog-ab-title">${opt.title}</span>
+        <span class="trio-tag">${opt.tag}</span>
+      </div>
+      <div class="dog-lineup-stage">
+        <div class="lineup-member lineup-ref">
+          <img src="./sprites/cat_hero.webp" alt="橘猫法师" />
+          <span>橘猫法师</span>
+        </div>
+        <div class="lineup-member lineup-featured">
+          <img src="${opt.img}" alt="${opt.title}" class="dog-real-hero-img" />
+          <span>${opt.title}</span>
+        </div>
+        <div class="lineup-member lineup-ref">
+          <img src="./sprites/rabbit_hero.webp" alt="元气小兔" />
+          <span>元气小兔</span>
+        </div>
+      </div>
+      <div class="dog-ab-body">
+        <p><strong>造型元素：</strong>${opt.costume}</p>
+        <p><strong>团队气质：</strong>${opt.vibe}</p>
+      </div>
+    </article>
+  `
+  ).join('');
+}
+
+const legacyIconsGrid = document.getElementById('legacy-icons-grid');
+if (legacyIconsGrid) {
+  legacyIconsGrid.innerHTML = ACTIVE_SKILL_ORDER.map((id) => {
+    const def = ACTIVE_SKILLS[id];
+    return `
+      <div class="legacy-icon-chip">
+        <div class="old-circle" style="background:${def.badgeBg}">${uiIcon(id)}</div>
+        <span>初版矢量 · ${def.name}</span>
+      </div>
+    `;
+  }).join('');
+}
 
 // ==================== Live VFX & Animation Showcase Lab ====================
 function initVfxLab(): void {
@@ -427,12 +482,10 @@ function initVfxLab(): void {
     onToast: () => {}
   });
 
-  // Override logical viewport slightly for the 9:11 lab window so everything frames nicely
   (labEngine as unknown as { viewW: number }).viewW = 420;
   (labEngine as unknown as { viewH: number }).viewH = 510;
   labEngine.enterVfxSandbox();
 
-  // Preload all 4 hero sprites for live swapping in the VFX Lab!
   const heroSpriteCache = new Map<string, SpriteEntry>();
   const heroFiles: Record<string, string> = {
     cat: './sprites/cat_hero.webp',
@@ -476,7 +529,6 @@ function initVfxLab(): void {
   let timeScale = 1.0;
   let currentHero = 'cat';
 
-  // Speed toggle
   document.querySelectorAll<HTMLButtonElement>('.speed-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       timeScale = Number(btn.dataset.speed ?? '1');
@@ -484,7 +536,6 @@ function initVfxLab(): void {
     });
   });
 
-  // Hero switcher
   document.querySelectorAll<HTMLButtonElement>('#lab-hero-btns .lab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const heroKey = btn.dataset.hero ?? 'cat';
@@ -496,7 +547,6 @@ function initVfxLab(): void {
     });
   });
 
-  // Motion state switcher
   document.querySelectorAll<HTMLButtonElement>('#lab-motion-btns .lab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const m = (btn.dataset.motion ?? 'idle') as 'idle' | 'run' | 'zoomies';
@@ -508,7 +558,6 @@ function initVfxLab(): void {
     });
   });
 
-  // Skill & Evolution triggers
   document.querySelectorAll<HTMLButtonElement>('.lab-btn[data-skill]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sk = btn.dataset.skill as ActiveSkillId;
@@ -518,19 +567,28 @@ function initVfxLab(): void {
     });
   });
 
-  // Boss & Reset buttons
   document.getElementById('lab-boss-btn')?.addEventListener('click', () => {
     labEngine.triggerSandboxBossSlam();
     nowLabel.textContent = '点播特效：菇王红圈蓄力重砸 + 紫色孢子弹幕';
   });
+
+  document.getElementById('lab-chests-ground-btn')?.addEventListener('click', () => {
+    labEngine.dogOrbit.count = 0;
+    labEngine.spawnSandboxChests();
+    nowLabel.textContent = '实机对比：木 / 银 / 金三档宝箱落地光环与光柱';
+  });
+
   document.getElementById('lab-reset-btn')?.addEventListener('click', () => {
     labEngine.dogOrbit.count = 0;
+    for (const g of labEngine.gems) g.active = false;
     labEngine.respawnSandboxTargets();
     nowLabel.textContent = `已重置草坪假人 · ${heroNames[currentHero]}`;
   });
 
-  // Chest Slot-Machine Demo Modal (1 / 3 / 5 draws!)
+  // 3-Tier Chest Slot-Machine Demo Modal (Wood 1 / Silver 3 / Gold 5!)
   const chestBackdrop = document.getElementById('bible-chest-modal')!;
+  const chestBox = document.getElementById('bible-chest-box')!;
+  const chestImg = document.getElementById('bible-chest-img') as HTMLImageElement;
   const chestTitle = document.getElementById('bible-chest-title')!;
   const chestSub = document.getElementById('bible-chest-sub')!;
   const slotStage = document.getElementById('bible-slot-stage')!;
@@ -559,10 +617,22 @@ function initVfxLab(): void {
     { key: 'magnet', title: '招财铃', sub: '吸豆范围 +35%', bg: '#ece0ff', isPassive: true }
   ];
 
-  function openDemoChest(count: number): void {
+  function openDemoChest(tier: ChestTier, count: number): void {
     labEngine.sound.unlock();
     const picked = [...samplePool].sort(() => Math.random() - 0.5).slice(0, count);
-    chestTitle.textContent = count >= 5 ? '五连超级大奖！！' : count >= 3 ? '三连幸运大奖！' : '魔法木宝箱！';
+    chestBox.dataset.tier = tier;
+    chestImg.src =
+      tier === 'gold'
+        ? './sprites/chest_gold.webp'
+        : tier === 'silver'
+          ? './sprites/chest_silver.webp'
+          : './sprites/chest_wood.webp';
+    chestTitle.textContent =
+      tier === 'gold'
+        ? '皇家金宝箱 · 五连超级大奖！！'
+        : tier === 'silver'
+          ? '星辉银宝箱 · 三连幸运大奖！'
+          : '魔法木宝箱！';
     chestSub.textContent = '幸运轮盘加速旋转中...';
     slotStage.classList.remove('hidden');
     rewardsBox.classList.add('hidden');
@@ -609,8 +679,12 @@ function initVfxLab(): void {
     tick();
   }
 
-  document.querySelectorAll<HTMLButtonElement>('.lab-btn-chest').forEach((btn) => {
-    btn.addEventListener('click', () => openDemoChest(Number(btn.dataset.chest ?? '1')));
+  document.querySelectorAll<HTMLButtonElement>('[data-chest-tier]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tier = (btn.dataset.chestTier ?? 'wood') as ChestTier;
+      const count = Number(btn.dataset.chest ?? '1');
+      openDemoChest(tier, count);
+    });
   });
   closeBtn.addEventListener('click', () => chestBackdrop.classList.add('hidden'));
   chestBackdrop.addEventListener('click', (e) => {

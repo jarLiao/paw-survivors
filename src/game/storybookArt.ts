@@ -25,6 +25,9 @@ export interface StorybookAssets {
   itemMagnet: SpriteEntry;
   itemHeart: SpriteEntry;
   itemChest: SpriteEntry;
+  chestWood: SpriteEntry;
+  chestSilver: SpriteEntry;
+  chestGold: SpriteEntry;
   badgeIcons: Record<ActiveSkillId, string>;
 }
 
@@ -1110,6 +1113,9 @@ export function createStorybookAssets(): StorybookAssets {
     itemMagnet: buildItemMagnet(),
     itemHeart: buildItemHeart(),
     itemChest: buildItemChest(),
+    chestWood: buildItemChest(),
+    chestSilver: buildItemChest(),
+    chestGold: buildItemChest(),
     badgeIcons: {
       cat_claw: buildBadgeIcon('cat_claw'),
       bear_paw: buildBadgeIcon('bear_paw'),
@@ -1195,9 +1201,21 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
         assets.yarnBall = imageToSpriteEntry(img, 34, false);
       })
       .catch(() => {}),
-    loadImage('./sprites/item_chest.webp')
+    loadImage('./sprites/chest_wood.webp')
       .then((img) => {
-        assets.itemChest = imageToSpriteEntry(img, 54, false);
+        const entry = imageToSpriteEntry(img, 54, false);
+        assets.chestWood = entry;
+        assets.itemChest = entry;
+      })
+      .catch(() => {}),
+    loadImage('./sprites/chest_silver.webp')
+      .then((img) => {
+        assets.chestSilver = imageToSpriteEntry(img, 58, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/chest_gold.webp')
+      .then((img) => {
+        assets.chestGold = imageToSpriteEntry(img, 64, false);
       })
       .catch(() => {}),
     loadImage('./sprites/meadow_tile.webp')

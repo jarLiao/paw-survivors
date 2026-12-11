@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#7cb853" />
-    <title>萌宠魔法草坪 · 游戏美术设定手册 (Art Bible)</title>
+    <title>萌宠魔法草坪 · 美术设定手册 (Art Bible)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -19,7 +19,7 @@
           <a href="./index.html" class="back-game-btn" id="back-btn">← 返回试玩游戏</a>
           <div class="brand-title-wrap">
             <h1>萌宠魔法草坪 · 美术设定手册</h1>
-            <p class="brand-sub">方案 B+（鲜艳明快绘本风）视觉基准与资产定稿页</p>
+            <p class="brand-sub">方案 B+（鲜艳明快绘本水粉风）现行定稿资产与实机动效基准</p>
           </div>
         </div>
 
@@ -35,19 +35,18 @@
         <a href="#vfx-lab">实机动效审查台</a>
         <a href="#heroes">主角全阵容</a>
         <a href="#enemies">怪物与 Boss</a>
-        <a href="#skill-icons">技能与道具定稿</a>
-        <a href="#review-lab">选稿历史对比</a>
+        <a href="#skill-icons">现有技能与道具图标</a>
+        <a href="#drops-ui">三档宝箱与掉落规范</a>
         <a href="#palette">色彩与材质</a>
-        <a href="#drops-ui">掉落物规范</a>
       </nav>
     </header>
 
     <main class="bible-main">
-      <!-- 0. 实机动效与 VFX 审查台（直接运行游戏真实渲染引擎，支持慢放与一键点播！） -->
+      <!-- 0. 实机动效与 VFX 审查台（直接运行游戏真实渲染引擎，支持慢放与一键点播） -->
       <section id="vfx-lab" class="bible-section vfx-lab-section">
         <div class="section-head">
           <h2>实机动效与技能特效审查台（所见即所得）</h2>
-          <p>直接复用线上游戏真实渲染引擎。点击右侧按钮可随时点播任意技能、觉醒超武、4 位主角待机/疯跑变大、Boss 预警重砸弹幕，以及 1/3/5 连魔法木宝箱老虎机。</p>
+          <p>直接复用线上游戏真实渲染引擎。点击右侧按钮可随时点播任意技能、觉醒超武、4 位主角待机/疯跑变大、Boss 预警重砸弹幕，以及木/银/金三档宝箱落地光效与老虎机演示。</p>
         </div>
 
         <div class="vfx-lab-layout">
@@ -55,7 +54,7 @@
             <div class="vfx-canvas-frame">
               <canvas id="vfx-canvas"></canvas>
               <div class="vfx-stage-overlay-bar">
-                <span id="vfx-now-label" class="vfx-now-pill">当前预览：橘猫小法师 · 待机</span>
+                <span id="vfx-now-label" class="vfx-now-pill">当前预览：橘猫法师 · 待机</span>
                 <div class="vfx-speed-toggle">
                   <button class="speed-btn active" data-speed="1">1.0x 正常</button>
                   <button class="speed-btn" data-speed="0.35">0.35x 慢放审帧</button>
@@ -66,7 +65,7 @@
 
           <div class="vfx-controls-col">
             <div class="lab-control-group">
-              <div class="lab-group-title">1. 主角模型 & 动作状态</div>
+              <div class="lab-group-title">1. 主角模型 &amp; 动作状态</div>
               <div class="lab-btn-row" id="lab-hero-btns">
                 <button class="lab-btn active" data-hero="cat">橘猫法师</button>
                 <button class="lab-btn" data-hero="dog">探险帽小奶狗</button>
@@ -81,7 +80,7 @@
             </div>
 
             <div class="lab-control-group">
-              <div class="lab-group-title">2. 四大技能 & 觉醒超武特效点播</div>
+              <div class="lab-group-title">2. 四大技能 &amp; 觉醒超武特效点播</div>
               <div class="lab-btn-grid">
                 <button class="lab-btn" data-skill="cat_claw" data-evo="0">猫爪斩（新月光刃）</button>
                 <button class="lab-btn lab-btn-evo" data-skill="cat_claw" data-evo="1">★ 九尾星光爪</button>
@@ -95,25 +94,26 @@
             </div>
 
             <div class="lab-control-group">
-              <div class="lab-group-title">3. Boss 技能 & 魔法木宝箱老虎机</div>
+              <div class="lab-group-title">3. Boss 技能 &amp; 三档魔法宝箱预览</div>
               <div class="lab-btn-row">
                 <button class="lab-btn lab-btn-boss" id="lab-boss-btn">召唤菇王 · 红圈重砸孢子</button>
-                <button class="lab-btn" id="lab-reset-btn">重置假人蘑菇</button>
+                <button class="lab-btn lab-btn-chest" id="lab-chests-ground-btn">三档宝箱落地光效</button>
+                <button class="lab-btn" id="lab-reset-btn">重置假人</button>
               </div>
               <div class="lab-btn-row">
-                <button class="lab-btn lab-btn-chest" data-chest="1">试抽 1 连宝箱</button>
-                <button class="lab-btn lab-btn-chest" data-chest="3">试抽 3 连大奖</button>
-                <button class="lab-btn lab-btn-chest" data-chest="5">试抽 5 连超级大奖</button>
+                <button class="lab-btn lab-btn-chest-wood" data-chest-tier="wood" data-chest="1">木宝箱 · 1连抽</button>
+                <button class="lab-btn lab-btn-chest-silver" data-chest-tier="silver" data-chest="3">银宝箱 · 3连大奖</button>
+                <button class="lab-btn lab-btn-chest-gold" data-chest-tier="gold" data-chest="5">金宝箱 · 5连超级大奖</button>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 美术手册内嵌宝箱老虎机试抽弹窗 -->
+      <!-- 美术手册内嵌三档宝箱老虎机试抽弹窗 -->
       <div id="bible-chest-modal" class="bible-modal-backdrop hidden">
-        <div class="bible-chest-box">
-          <img src="./sprites/item_chest.webp" alt="魔法木宝箱" class="bible-chest-img" />
+        <div id="bible-chest-box" class="bible-chest-box" data-tier="wood">
+          <img id="bible-chest-img" src="./sprites/chest_wood.webp" alt="魔法宝箱" class="bible-chest-img" />
           <h3 id="bible-chest-title">魔法木宝箱！</h3>
           <p id="bible-chest-sub">幸运轮盘转动中...</p>
           <div id="bible-slot-stage" class="bible-slot-stage">
@@ -127,27 +127,58 @@
         </div>
       </div>
 
-      <!-- 1. 本期美术选稿评审区（存档参考） -->
-      <section id="review-lab" class="bible-section review-highlight-section">
+      <!-- 1. 主角全阵容（仅展示现行定稿 4 位主角） -->
+      <section id="heroes" class="bible-section">
         <div class="section-head">
-          <h2>本期美术选稿对比（请挑选定稿方向）</h2>
-          <p>已锁定 3 字常规名与 5 字大招名，并采用「主动圆形徽章 / 被动圆角方形护符」形状区分。下方可直接对比图标 3 种画风与小奶狗直立 A/B 造型。</p>
+          <h2>主角全阵容与 Zoomies 疯跑设定（定稿）</h2>
+          <p>4 位直立二头身主角共享统一暖棕水粉描边（<code>#4B2D1B</code>）与 2 倍视网膜透明 WebP 规范。当前优先打磨橘猫小法师核心手感，其余三位原画已就绪。</p>
         </div>
-
-        <div class="lab-subhead">
-          <h3>一、图标样式 3 选 1 对比（主动圆形「猫爪斩」 + 被动圆角方形「蜂蜜罐」）</h3>
-          <p>「猫爪斩」已改为斜劈三连弧形爪痕，彻底告别与「熊掌拍」肉垫撞脸！同时展示大图细节与 42px / 30px 实战小槽位清晰度。</p>
-        </div>
-        <div id="icon-trio-grid" class="icon-trio-grid"></div>
-
-        <div class="lab-subhead" style="margin-top: 26px">
-          <h3>二、阳光小奶狗「直立二头身主角」A / B 水粉原画对比（与猫兔同框预览）</h3>
-          <p>已通过 Codex ImageGen 按与橘猫、小兔 100% 相同的 B+ 水粉笔触渲染出原生透明原画，直接摆在同一排对比头身比、装备与团队和谐度！</p>
-        </div>
-        <div id="dog-ab-grid" class="dog-ab-grid"></div>
+        <div id="heroes-grid" class="asset-grid heroes-grid"></div>
       </section>
 
-      <!-- 1. 色彩与材质规范 -->
+      <!-- 2. 怪物与 Boss -->
+      <section id="enemies" class="bible-section">
+        <div class="section-head">
+          <h2>怪物与 Boss 图鉴</h2>
+          <p>点击下方任意怪物卡片，可实时预览游戏内的「纯白轮廓受击闪光 + 果冻挤压弹跳」反馈效果。</p>
+        </div>
+        <div id="enemies-grid" class="asset-grid enemies-grid"></div>
+      </section>
+
+      <!-- 3. 现行定稿技能与道具图标（无旧版升级对比，纯展示现行正式图标） -->
+      <section id="skill-icons" class="bible-section">
+        <div class="section-head">
+          <h2>现行技能与祝福道具图标（定稿 · 样式 1 水粉厚涂）</h2>
+          <p>统一采用「3 字常规名 + 5 字超武大招名」，通过外框形状一眼区分功能：<strong>主动技能 = 圆形徽章</strong>，<strong>被动祝福 = 圆角方形护符</strong>。</p>
+        </div>
+
+        <div class="sub-block" style="margin-top: 0">
+          <h3>主动技能（圆形徽章 · 4 枚）</h3>
+          <div id="active-icons-grid" class="final-icons-grid"></div>
+        </div>
+
+        <div class="sub-block">
+          <h3>被动祝福道具（圆角方形护符 · 5 枚）</h3>
+          <div id="passive-grid" class="passive-showcase"></div>
+        </div>
+      </section>
+
+      <!-- 4. 三档魔法宝箱与地面掉落物规范 -->
+      <section id="drops-ui" class="bible-section">
+        <div class="section-head">
+          <h2>三档魔法宝箱与地面掉落物规范</h2>
+          <p>全新统一 B+ 绘本水粉厚涂画风的木 / 银 / 金三档宝箱，配套差异化的<strong>落地光环、垂直光柱、漂浮星芒</strong>以及<strong>离屏边缘方向指引气泡</strong>，稀有度一目了然。</p>
+        </div>
+
+        <div id="chest-tiers-grid" class="chest-tiers-grid"></div>
+
+        <div class="sub-block">
+          <h3>常规经验宝石与草坪道具</h3>
+          <div id="drops-grid" class="drops-grid"></div>
+        </div>
+      </section>
+
+      <!-- 5. 色彩与材质规范 -->
       <section id="palette" class="bible-section">
         <div class="section-head">
           <h2>色彩与绘本材质规范</h2>
@@ -166,46 +197,32 @@
         </div>
       </section>
 
-      <!-- 2. 主角全阵容 -->
-      <section id="heroes" class="bible-section">
-        <div class="section-head">
-          <h2>可选主角全阵容与 Zoomies 疯跑设定</h2>
-          <p>所有主角共享统一 Q 版头身比、暖棕彩铅描边与 2 倍视网膜透明 WebP 规范。含已入游定稿角色与新角色设计图审稿。</p>
-        </div>
-        <div id="heroes-grid" class="asset-grid heroes-grid"></div>
-      </section>
+      <!-- 6. 归档历史草稿（默认折叠，不干扰首页定稿视图） -->
+      <details id="history-archive" class="archive-drawer">
+        <summary class="archive-summary">
+          <span>归档：早期选稿与历史对比物料（已定稿，默认折叠 · 点击展开查阅）</span>
+          <span class="archive-hint">含图标三风格选稿、小奶狗 A/B 备选稿、旧版扁平技能图标</span>
+        </summary>
+        <div class="archive-content">
+          <div class="lab-subhead">
+            <h3>历史记录一：图标三风格选稿（已选定样式 1 · B+ 绘本水粉厚涂）</h3>
+            <p>存档早期对比的三种图标画风，供后续新增角色与技能时保持统一审稿基线。</p>
+          </div>
+          <div id="icon-trio-grid" class="icon-trio-grid"></div>
 
-      <!-- 3. 怪物与 Boss -->
-      <section id="enemies" class="bible-section">
-        <div class="section-head">
-          <h2>怪物与 Boss 图鉴</h2>
-          <p>点击下方任意怪物卡片，可实时预览游戏内的「纯白轮廓受击闪光 + 果冻挤压弹跳」反馈效果。</p>
-        </div>
-        <div id="enemies-grid" class="asset-grid enemies-grid"></div>
-      </section>
+          <div class="lab-subhead" style="margin-top: 24px">
+            <h3>历史记录二：阳光小奶狗 A / B 造型选稿（已暂定方案 A · 探险小帽）</h3>
+            <p>保留方案 B（红披风小骑士）作为未来解锁皮肤或备选参考。</p>
+          </div>
+          <div id="dog-ab-grid" class="dog-ab-grid"></div>
 
-      <!-- 4. 技能图标升级 -->
-      <section id="skill-icons" class="bible-section">
-        <div class="section-head">
-          <h2>核心技能图标升级对比（旧版扁平矢量 vs 新版 B+ 手绘水粉）</h2>
-          <p>将原本的极简扁平图标升级为与主角同笔触的 B+ 手绘水粉高精图标，同时呈现放入 42px 实战技能徽章槽中的真实效果。</p>
+          <div class="lab-subhead" style="margin-top: 24px">
+            <h3>历史记录三：早期初版扁平矢量图标存档</h3>
+            <p>仅用于记录从初版矢量图标迭代至当前 B+ 手绘水粉图标的演化轨迹。</p>
+          </div>
+          <div id="legacy-icons-grid" class="legacy-icons-row"></div>
         </div>
-        <div id="skill-compare-grid" class="compare-grid"></div>
-
-        <div class="sub-block">
-          <h3>被动祝福道具图标家族</h3>
-          <div id="passive-grid" class="passive-showcase"></div>
-        </div>
-      </section>
-
-      <!-- 5. 地面掉落物与 UI 规范 -->
-      <section id="drops-ui" class="bible-section">
-        <div class="section-head">
-          <h2>地面掉落物与核心 UI 组件规范</h2>
-          <p>掉落物统一采用粗白贴纸外轮廓 + 彩色光晕，高价值道具额外配备地面脉冲环与垂直光柱，杜绝草坪混色看不清的问题。</p>
-        </div>
-        <div id="drops-grid" class="drops-grid"></div>
-      </section>
+      </details>
     </main>
 
     <div id="copy-toast" class="copy-toast hidden">已复制色值</div>

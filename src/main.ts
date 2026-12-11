@@ -3,7 +3,7 @@ import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES } from './game/config';
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
 import { createStorybookAssets, loadHandPaintedSprites } from './game/storybookArt';
-import { HudSnapshot, UpgradeChoice } from './game/types';
+import { ChestTier, HudSnapshot, UpgradeChoice } from './game/types';
 import { uiIcon, UiIconName } from './game/uiIcons';
 import { isPaintedIconKey, paintedIconHtml } from './game/upgradedSkillIcons';
 
@@ -44,6 +44,8 @@ const zoomiesPctEl = document.getElementById('zoomies-pct')!;
 
 // Chest Slot-Machine Modal elements
 const chestOverlay = document.getElementById('chest-overlay')!;
+const chestModalBox = document.getElementById('chest-modal-box')!;
+const chestHeroImgEl = document.getElementById('chest-hero-img') as HTMLImageElement;
 const chestTitleEl = document.getElementById('chest-title')!;
 const chestSubEl = document.getElementById('chest-sub')!;
 const slotStageEl = document.getElementById('slot-stage')!;
@@ -397,11 +399,23 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
 let pendingChestRewards: UpgradeChoice[] = [];
 let slotAnimTimer: number | null = null;
 
-function showChestRoulette(rewards: UpgradeChoice[]): void {
+function showChestRoulette(rewards: UpgradeChoice[], tier: ChestTier): void {
   pendingChestRewards = rewards;
   const count = rewards.length;
+  chestModalBox.dataset.tier = tier;
+  chestHeroImgEl.src =
+    tier === 'gold'
+      ? './sprites/chest_gold.webp'
+      : tier === 'silver'
+        ? './sprites/chest_silver.webp'
+        : './sprites/chest_wood.webp';
+  const tierPrefix = tier === 'gold' ? '皇家金宝箱' : tier === 'silver' ? '星辉银宝箱' : '魔法木宝箱';
   chestTitleEl.textContent =
-    count >= 5 ? '五连超级大奖！！' : count >= 3 ? '三连幸运大奖！' : '魔法木宝箱！';
+    count >= 5
+      ? `${tierPrefix} · 五连超级大奖！！`
+      : count >= 3
+        ? `${tierPrefix} · 三连幸运大奖！`
+        : `${tierPrefix}！`;
   chestSubEl.textContent = '幸运轮盘加速旋转中...';
   slotStageEl.classList.remove('hidden');
   chestRewardsListEl.classList.add('hidden');

@@ -407,7 +407,7 @@ export class StorybookRenderer {
   ): void {
     for (const g of engine.gems) {
       if (!g.active) continue;
-      if (g.tier === 'magnet' || g.tier === 'heart' || g.tier === 'chest') continue;
+      if (g.tier !== 'cyan' && g.tier !== 'gold' && g.tier !== 'pink') continue;
       if (g.x < camX - 44 || g.x > camX + w + 44 || g.y < camY - 44 || g.y > camY + h + 44) continue;
 
       const bob = Math.sin(g.bobPhase) * 3.8;
@@ -440,57 +440,146 @@ export class StorybookRenderer {
   ): void {
     for (const g of engine.gems) {
       if (!g.active) continue;
-      if (g.tier !== 'magnet' && g.tier !== 'heart' && g.tier !== 'chest') continue;
-      if (g.x < camX - 60 || g.x > camX + w + 60 || g.y < camY - 100 || g.y > camY + h + 60) continue;
+      const isWood = g.tier === 'chest_wood';
+      const isSilver = g.tier === 'chest_silver';
+      const isGold = g.tier === 'chest_gold';
+      const isChest = isWood || isSilver || isGold;
+      if (g.tier !== 'magnet' && g.tier !== 'heart' && !isChest) continue;
+      if (g.x < camX - 70 || g.x > camX + w + 70 || g.y < camY - 150 || g.y > camY + h + 70) continue;
 
-      const isChest = g.tier === 'chest';
       const isMagnet = g.tier === 'magnet';
-      const bob = Math.sin(g.bobPhase * 1.3) * (isChest ? 6 : 5);
+      const bob = Math.sin(g.bobPhase * 1.3) * (isGold ? 7 : isSilver ? 6 : 5);
       const pulse = (Math.sin(g.bobPhase * 1.6) + 1) * 0.5;
-      const sprite = isChest ? this.assets.itemChest : isMagnet ? this.assets.itemMagnet : this.assets.itemHeart;
+      const sprite = isGold
+        ? this.assets.chestGold
+        : isSilver
+          ? this.assets.chestSilver
+          : isWood
+            ? this.assets.chestWood
+            : isMagnet
+              ? this.assets.itemMagnet
+              : this.assets.itemHeart;
 
       ctx.save();
-      // 1. Expanding pulsing ring on ground
-      const ringR = (isChest ? 24 : 18) + pulse * 16;
-      ctx.strokeStyle = isChest
-        ? `rgba(255, 224, 72, ${(1 - pulse * 0.55).toFixed(2)})`
-        : isMagnet
-          ? `rgba(110, 232, 255, ${(1 - pulse * 0.65).toFixed(2)})`
-          : `rgba(255, 118, 165, ${(1 - pulse * 0.65).toFixed(2)})`;
-      ctx.lineWidth = isChest ? 3.8 : 3;
-      ctx.beginPath();
-      ctx.ellipse(g.x, g.y + 14, ringR, ringR * 0.5, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      // 1. Tier-distinct ground aura & pulsing rings!
+      if (isGold) {
+        // Royal Gold Chest: golden-sakura radiant sun-halo + double pulsing rings
+        const halo = ctx.createRadialGradient(g.x, g.y + 14, 6, g.x, g.y + 14, 46 + pulse * 14);
+        halo.addColorStop(0, 'rgba(255, 240, 130, 0.72)');
+        halo.addColorStop(0.55, 'rgba(255, 132, 194, 0.34)');
+        halo.addColorStop(1, 'rgba(255, 215, 70, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 14, 46 + pulse * 14, (46 + pulse * 14) * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      // 2. Soft vertical loot beam rising upward
-      const beamH = isChest ? 96 : 68;
-      const beamW = isChest ? 22 : 16;
-      const beamGrad = ctx.createLinearGradient(g.x, g.y + 10, g.x, g.y - beamH);
-      beamGrad.addColorStop(
-        0,
-        isChest
-          ? 'rgba(255, 224, 80, 0.68)'
+        const rOuter = 28 + pulse * 20;
+        ctx.strokeStyle = `rgba(255, 214, 48, ${(0.95 - pulse * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 14, rOuter, rOuter * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const rInner = 19 + (1 - pulse) * 14;
+        ctx.strokeStyle = `rgba(255, 118, 190, ${(0.82 - (1 - pulse) * 0.4).toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 14, rInner, rInner * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isSilver) {
+        // Starlight Silver Chest: frost-cyan double concentric starlight rings
+        const halo = ctx.createRadialGradient(g.x, g.y + 14, 5, g.x, g.y + 14, 38 + pulse * 10);
+        halo.addColorStop(0, 'rgba(210, 248, 255, 0.65)');
+        halo.addColorStop(0.6, 'rgba(84, 214, 255, 0.32)');
+        halo.addColorStop(1, 'rgba(84, 214, 255, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 14, 38 + pulse * 10, (38 + pulse * 10) * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rOuter = 24 + pulse * 16;
+        ctx.strokeStyle = `rgba(92, 224, 255, ${(0.92 - pulse * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 14, rOuter, rOuter * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(240, 252, 255, ${(0.85 - pulse * 0.4).toFixed(2)})`;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 14, rOuter * 0.72, rOuter * 0.36, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Wood Chest / Magnet / Heart: crisp single pulsing ring
+        const ringR = (isWood ? 21 : 18) + pulse * (isWood ? 12 : 14);
+        ctx.strokeStyle = isWood
+          ? `rgba(245, 184, 68, ${(0.92 - pulse * 0.55).toFixed(2)})`
           : isMagnet
-            ? 'rgba(120, 236, 255, 0.52)'
-            : 'rgba(255, 130, 178, 0.52)'
-      );
-      beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ? `rgba(110, 232, 255, ${(1 - pulse * 0.65).toFixed(2)})`
+            : `rgba(255, 118, 165, ${(1 - pulse * 0.65).toFixed(2)})`;
+        ctx.lineWidth = isWood ? 3.4 : 3;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 14, ringR, ringR * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 2. Tier-scaled vertical loot beam rising upward!
+      const beamH = isGold ? 132 : isSilver ? 102 : isWood ? 74 : 66;
+      const beamW = isGold ? 28 : isSilver ? 23 : isWood ? 18 : 16;
+      const beamGrad = ctx.createLinearGradient(g.x, g.y + 10, g.x, g.y - beamH);
+      if (isGold) {
+        beamGrad.addColorStop(0, 'rgba(255, 224, 64, 0.78)');
+        beamGrad.addColorStop(0.45, 'rgba(255, 146, 204, 0.38)');
+        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      } else if (isSilver) {
+        beamGrad.addColorStop(0, 'rgba(128, 234, 255, 0.72)');
+        beamGrad.addColorStop(0.55, 'rgba(220, 248, 255, 0.32)');
+        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      } else if (isWood) {
+        beamGrad.addColorStop(0, 'rgba(248, 188, 72, 0.54)');
+        beamGrad.addColorStop(1, 'rgba(255, 245, 200, 0)');
+      } else if (isMagnet) {
+        beamGrad.addColorStop(0, 'rgba(120, 236, 255, 0.52)');
+        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      } else {
+        beamGrad.addColorStop(0, 'rgba(255, 130, 178, 0.52)');
+        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      }
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
       ctx.moveTo(g.x - beamW, g.y + 10);
-      ctx.lineTo(g.x - beamW * 0.45, g.y - beamH);
-      ctx.lineTo(g.x + beamW * 0.45, g.y - beamH);
+      ctx.lineTo(g.x - beamW * 0.42, g.y - beamH);
+      ctx.lineTo(g.x + beamW * 0.42, g.y - beamH);
       ctx.lineTo(g.x + beamW, g.y + 10);
       ctx.closePath();
       ctx.fill();
 
+      // 2.5 Rising 4-point star sparkles for Silver (3 stars) and Gold (5 rainbow-gold stars)
+      if (isSilver || isGold) {
+        const starCount = isGold ? 5 : 3;
+        const goldColors = ['#fff7a8', '#ff8ec8', '#7ceeff', '#ffe04d', '#ffffff'];
+        for (let s = 0; s < starCount; s++) {
+          const cycle = ((g.bobPhase * 0.35 + s / starCount) % 1 + 1) % 1;
+          const sy = g.y + 6 - cycle * (beamH * 0.85);
+          const sx = g.x + Math.sin(g.bobPhase * 1.4 + s * 2.1) * (beamW * 0.72);
+          const starAlpha = Math.sin(cycle * Math.PI);
+          const starSize = (isGold ? 6.2 : 4.8) * (0.65 + starAlpha * 0.5);
+          ctx.save();
+          ctx.globalAlpha = starAlpha * 0.95;
+          ctx.fillStyle = isGold ? goldColors[s % goldColors.length] : s % 2 === 0 ? '#ffffff' : '#8ceeff';
+          drawStar(ctx, sx, sy, 4, starSize, starSize * 0.38);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       // 3. Ground shadow + breathing sprite
       ctx.fillStyle = 'rgba(38, 66, 20, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(g.x, g.y + 16, isChest ? 20 : 15, isChest ? 8 : 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(g.x, g.y + 16, isGold ? 24 : isChest ? 20 : 15, isGold ? 9.5 : isChest ? 8 : 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const scale = 1 + Math.sin(g.bobPhase * 1.6) * 0.08;
+      const scale = 1 + Math.sin(g.bobPhase * 1.6) * (isGold ? 0.1 : 0.08);
       const dw = sprite.w * scale;
       const dh = sprite.h * scale;
       ctx.drawImage(sprite.canvas, g.x - dw / 2, g.y - dh / 2 - 4 + bob, dw, dh);
@@ -507,7 +596,9 @@ export class StorybookRenderer {
     arrowColor: string,
     bubbleBg: string,
     sprite: { canvas: HTMLCanvasElement; w: number; h: number },
-    isThreat = false
+    isThreat = false,
+    haloColor?: string,
+    borderColor?: string
   ): void {
     const padX = 34;
     const padTop = 108;
@@ -529,11 +620,22 @@ export class StorybookRenderer {
     ctx.save();
     ctx.translate(px, py);
 
+    // Optional radiant outer halo ring for Silver & Gold chests!
+    if (haloColor) {
+      ctx.save();
+      ctx.strokeStyle = haloColor;
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 23.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Directional pointer triangle
     ctx.save();
     ctx.rotate(angle);
     ctx.fillStyle = arrowColor;
-    ctx.strokeStyle = '#4b2d1b';
+    ctx.strokeStyle = borderColor ?? '#4b2d1b';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(28, 0);
@@ -546,8 +648,8 @@ export class StorybookRenderer {
 
     // Storybook circular bubble
     ctx.fillStyle = bubbleBg;
-    ctx.strokeStyle = isThreat ? '#b82436' : '#4b2d1b';
-    ctx.lineWidth = isThreat ? 3 : 2.5;
+    ctx.strokeStyle = borderColor ?? (isThreat ? '#b82436' : '#4b2d1b');
+    ctx.lineWidth = isThreat || haloColor ? 3 : 2.5;
     ctx.beginPath();
     ctx.arc(0, 0, 19, 0, Math.PI * 2);
     ctx.fill();
@@ -569,15 +671,57 @@ export class StorybookRenderer {
     w: number,
     h: number
   ): void {
-    // 1. Off-screen Special Drops (Magic Chests, Magnets, Hearts)
+    // 1. Off-screen Special Drops (3-Tier Magic Chests, Magnets, Hearts)
+    const pulseAlpha = (0.55 + Math.sin(engine.timeSec * 6) * 0.35).toFixed(2);
     for (const g of engine.gems) {
-      if (!g.active || (g.tier !== 'magnet' && g.tier !== 'heart' && g.tier !== 'chest')) continue;
+      const isChest = g.tier === 'chest_wood' || g.tier === 'chest_silver' || g.tier === 'chest_gold';
+      if (!g.active || (g.tier !== 'magnet' && g.tier !== 'heart' && !isChest)) continue;
       const sx = g.x - camX;
       const sy = g.y - camY;
       if (sx > -6 && sx < w + 6 && sy > 70 && sy < h + 6) continue;
 
-      if (g.tier === 'chest') {
-        this.drawEdgePointer(ctx, sx, sy, w, h, '#ffd84d', '#fff8d4', this.assets.itemChest, false);
+      if (g.tier === 'chest_gold') {
+        this.drawEdgePointer(
+          ctx,
+          sx,
+          sy,
+          w,
+          h,
+          '#ffd026',
+          '#fff3b8',
+          this.assets.chestGold,
+          false,
+          `rgba(255, 118, 190, ${pulseAlpha})`,
+          '#c25906'
+        );
+      } else if (g.tier === 'chest_silver') {
+        this.drawEdgePointer(
+          ctx,
+          sx,
+          sy,
+          w,
+          h,
+          '#4ad8ff',
+          '#e8faff',
+          this.assets.chestSilver,
+          false,
+          `rgba(90, 224, 255, ${pulseAlpha})`,
+          '#116a8a'
+        );
+      } else if (g.tier === 'chest_wood') {
+        this.drawEdgePointer(
+          ctx,
+          sx,
+          sy,
+          w,
+          h,
+          '#f2b346',
+          '#fff5dc',
+          this.assets.chestWood,
+          false,
+          undefined,
+          '#7a451a'
+        );
       } else if (g.tier === 'magnet') {
         this.drawEdgePointer(ctx, sx, sy, w, h, '#4cd8f7', '#eefcff', this.assets.itemMagnet, false);
       } else {
