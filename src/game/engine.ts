@@ -53,9 +53,9 @@ export class GameEngine {
   private readonly callbacks: EngineCallbacks;
   private readonly hash = new SpatialHash(84);
 
-  // Logical 9:16 portrait viewport dimensions
-  readonly viewW = 450;
-  readonly viewH = 800;
+  // Dynamic portrait viewport dimensions (viewH stays 800; viewW adapts to mobile aspect ratio!)
+  viewW = 450;
+  viewH = 800;
 
   // Game state
   mode: 'title' | 'playing' | 'levelup' | 'chest' | 'paused' | 'gameover' = 'title';
@@ -65,7 +65,11 @@ export class GameEngine {
   rerollsLeft = 2;
   screenShake = 0;
   screenFlash = 0;
+  victoryFlash = 0;
   hpBarHighlightTimer = 0;
+  private pendingLevelUps = 0;
+  victoryStage: 'none' | 'slowmo' | 'chest_pickup' | 'awaiting_chest_claim' | 'finishing' = 'none';
+  private victoryTimer = 0;
 
   // Hero #1 (Orange Tabby Cat Mage) Zoomies Fever State
   zoomiesCharge = 0; // 0..100
@@ -405,9 +409,13 @@ export class GameEngine {
     this.rerollsLeft = 2;
     this.screenShake = 0;
     this.screenFlash = 0;
+    this.victoryFlash = 0;
     this.hitstopTimer = 0;
     this.propSpawnTimer = 22;
     this.hpBarHighlightTimer = 0;
+    this.pendingLevelUps = 0;
+    this.victoryStage = 'none';
+    this.victoryTimer = 0;
     this.zoomiesCharge = 0;
     this.zoomiesTimeLeft = 0;
     this.heroScale = 1.0;
@@ -478,8 +486,26 @@ export class GameEngine {
     this.emitHud();
   }
 
+  /** Dynamically adapts logical viewW to CSS aspect ratio (keeps viewH = 800, zero mobile squish!) */
+  resizeViewport(cssW: number, cssH: number): void {
+    if (cssW <= 0 || cssH <= 0) return;
+    const aspect = cssW / cssH;
+    this.viewH = 800;
+    this.viewW = Math.round(Math.max(320, Math.min(680, 800 * aspect)));
+  }
+
+  /** Clears held keys & virtual joystick (called on window blur / tab switch so controls never stick!) */
+  clearInputs(): void {
+    this.keys.clear();
+    this.joystick.active = false;
+    this.joystick.pointerId = null;
+    this.joystick.dx = 0;
+    this.joystick.dy = 0;
+  }
+
   togglePause(): void {
     if (this.mode === 'playing') {
+      this.clearInputs();
       this.mode = 'paused';
     } else if (this.mode === 'paused') {
       this.mode = 'playing';
@@ -636,7 +662,19 @@ export class GameEngine {
   debugForceLevelUp(): void {
     if (this.mode !== 'playing') return;
     this.player.xp = this.player.xpNeeded;
-    this.checkLevelUp();
+    this.queueLevelUpsFromXp();
+    this.flushPendingLevelUp();
+  }
+
+  /** Debug helper: spawn & immediately defeat Boss to test cinematic victory slow-mo + final Gold Chest */
+  debugTestBossVictory(): void {
+    if (this.mode !== 'playing') return;
+    this.bossSpawned = true;
+    const boss = this.spawnEnemyAt('boss_shroom', this.player.x, this.player.y - 120, 1);
+    if (boss) {
+      this.activeBoss = boss;
+      this.killEnemy(boss);
+    }
   }
 
   /** Debug / showcase helper: trigger Cat Zoomies Fever immediately (key Z) */
@@ -757,7 +795,11 @@ export class GameEngine {
       rewards.push(picked);
     }
 
+    if (this.victoryStage === 'slowmo' || this.victoryStage === 'chest_pickup') {
+      this.victoryStage = 'awaiting_chest_claim';
+    }
     this.mode = 'chest';
+    this.clearInputs();
     this.sound.setBgmMode(this.zoomiesTimeLeft > 0, true);
     this.callbacks.onChestOpen(rewards, tier);
   }
@@ -765,6 +807,18 @@ export class GameEngine {
   applyChestRewards(rewards: UpgradeChoice[]): void {
     for (const r of rewards) {
       this.applyUpgrade(r, false);
+    }
+    if (this.victoryStage === 'awaiting_chest_claim') {
+      this.victoryStage = 'finishing';
+      this.victoryTimer = 0.65;
+      this.mode = 'playing';
+      this.sound.setBgmMode(false, false);
+      this.emitHud();
+      return;
+    }
+    if (this.flushPendingLevelUp()) {
+      this.sound.setBgmMode(this.zoomiesTimeLeft > 0, true);
+      return;
     }
     this.mode = 'playing';
     this.sound.setBgmMode(this.zoomiesTimeLeft > 0, false);
@@ -954,31 +1008,60 @@ export class GameEngine {
       this.updateParticlesAndTexts(safeDt * 0.45);
       return;
     }
-    this.timeSec += safeDt;
+
+    // Cinematic Boss Victory Phase: 1.65s slow-mo + white flash -> pick up Royal Gold Chest -> Victory Journal!
+    const simDt = this.victoryStage === 'slowmo' ? safeDt * 0.24 : safeDt;
+    if (this.victoryFlash > 0) {
+      this.victoryFlash = Math.max(0, this.victoryFlash - safeDt * 1.1);
+    }
+    if (this.victoryStage === 'slowmo') {
+      this.victoryTimer -= safeDt;
+      if (this.victoryTimer <= 0) {
+        this.victoryStage = 'chest_pickup';
+      }
+    } else if (this.victoryStage === 'chest_pickup') {
+      const hasChestOnGround = this.gems.some(
+        (g) => g.active && (g.tier === 'chest_gold' || g.tier === 'chest_silver' || g.tier === 'chest_wood')
+      );
+      if (!hasChestOnGround) {
+        this.victoryStage = 'finishing';
+        this.victoryTimer = 0.5;
+      }
+    } else if (this.victoryStage === 'finishing') {
+      this.victoryTimer -= safeDt;
+      if (this.victoryTimer <= 0) {
+        this.victoryStage = 'none';
+        this.finishGame(true);
+        return;
+      }
+    }
+
+    if (this.victoryStage === 'none') {
+      this.timeSec += simDt;
+    }
     if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - safeDt * 28);
     if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - safeDt * 2.6);
     if (this.hpBarHighlightTimer > 0) this.hpBarHighlightTimer = Math.max(0, this.hpBarHighlightTimer - safeDt);
-    if (this.player.invulnTimer > 0) this.player.invulnTimer = Math.max(0, this.player.invulnTimer - safeDt);
+    if (this.player.invulnTimer > 0) this.player.invulnTimer = Math.max(0, this.player.invulnTimer - simDt);
 
-    this.updatePlayerMovement(safeDt);
-    this.updateZoomies(safeDt);
-    this.updateSpawner(safeDt);
-    this.rebuildSpatialHash();
-    this.updateSkills(safeDt);
-    this.updateDogOrbit(safeDt);
-    this.updateLawnProps(safeDt);
-    this.updateProjectiles(safeDt);
-    this.updateVfx(safeDt);
-    this.updateEnemies(safeDt);
-    this.updateBossBehavior(safeDt);
-    this.updateEnemySpores(safeDt);
-    this.updateGems(safeDt);
-    this.updateParticlesAndTexts(safeDt);
-
-    if (this.bossSpawned && this.activeBoss && !this.activeBoss.active) {
-      this.finishGame(true);
-      return;
+    this.updatePlayerMovement(simDt);
+    this.updateZoomies(simDt);
+    if (this.victoryStage === 'none') {
+      this.updateSpawner(simDt);
     }
+    this.rebuildSpatialHash();
+    if (this.victoryStage === 'none') {
+      this.updateSkills(simDt);
+    }
+    this.updateDogOrbit(simDt);
+    this.updateLawnProps(simDt);
+    this.updateProjectiles(simDt);
+    this.updateVfx(simDt);
+    this.updateEnemies(simDt);
+    this.updateBossBehavior(simDt);
+    this.updateEnemySpores(simDt);
+    this.updateGems(simDt);
+    this.updateParticlesAndTexts(simDt);
 
     this.hudTimer += safeDt;
     if (this.hudTimer >= 0.08) {
@@ -1039,13 +1122,15 @@ export class GameEngine {
   private updateSpawner(dt: number): void {
     const t = this.timeSec;
 
-    // Curated 5-minute signature wave events!
+    // Curated 5-minute signature wave events (all spawn cleanly outside the live camera viewport!)
     if (t >= 60 && !this.waveEventsDone.has('ring_60')) {
       this.waveEventsDone.add('ring_60');
       const hpScale = 1 + t / 70;
+      const rx = this.viewW / 2 + 56;
+      const ry = this.viewH / 2 + 56;
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
-        this.spawnEnemyAt('mushroom', this.player.x + Math.cos(a) * 275, this.player.y + Math.sin(a) * 275, hpScale);
+        this.spawnEnemyAt('mushroom', this.player.x + Math.cos(a) * rx, this.player.y + Math.sin(a) * ry, hpScale);
       }
       this.callbacks.onToast('蘑菇合围圈来袭！撕开缺口或用疯跑撞飞它们！', 'kills');
     }
@@ -1054,12 +1139,13 @@ export class GameEngine {
       this.waveEventsDone.add('bunny_150');
       const hpScale = 1 + t / 70;
       const side = Math.random() > 0.5 ? 1 : -1;
+      const edgeX = this.viewW / 2 + 64;
       for (let i = 0; i < 16; i++) {
         const row = i % 4;
         const col = Math.floor(i / 4);
         this.spawnEnemyAt(
           'bunny',
-          this.player.x + side * (290 + col * 36),
+          this.player.x + side * (edgeX + col * 38),
           this.player.y + (row - 1.5) * 68,
           hpScale
         );
@@ -1071,17 +1157,19 @@ export class GameEngine {
     for (const et of eliteTimes) {
       if (t >= et && !this.eliteSpawnedAt.has(et)) {
         this.eliteSpawnedAt.add(et);
-        const angle = Math.random() * Math.PI * 2;
-        const dist = 340;
+        const pt = this.pickOffscreenSpawnPoint(72);
         const scale = 1 + t / 120;
-        this.spawnEnemyAt('chonk_mushroom', this.player.x + Math.cos(angle) * dist, this.player.y + Math.sin(angle) * dist, scale);
-        this.callbacks.onToast('皇冠精英菇出没！击败必掉全屏磁铁与大量宝石', 'crown');
+        this.spawnEnemyAt('chonk_mushroom', pt.x, pt.y, scale);
+        this.callbacks.onToast('皇冠精英菇出没！击败必掉【魔法宝箱】与大量宝石', 'crown');
       }
     }
 
     if (t >= GAME_DURATION_SEC - 40 && !this.bossSpawned) {
       this.bossSpawned = true;
-      const boss = this.spawnEnemyAt('boss_shroom', this.player.x, this.player.y - 360, 1);
+      // Spawn Boss strictly outside top edge of camera so it marches dramatically onto the lawn!
+      const bossX = this.player.x + (Math.random() - 0.5) * (this.viewW * 0.36);
+      const bossY = this.player.y - this.viewH / 2 - 88;
+      const boss = this.spawnEnemyAt('boss_shroom', bossX, bossY, 1);
       this.activeBoss = boss;
       this.screenShake = 9;
       this.callbacks.onToast('最终 Boss「巨型暴躁菇王」驾到！击败它守护草坪', 'crown');
@@ -1099,15 +1187,53 @@ export class GameEngine {
       const hpScale = 1 + t / 70 + (t > 160 ? (t - 160) / 80 : 0);
 
       for (let i = 0; i < burst; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const dist = 310 + Math.random() * 140;
-        const ex = this.player.x + Math.cos(angle) * dist;
-        const ey = this.player.y + Math.sin(angle) * dist;
+        const pt = this.pickOffscreenSpawnPoint(64);
         const kind: EnemyKind =
           t > 22 && Math.random() < Math.min(0.52, 0.22 + t / 420) ? 'bunny' : 'mushroom';
-        this.spawnEnemyAt(kind, ex, ey, hpScale);
+        this.spawnEnemyAt(kind, pt.x, pt.y, hpScale);
       }
     }
+  }
+
+  /** Picks a random spawn position strictly outside the live camera viewport rectangle (+margin)! */
+  pickOffscreenSpawnPoint(margin = 64): { x: number; y: number } {
+    const halfW = this.viewW / 2;
+    const halfH = this.viewH / 2;
+    const jitter = Math.random() * 44;
+    const topSpan = this.viewW + margin * 2;
+    const sideSpan = this.viewH + margin * 2;
+    const totalPerim = (topSpan + sideSpan) * 2;
+    let pick = Math.random() * totalPerim;
+
+    // 0: Top edge
+    if (pick < topSpan) {
+      return {
+        x: this.player.x - halfW - margin + pick,
+        y: this.player.y - halfH - margin - jitter
+      };
+    }
+    pick -= topSpan;
+    // 1: Bottom edge
+    if (pick < topSpan) {
+      return {
+        x: this.player.x - halfW - margin + pick,
+        y: this.player.y + halfH + margin + jitter
+      };
+    }
+    pick -= topSpan;
+    // 2: Left edge
+    if (pick < sideSpan) {
+      return {
+        x: this.player.x - halfW - margin - jitter,
+        y: this.player.y - halfH - margin + pick
+      };
+    }
+    pick -= sideSpan;
+    // 3: Right edge
+    return {
+      x: this.player.x + halfW + margin + jitter,
+      y: this.player.y - halfH - margin + pick
+    };
   }
 
   private countActiveEnemies(): number {
@@ -1889,6 +2015,7 @@ export class GameEngine {
   }
 
   private hurtPlayer(amount: number): void {
+    if (this.victoryStage !== 'none') return;
     this.player.hp = Math.max(0, this.player.hp - amount);
     this.player.invulnTimer = 0.85;
     this.hpBarHighlightTimer = 2.4;
@@ -2042,7 +2169,47 @@ export class GameEngine {
       );
     }
 
-    if (e.isElite) {
+    if (e.isBoss && !this.sandboxMode) {
+      // Cinematic Boss Victory Sequence: 1.65s slow-mo + golden white flash + clear mobs + Victory Royal Gold Chest!
+      this.victoryStage = 'slowmo';
+      this.victoryTimer = 1.65;
+      this.victoryFlash = 1.0;
+      this.screenShake = 11;
+      this.bossTelegraph.active = false;
+      this.sound.playLevelUp(true);
+
+      // Clear all remaining normal monsters & hostile spores so player celebrates safely!
+      for (const sp of this.enemySpores) sp.active = false;
+      for (const other of this.enemies) {
+        if (!other.active) continue;
+        other.active = false;
+        for (let p = 0; p < 3; p++) {
+          this.spawnParticle(other.x, other.y, (Math.random() - 0.5) * 60, -24, 12, '#fffaf0', 0.5, 'puff');
+        }
+      }
+
+      // Clamp Victory Gold Chest within 135px of hero so it lands right in front of the player!
+      const dx = e.x - this.player.x;
+      const dy = e.y - this.player.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const clamped = Math.min(dist, 135);
+      const cx = this.player.x + (dx / dist) * clamped;
+      const cy = this.player.y + (dy / dist) * clamped;
+      this.spawnGem(cx, cy, 0, 'chest_gold', true);
+
+      // Celebratory gold/pink gem fountain + auto-magnetize ALL EXP gems across the lawn!
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        this.spawnGem(cx + Math.cos(a) * 38, cy + Math.sin(a) * 38, 4, i % 2 === 0 ? 'gold' : 'pink', true);
+      }
+      for (const g of this.gems) {
+        const isChest = g.tier === 'chest_wood' || g.tier === 'chest_silver' || g.tier === 'chest_gold';
+        if (g.active && !isChest && g.tier !== 'heart') g.magnetized = true;
+      }
+
+      this.callbacks.onToast('菇王被击败啦！快捡起终极【皇家金宝箱】领取胜利大奖！', 'trophy');
+      this.emitHud();
+    } else if (e.isElite) {
       // Crisp 38ms micro-hitstop + juicy pop on Crown Elite takedown!
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.038);
       this.screenShake = Math.max(this.screenShake, 6.5);
@@ -2266,6 +2433,7 @@ export class GameEngine {
     const xpMult = 1 + this.passiveLevels.magnet * 0.12;
 
     for (const g of this.gems) {
+      if (this.mode !== 'playing') break;
       if (!g.active) continue;
 
       const dx = this.player.x - g.x;
@@ -2307,24 +2475,39 @@ export class GameEngine {
           this.sound.playGem();
           this.player.xp += g.value * xpMult;
           this.addZoomiesCharge(3.2);
-          this.checkLevelUp();
+          this.queueLevelUpsFromXp();
+          if (this.pendingLevelUps > 0 && this.victoryStage === 'none') {
+            this.flushPendingLevelUp();
+            return;
+          }
         }
       }
     }
   }
 
-  private checkLevelUp(): void {
-    if (this.player.xp < this.player.xpNeeded) return;
-    this.player.xp -= this.player.xpNeeded;
-    this.player.level += 1;
-    this.player.xpNeeded = Math.round(5 + this.player.level * 4.2 + Math.pow(this.player.level, 1.32));
+  /** Consumes all overflow XP into pendingLevelUps so multi-gem frames NEVER swallow a level-up! */
+  private queueLevelUpsFromXp(): void {
+    while (this.player.xp >= this.player.xpNeeded) {
+      this.player.xp -= this.player.xpNeeded;
+      this.player.level += 1;
+      this.player.xpNeeded = Math.round(5 + this.player.level * 4.2 + Math.pow(this.player.level, 1.32));
+      this.pendingLevelUps += 1;
+    }
+  }
+
+  /** Pops exactly one queued level-up modal if available; returns true when modal opened. */
+  private flushPendingLevelUp(): boolean {
+    if (this.pendingLevelUps <= 0 || this.victoryStage !== 'none') return false;
+    this.pendingLevelUps -= 1;
 
     const choices = this.buildUpgradeChoices();
     const hasEvo = choices.some((c) => c.isEvo);
     this.sound.playLevelUp(hasEvo);
     this.mode = 'levelup';
+    this.clearInputs();
     this.emitHud();
     this.callbacks.onLevelUp(choices, this.player.level, this.rerollsLeft);
+    return true;
   }
 
   private buildUpgradeChoices(): UpgradeChoice[] {
@@ -2472,6 +2655,9 @@ export class GameEngine {
     }
 
     if (resumePlaying) {
+      if (this.flushPendingLevelUp()) {
+        return;
+      }
       this.mode = 'playing';
       this.emitHud();
     }

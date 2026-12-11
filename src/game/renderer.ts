@@ -68,6 +68,12 @@ export class StorybookRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
+    // Boss Victory warm golden-white celebration flash!
+    if (engine.victoryFlash > 0) {
+      ctx.fillStyle = `rgba(255, 250, 224, ${(engine.victoryFlash * 0.72).toFixed(2)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     // Cat Zoomies Fever joyful rainbow screen aura border!
     if (engine.zoomiesTimeLeft > 0) {
       const pulse = 0.55 + Math.sin(engine.timeSec * 12) * 0.22;

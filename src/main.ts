@@ -516,6 +516,10 @@ const engine = new GameEngine({
 });
 
 function resizeCanvas(): void {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width > 10 && rect.height > 10) {
+    engine.resizeViewport(rect.width, rect.height);
+  }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(engine.viewW * dpr);
   canvas.height = Math.round(engine.viewH * dpr);
@@ -523,6 +527,10 @@ function resizeCanvas(): void {
 }
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => window.setTimeout(resizeCanvas, 80));
+if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+  new ResizeObserver(() => resizeCanvas()).observe(canvas.parentElement);
+}
 
 function clientToLogical(clientX: number, clientY: number): { x: number; y: number } {
   const rect = canvas.getBoundingClientRect();
@@ -589,10 +597,25 @@ window.addEventListener('keydown', (e) => {
     engine.debugTriggerZoomies();
   } else if (IS_DEV_MODE && e.code === 'KeyC') {
     engine.debugOpenChest();
+  } else if (IS_DEV_MODE && e.code === 'KeyB') {
+    engine.debugTestBossVictory();
   }
 });
 window.addEventListener('keyup', (e) => {
   engine.keys.delete(e.code);
+});
+
+// P0 #5: Clear held keys/joystick & auto-pause on Alt-Tab / tab switch so controls never stick!
+function autoPauseOnBackground(): void {
+  engine.clearInputs();
+  if (engine.mode === 'playing') {
+    engine.togglePause();
+    pauseOverlay.classList.remove('hidden');
+  }
+}
+window.addEventListener('blur', autoPauseOnBackground);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) autoPauseOnBackground();
 });
 
 function startGame(): void {
