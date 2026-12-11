@@ -19,15 +19,18 @@
           <a href="./index.html" class="back-game-btn" id="back-btn">← 返回试玩游戏</a>
           <div class="brand-title-wrap">
             <h1>萌宠魔法草坪 · 美术设定手册</h1>
-            <p class="brand-sub">方案 B+（鲜艳明快绘本水粉风）现行定稿资产与实机动效基准</p>
+            <p class="brand-sub">方案 B+（鲜艳明快绘本水粉风）定稿基准 · 点击任意资产卡片可 3D 翻面复制 AI 设定与作图提示词</p>
           </div>
         </div>
 
-        <div class="stage-bg-switcher" role="group" aria-label="精灵预览底色切换">
-          <span class="switch-label">底色预览</span>
-          <button class="bg-pill active" data-bg="meadow">阳光草坪</button>
-          <button class="bg-pill" data-bg="checker">透明棋盘</button>
-          <button class="bg-pill" data-bg="parchment">羊皮纸</button>
+        <div class="topbar-tools">
+          <button id="flip-all-btn" class="flip-all-btn" type="button">↻ 全部翻面看设定</button>
+          <div class="stage-bg-switcher" role="group" aria-label="精灵预览底色切换">
+            <span class="switch-label">底色预览</span>
+            <button class="bg-pill active" data-bg="meadow">阳光草坪</button>
+            <button class="bg-pill" data-bg="checker">透明棋盘</button>
+            <button class="bg-pill" data-bg="parchment">羊皮纸</button>
+          </div>
         </div>
       </div>
 
@@ -138,7 +141,7 @@
       <section id="enemies" class="bible-section">
         <div class="section-head">
           <h2>怪物与 Boss 图鉴</h2>
-          <p>点击下方任意怪物卡片，可实时预览游戏内的「纯白轮廓受击闪光 + 果冻挤压弹跳」反馈效果。</p>
+          <p>点击卡片任意处可 <strong>3D 翻面查看 AI 设定与生图提示词</strong>；点击下方「测试受击闪白」按钮可预览受击果冻挤压反馈。</p>
         </div>
         <div id="enemies-grid" class="asset-grid enemies-grid"></div>
       </section>
@@ -185,13 +188,7 @@
 
         <div class="palette-layout">
           <div id="swatch-grid" class="swatch-grid"></div>
-          <div class="meadow-specimen">
-            <div class="meadow-preview-box"></div>
-            <div class="specimen-meta">
-              <div class="specimen-title">无缝手绘水粉草坪（meadow_tile.webp）</div>
-              <p>512×512 双向平滑无缝拼接，约 19.6 KB。保留温和阳光光斑、手绘小草簇与低噪点小花，确保前景角色与技能特效清晰跳脱。</p>
-            </div>
-          </div>
+          <div id="meadow-card-host"></div>
         </div>
       </section>
 

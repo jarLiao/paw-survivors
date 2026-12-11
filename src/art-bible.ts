@@ -1,4 +1,5 @@
 import './art-bible.css';
+import { ASSET_AI_SPECS, AssetAiSpec, formatFullSpecMarkdown } from './game/artSpecs';
 import { MultiLaneRoulette } from './game/chestRoulette';
 import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './game/config';
 import { GameEngine } from './game/engine';
@@ -35,6 +36,115 @@ function showCopyToast(text: string): void {
   if (toastTimer !== null) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => copyToast.classList.add('hidden'), 1800);
 }
+
+function copyTextWithToast(text: string, label: string): void {
+  if (navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(text).catch(() => {});
+  }
+  showCopyToast(label);
+}
+
+/**
+ * Reusable 3D Flip Card builder:
+ * Front shows crisp finalized art + subtle "↻ 翻面设定" pill;
+ * Back reveals structured AI production spec + color chips + copy-ready B+ Gouache AI Prompt!
+ */
+const allFlipCards: HTMLElement[] = [];
+
+function createFlipCard(
+  spec: AssetAiSpec,
+  frontInnerHtml: string,
+  frontClassName: string,
+  extraCardClass = ''
+): HTMLElement {
+  const card = document.createElement('article');
+  card.className = `flip-card ${extraCardClass}`.trim();
+  card.dataset.specId = spec.id;
+  card.title = `点击翻面查看「${spec.name}」AI 设定与作图提示词`;
+
+  const colorChipsHtml = spec.colors
+    .map(
+      (c) =>
+        `<button type="button" class="spec-color-chip" data-hex="${c.hex}" title="点击复制 ${c.hex}"><i style="background:${c.hex}"></i><span>${c.label}</span><code>${c.hex}</code></button>`
+    )
+    .join('');
+
+  card.innerHTML = `
+    <div class="flip-inner">
+      <div class="flip-face flip-front ${frontClassName}">
+        ${frontInnerHtml}
+        <span class="flip-hint-pill" aria-hidden="true">↻ 翻面设定</span>
+      </div>
+      <div class="flip-face flip-back">
+        <div class="spec-back-head">
+          <div class="spec-back-titles">
+            <div class="spec-back-cat">${spec.category}</div>
+            <div class="spec-back-title">${spec.name}</div>
+          </div>
+          <button type="button" class="flip-back-btn">↺ 正面</button>
+        </div>
+        <div class="spec-back-body">
+          <div class="spec-row"><strong>规格：</strong>${spec.specSize}</div>
+          <div class="spec-row"><strong>剪影：</strong>${spec.silhouette}</div>
+          <div class="spec-row"><strong>要点：</strong>${spec.keyElements}</div>
+          <div class="spec-colors">${colorChipsHtml}</div>
+          <div class="spec-prompt-box">
+            <div class="spec-prompt-label">AI 作图提示词（英文 Prompt）</div>
+            <p class="spec-prompt-text">${spec.prompt}</p>
+          </div>
+        </div>
+        <div class="spec-back-actions">
+          <button type="button" class="spec-copy-btn spec-copy-prompt">复制生图 Prompt</button>
+          <button type="button" class="spec-copy-btn spec-copy-md">复制完整设定</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  card.addEventListener('click', () => {
+    card.classList.toggle('is-flipped');
+  });
+
+  card.querySelector('.flip-back-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    card.classList.remove('is-flipped');
+  });
+
+  card.querySelector('.spec-prompt-text')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+  });
+
+  card.querySelectorAll<HTMLButtonElement>('.spec-color-chip').forEach((chip) => {
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const hex = chip.dataset.hex ?? '';
+      copyTextWithToast(hex, `已复制色值 ${hex}`);
+    });
+  });
+
+  card.querySelector('.spec-copy-prompt')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    copyTextWithToast(spec.prompt, `已复制「${spec.name}」AI 作图 Prompt！`);
+  });
+
+  card.querySelector('.spec-copy-md')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    copyTextWithToast(formatFullSpecMarkdown(spec), `已复制「${spec.name}」完整 AI 设定文档！`);
+  });
+
+  allFlipCards.push(card);
+  return card;
+}
+
+// Topbar "Flip All / Reset All" convenience button
+const flipAllBtn = document.getElementById('flip-all-btn') as HTMLButtonElement | null;
+let allFlippedState = false;
+flipAllBtn?.addEventListener('click', () => {
+  allFlippedState = !allFlippedState;
+  allFlipCards.forEach((c) => c.classList.toggle('is-flipped', allFlippedState));
+  flipAllBtn.textContent = allFlippedState ? '↺ 全部翻回正面' : '↻ 全部翻面看设定';
+  flipAllBtn.classList.toggle('is-active', allFlippedState);
+});
 
 // 1. Finalized Playable Heroes Roster (4 upright B+ gouache heroes — no A/B comparison clutter!)
 interface HeroSpec {
@@ -98,9 +208,8 @@ const HEROES: HeroSpec[] = [
 
 const heroesGrid = document.getElementById('heroes-grid')!;
 HEROES.forEach((h) => {
-  const card = document.createElement('article');
-  card.className = 'asset-card';
-  card.innerHTML = `
+  const spec = ASSET_AI_SPECS[`hero_${h.id}`];
+  const frontHtml = `
     <div class="sprite-stage">
       <span class="status-badge status-confirmed">${h.statusText}</span>
       <img src="${h.img}" alt="${h.name}" />
@@ -114,24 +223,27 @@ HEROES.forEach((h) => {
       <div class="zoomies-box"><strong>疯跑时刻：</strong>${h.zoomies}</div>
     </div>
   `;
-  heroesGrid.appendChild(card);
+  heroesGrid.appendChild(createFlipCard(spec, frontHtml, 'asset-card'));
 });
 
-// 2. Enemies & Bosses (with interactive white hit-flash & jelly squash preview!)
+// 2. Enemies & Bosses (flip for AI spec; click button to preview white hit-flash!)
 const ENEMIES = [
   {
+    specId: 'enemy_mushroom',
     name: '暴躁红点蘑菇',
     file: 'mushroom.webp',
     img: './sprites/mushroom.webp',
     desc: '草坪主力基础小怪。亮樱桃红菌盖在春绿草地上辨识度极高，被击中时触发纯白轮廓闪光与 Q 弹挤压。'
   },
   {
+    specId: 'enemy_bunny',
     name: '靛蓝毛球兔',
     file: 'bunny.webp',
     img: './sprites/bunny.webp',
     desc: '高速跳跃突袭小怪。深靛紫毛绒造型配暖黄亮眼，与红蘑菇形成鲜明冷暖对比，掉落高价值金星经验豆。'
   },
   {
+    specId: 'enemy_boss',
     name: '皇冠暴躁菇王 Boss',
     file: 'boss_shroom.webp',
     img: './sprites/boss_shroom.webp',
@@ -141,13 +253,12 @@ const ENEMIES = [
 
 const enemiesGrid = document.getElementById('enemies-grid')!;
 ENEMIES.forEach((e) => {
-  const card = document.createElement('article');
-  card.className = 'asset-card';
-  card.innerHTML = `
-    <div class="sprite-stage" style="cursor:pointer" title="点击测试受击闪白">
+  const spec = ASSET_AI_SPECS[e.specId];
+  const frontHtml = `
+    <div class="sprite-stage">
       <span class="status-badge status-confirmed">已定稿入游</span>
       <img src="${e.img}" alt="${e.name}" />
-      <button class="stage-toggle-btn">点击测试受击闪白</button>
+      <button type="button" class="stage-toggle-btn">测试受击闪白</button>
     </div>
     <div class="asset-body">
       <div class="asset-top">
@@ -157,9 +268,12 @@ ENEMIES.forEach((e) => {
       <div class="asset-desc">${e.desc}</div>
     </div>
   `;
-  const stage = card.querySelector<HTMLElement>('.sprite-stage')!;
-  const img = card.querySelector<HTMLImageElement>('img')!;
-  stage.addEventListener('click', () => {
+  const card = createFlipCard(spec, frontHtml, 'asset-card');
+  const flashBtn = card.querySelector<HTMLButtonElement>('.stage-toggle-btn');
+  const img = card.querySelector<HTMLImageElement>('.sprite-stage img');
+  flashBtn?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (!img) return;
     img.classList.remove('hit-flash');
     void img.offsetWidth;
     img.classList.add('hit-flash');
@@ -168,7 +282,7 @@ ENEMIES.forEach((e) => {
   enemiesGrid.appendChild(card);
 });
 
-// 3. Finalized Current Active Skill & Passive Charm Icons (NO old vs new comparison!)
+// 3. Finalized Current Active Skill & Passive Charm Icons (All 3D Flippable!)
 const ACTIVE_ICON_NOTES: Record<ActiveSkillId, string> = {
   cat_claw: '三道粉金斜劈新月光刃，高光星芒领航，出招干脆利落',
   bear_paw: '毛绒大熊掌高空俯冲重砸，落地震出金裂纹与蜂蜜水花',
@@ -180,9 +294,8 @@ const activeIconsGrid = document.getElementById('active-icons-grid')!;
 ACTIVE_SKILL_ORDER.forEach((id) => {
   const def = ACTIVE_SKILLS[id];
   const passiveName = PASSIVES[def.evoPassive].name;
-  const card = document.createElement('article');
-  card.className = 'final-skill-card';
-  card.innerHTML = `
+  const spec = ASSET_AI_SPECS[`skill_${id}`];
+  const frontHtml = `
     <div class="final-skill-top">
       <div class="final-medallion-stage">
         <div class="final-medallion-big" style="background:${def.badgeBg}">
@@ -206,27 +319,27 @@ ACTIVE_SKILL_ORDER.forEach((id) => {
       </div>
     </div>
   `;
-  activeIconsGrid.appendChild(card);
+  activeIconsGrid.appendChild(createFlipCard(spec, frontHtml, 'final-skill-card'));
 });
 
 const passiveGrid = document.getElementById('passive-grid')!;
-passiveGrid.innerHTML = PASSIVE_ORDER.map((pid) => {
+PASSIVE_ORDER.forEach((pid) => {
   const p = PASSIVES[pid];
   const evoSkill = p.evoFor ? ACTIVE_SKILLS[p.evoFor].name : '通用属性强化';
-  return `
-    <div class="passive-card">
-      <div class="passive-icon-wrap" style="background:${p.badgeBg}">${paintedIconHtml(pid, p.name)}</div>
-      <div class="passive-meta">
-        <div class="passive-title-row">
-          <span class="passive-title">${p.name}</span>
-          <span class="shape-tag shape-square">方形被动</span>
-        </div>
-        <div class="passive-desc">${p.desc}</div>
-        <div class="passive-evo-link">联动：${evoSkill}</div>
+  const spec = ASSET_AI_SPECS[`passive_${pid}`];
+  const frontHtml = `
+    <div class="passive-icon-wrap" style="background:${p.badgeBg}">${paintedIconHtml(pid, p.name)}</div>
+    <div class="passive-meta">
+      <div class="passive-title-row">
+        <span class="passive-title">${p.name}</span>
+        <span class="shape-tag shape-square">方形被动</span>
       </div>
+      <div class="passive-desc">${p.desc}</div>
+      <div class="passive-evo-link">联动：${evoSkill}</div>
     </div>
   `;
-}).join('');
+  passiveGrid.appendChild(createFlipCard(spec, frontHtml, 'passive-card', 'flip-compact'));
+});
 
 // 4. Three-Tier Magic Chests (Wood / Silver / Gold) + Ground Drops Specimen
 interface ChestSpec {
@@ -289,9 +402,9 @@ const CHEST_SPECS: ChestSpec[] = [
 ];
 
 const chestTiersGrid = document.getElementById('chest-tiers-grid')!;
-chestTiersGrid.innerHTML = CHEST_SPECS.map(
-  (c) => `
-  <article class="chest-tier-card tier-${c.tier}">
+CHEST_SPECS.forEach((c) => {
+  const spec = ASSET_AI_SPECS[`chest_${c.tier}`];
+  const frontHtml = `
     <div class="chest-stage tier-stage-${c.tier}">
       <div class="chest-beam-fx"></div>
       <div class="chest-ring-fx"></div>
@@ -320,40 +433,49 @@ chestTiersGrid.innerHTML = CHEST_SPECS.map(
         </div>
       </div>
     </div>
-  </article>
-`
-).join('');
+  `;
+  chestTiersGrid.appendChild(createFlipCard(spec, frontHtml, `chest-tier-card tier-${c.tier}`));
+});
 
 const artAssets = createStorybookAssets();
 const DROPS = [
-  { name: '天青经验钻', desc: '基础小怪掉落，粗白贴纸外边 + 青蓝光晕', sprite: artAssets.gemCyan },
-  { name: '金星经验豆', desc: '高速毛球兔掉落，双倍经验 + 暖金星芒', sprite: artAssets.gemGold },
-  { name: '粉晶大宝石', desc: '精英与高阶怪掉落，四倍经验 + 樱粉晶芒', sprite: artAssets.gemPink },
-  { name: '全屏星光磁铁', desc: '奶油圆章 + 垂直青光柱 + 离屏方向气泡', sprite: artAssets.itemMagnet },
-  { name: '草坪回血红心', desc: '奶油圆章 + 垂直粉光柱 + 离屏方向气泡', sprite: artAssets.itemHeart }
+  { specId: 'drop_gem_cyan', name: '天青经验钻', desc: '基础小怪掉落，粗白贴纸外边 + 青蓝光晕', sprite: artAssets.gemCyan },
+  { specId: 'drop_gem_gold', name: '金星经验豆', desc: '高速毛球兔掉落，双倍经验 + 暖金星芒', sprite: artAssets.gemGold },
+  { specId: 'drop_gem_pink', name: '粉晶大宝石', desc: '精英与高阶怪掉落，四倍经验 + 樱粉晶芒', sprite: artAssets.gemPink },
+  { specId: 'drop_magnet', name: '全屏星光磁铁', desc: '奶油圆章 + 垂直青光柱 + 离屏方向气泡', sprite: artAssets.itemMagnet },
+  { specId: 'drop_heart', name: '草坪回血红心', desc: '奶油圆章 + 垂直粉光柱 + 离屏方向气泡', sprite: artAssets.itemHeart }
 ];
 
 const dropsGrid = document.getElementById('drops-grid')!;
 DROPS.forEach((d) => {
-  const card = document.createElement('div');
-  card.className = 'drop-card';
-  const stage = document.createElement('div');
-  stage.className = 'drop-stage';
-  const img = document.createElement('img');
-  img.src = d.sprite.canvas.toDataURL();
-  img.style.width = `${Math.round(d.sprite.w * 1.45)}px`;
-  img.style.height = `${Math.round(d.sprite.h * 1.45)}px`;
-  img.alt = d.name;
-  stage.appendChild(img);
-
-  const meta = document.createElement('div');
-  meta.className = 'drop-meta';
-  meta.innerHTML = `<h4>${d.name}</h4><p>${d.desc}</p>`;
-
-  card.appendChild(stage);
-  card.appendChild(meta);
-  dropsGrid.appendChild(card);
+  const spec = ASSET_AI_SPECS[d.specId];
+  const imgUrl = d.sprite.canvas.toDataURL();
+  const wPx = Math.round(d.sprite.w * 1.45);
+  const hPx = Math.round(d.sprite.h * 1.45);
+  const frontHtml = `
+    <div class="drop-stage">
+      <img src="${imgUrl}" alt="${d.name}" style="width:${wPx}px;height:${hPx}px" />
+    </div>
+    <div class="drop-meta">
+      <h4>${d.name}</h4>
+      <p>${d.desc}</p>
+    </div>
+  `;
+  dropsGrid.appendChild(createFlipCard(spec, frontHtml, 'drop-card', 'flip-compact'));
 });
+
+// Seamless Sunlit Meadow Background Flip Card!
+const meadowCardHost = document.getElementById('meadow-card-host');
+if (meadowCardHost) {
+  const meadowFrontHtml = `
+    <div class="meadow-preview-box"></div>
+    <div class="specimen-meta">
+      <div class="specimen-title">无缝手绘水粉草坪（meadow_tile.webp）</div>
+      <p>512×512 双向平滑无缝拼接，约 19.6 KB。保留温和阳光光斑、手绘小草簇与低噪点小花，确保前景角色与技能特效清晰跳脱。</p>
+    </div>
+  `;
+  meadowCardHost.appendChild(createFlipCard(ASSET_AI_SPECS.bg_meadow, meadowFrontHtml, 'meadow-specimen'));
+}
 
 // 5. B+ Color Palette Swatches
 const PALETTE = [
