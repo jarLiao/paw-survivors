@@ -752,8 +752,8 @@ export class StorybookRenderer {
     ctx.save();
     ctx.rotate(angle);
     ctx.fillStyle = arrowColor;
-    ctx.strokeStyle = borderColor ?? '#4b2d1b';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = borderColor ?? (isThreat ? '#a82638' : '#7d4820');
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(28, 0);
     ctx.lineTo(16, -7.5);
@@ -765,8 +765,8 @@ export class StorybookRenderer {
 
     // Storybook circular bubble
     ctx.fillStyle = bubbleBg;
-    ctx.strokeStyle = borderColor ?? (isThreat ? '#b82436' : '#4b2d1b');
-    ctx.lineWidth = isThreat || haloColor ? 3 : 2.5;
+    ctx.strokeStyle = borderColor ?? (isThreat ? '#c43248' : '#8a5224');
+    ctx.lineWidth = isThreat || haloColor ? 2.8 : 2.2;
     ctx.beginPath();
     ctx.arc(0, 0, 19, 0, Math.PI * 2);
     ctx.fill();
@@ -1044,14 +1044,14 @@ export class StorybookRenderer {
 
     ctx.save();
     ctx.globalAlpha = barAlpha;
-    ctx.fillStyle = '#4b2d1b';
+    ctx.fillStyle = '#703d1a';
     ctx.beginPath();
-    ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 5);
+    ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 5.5);
     ctx.fill();
 
-    ctx.fillStyle = '#6c3b29';
+    ctx.fillStyle = '#4e2a14';
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 3.5);
+    ctx.roundRect(bx, by, bw, bh, 4);
     ctx.fill();
 
     if (pct > 0) {
@@ -1135,14 +1135,29 @@ export class StorybookRenderer {
     ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 6, spr.w, spr.h);
     ctx.restore();
 
-    // Mini HP bar for Elite enemies
+    // Mini rounded warm-oak HP bar for Elite enemies
     if (e.isElite && !e.isBoss && e.hp < e.maxHp) {
-      const bw = 42;
+      const bw = 44;
       const bh = 6;
-      ctx.fillStyle = '#4b2d1b';
-      ctx.fillRect(e.x - bw / 2 - 1, e.y - e.radius - 18, bw + 2, bh + 2);
-      ctx.fillStyle = '#ff5c72';
-      ctx.fillRect(e.x - bw / 2, e.y - e.radius - 17, bw * Math.max(0, e.hp / e.maxHp), bh);
+      const ex = e.x - bw / 2;
+      const ey = e.y - e.radius - 18;
+      ctx.save();
+      ctx.fillStyle = '#703d1a';
+      ctx.beginPath();
+      ctx.roundRect(ex - 1.5, ey - 1.5, bw + 3, bh + 3, 4);
+      ctx.fill();
+      ctx.fillStyle = '#4c2614';
+      ctx.beginPath();
+      ctx.roundRect(ex, ey, bw, bh, 3);
+      ctx.fill();
+      const ratio = Math.max(0, e.hp / e.maxHp);
+      if (ratio > 0) {
+        ctx.fillStyle = '#ff5e76';
+        ctx.beginPath();
+        ctx.roundRect(ex, ey, bw * ratio, bh, 3);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 

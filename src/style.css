@@ -2101,7 +2101,8 @@ body {
   background: #edfbe8;
 }
 
-/* Warm carved wooden secondary buttons (Reroll / Restart) */
+/* Warm carved wooden secondary buttons (Reroll .wood-pill-btn / Restart .wood-secondary-btn) */
+.wood-pill-btn,
 .reroll-btn,
 .wood-secondary-btn {
   background: linear-gradient(180deg, #fff6df 0%, #ebd09a 100%);
@@ -2113,10 +2114,116 @@ body {
   color: #5c3214;
 }
 
+.wood-pill-btn:hover:not(:disabled),
 .reroll-btn:hover:not(:disabled),
 .wood-secondary-btn:hover {
   filter: brightness(1.04);
   transform: translateY(-1px);
+}
+
+/* Integrated golden-wood Level Crest, warm oak skill/passive level badges & soft caramel widgets */
+.xp-level-crest {
+  border: 1.8px solid #8a4a18;
+  background: linear-gradient(180deg, #ffe98a 0%, #f0a42b 100%);
+  color: #5c2e0e;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.72),
+    0 2px 4px rgba(58, 28, 8, 0.28);
+}
+
+.skill-lv-pip,
+.passive-mini-lv {
+  background: linear-gradient(180deg, #8c4e20 0%, #5e2f10 100%);
+  border: 1.5px solid #ffe49c;
+  color: #fffdf2;
+  box-shadow: 0 2px 4px rgba(48, 22, 6, 0.35);
+}
+
+.skill-pip-dot {
+  background: rgba(255, 248, 224, 0.6);
+  border: 1.2px solid rgba(112, 62, 24, 0.65);
+}
+
+.skill-pip-dot.filled {
+  background: #ffe05c;
+  border-color: #9e5414;
+}
+
+.card-star-pip {
+  background: rgba(164, 114, 58, 0.22);
+  border: 1.2px solid rgba(138, 84, 34, 0.42);
+}
+
+.card-star-pip.filled {
+  background: #f5aa28;
+  border-color: #9c5210;
+}
+
+.card-star-pip.next {
+  background: #64d268;
+  border-color: #2f7d36;
+}
+
+/* Frameless hand-painted Pause / GameOver / Guide / Toast sprites */
+.modal-emblem,
+.journal-seal {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 6px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-emblem-sprite,
+.journal-seal-sprite {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 8px rgba(68, 38, 14, 0.28));
+}
+
+.guide-cat-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(68, 38, 14, 0.25));
+}
+
+.toast-sprite-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(68, 38, 14, 0.28));
+}
+
+.guide-shortcuts kbd {
+  background: linear-gradient(180deg, #fffdf6 0%, #f3dfba 100%);
+  border: 1.5px solid #9c622b;
+  color: #5c3214;
+  box-shadow: 0 2px 0 rgba(140, 86, 36, 0.45);
+}
+
+/* Soft caramel Damage Contribution panel & tracks */
+.journal-damage-section {
+  background: rgba(255, 252, 242, 0.72);
+  border: 1.6px solid rgba(145, 92, 42, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dmg-track {
+  background: rgba(164, 114, 58, 0.22);
+  border: 1.2px solid rgba(138, 84, 34, 0.42);
+}
+
+.new-record-stamp {
+  border: 2px solid #d13850;
+  background: linear-gradient(180deg, #fff4f5 0%, #ffdce1 100%);
 }
 
 /* Warm storybook parchment Toast Banner & Zoomies Countdown Pill */
@@ -2233,53 +2340,18 @@ body {
   filter: drop-shadow(0 0 20px rgba(255, 208, 48, 0.58)) drop-shadow(0 18px 32px rgba(68, 32, 8, 0.45));
 }
 
-/* ==================== 0. 绘本启动预加载幕布（零旧图闪烁） ==================== */
-.boot-paw-badge {
-  width: 72px;
-  height: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  filter: drop-shadow(0 6px 10px rgba(48, 78, 22, 0.3));
-  animation: bootPawHop 0.72s ease-in-out infinite alternate;
+/* ==================== 0. 绘本启动预加载幕布动画（主样式已内联至 index.html 零闪烁） ==================== */
+.boot-cat-badge {
+  animation: bootCatHop 0.76s ease-in-out infinite alternate;
 }
 
-@keyframes bootPawHop {
+@keyframes bootCatHop {
   from {
     transform: translateY(0) scale(1);
   }
   to {
-    transform: translateY(-7px) scale(1.06);
+    transform: translateY(-7px) scale(1.05);
   }
-}
-
-.boot-loading-pill {
-  padding: 5px 16px;
-  border-radius: 999px;
-  background: #fff9e6;
-  border: 2.4px solid var(--ink);
-  box-shadow: 0 3px 0 var(--ink);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.5px;
-}
-
-.boot-progress-track {
-  width: 150px;
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(75, 45, 27, 0.28);
-  border: 2px solid var(--ink);
-  overflow: hidden;
-}
-
-.boot-progress-fill {
-  width: 24%;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #ffd84d 0%, #ff8ac0 100%);
-  transition: width 0.22s ease-out;
 }
 
 /* 三档宝箱弹窗差异化英雄宝箱光效（保留 9-Slice 藤蔓羊皮纸主框不变形！） */

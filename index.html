@@ -14,9 +14,10 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=ZCOOL+KuaiLe&display=swap"
       rel="stylesheet"
     />
-    <!-- Critical inline styles so the warm meadow loading curtain paints on frame 0 with ZERO FOUC -->
+    <link rel="preload" as="image" href="./sprites/cat_hero.webp" />
+    <!-- Critical inline styles so the warm storybook meadow loading curtain paints on frame 0 with ZERO FOUC -->
     <style>
-      html, body { background: #7cb853; }
+      html, body { background: #8ec957; margin: 0; }
       #boot-curtain {
         position: absolute;
         inset: 0;
@@ -25,13 +26,73 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 14px;
-        background: radial-gradient(circle at 50% 42%, #b5e17c 0%, #86be52 65%, #6aa13d 100%);
-        transition: opacity 0.3s ease;
+        gap: 12px;
+        background:
+          radial-gradient(circle at 50% 42%, rgba(255, 250, 224, 0.32) 0%, rgba(154, 214, 96, 0.1) 46%, rgba(98, 158, 52, 0.35) 100%),
+          url('./sprites/meadow_tile.webp') center / 340px repeat,
+          #92cd5a;
+        transition: opacity 0.32s ease;
       }
       #boot-curtain.is-done {
         opacity: 0;
         pointer-events: none;
+      }
+      .boot-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 20px 26px 22px;
+        border-radius: 22px;
+        background: linear-gradient(180deg, rgba(255, 252, 242, 0.94) 0%, rgba(246, 230, 194, 0.94) 100%);
+        border: 2.5px solid #9c622b;
+        box-shadow:
+          inset 0 2px 0 rgba(255, 255, 255, 0.9),
+          0 0 0 3px rgba(217, 155, 82, 0.55),
+          0 14px 28px rgba(48, 28, 10, 0.28);
+      }
+      .boot-cat-badge {
+        width: 84px;
+        height: 84px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .boot-cat-img {
+        width: 82px;
+        height: 82px;
+        object-fit: contain;
+        filter: drop-shadow(0 6px 10px rgba(68, 42, 16, 0.28));
+      }
+      .boot-brand {
+        font-family: 'ZCOOL KuaiLe', 'Fredoka', 'PingFang SC', sans-serif;
+        font-size: 22px;
+        color: #6b3814;
+        letter-spacing: 1px;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+      }
+      .boot-loading-pill {
+        font-size: 12px;
+        font-weight: 800;
+        color: #8c5222;
+        letter-spacing: 0.4px;
+      }
+      .boot-progress-track {
+        width: 176px;
+        height: 12px;
+        padding: 2px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #7c451e 0%, #9b5c2c 100%);
+        box-shadow: inset 0 2px 3px rgba(42, 20, 6, 0.45);
+        overflow: hidden;
+      }
+      .boot-progress-fill {
+        width: 28%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #ffe26a 0%, #ffad36 100%);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.72);
+        transition: width 0.22s ease-out;
       }
     </style>
   </head>
@@ -40,21 +101,17 @@
       <div class="stage-frame">
         <canvas id="game-canvas"></canvas>
 
-        <!-- 绘本启动预加载幕布：所有 B+ 水粉原画与字体就绪后再平滑淡出，彻底杜绝闪旧图 -->
+        <!-- 绘本启动预加载幕布：与游戏本体 100% 同源的阳光草坪 + 手绘小橘猫 + 暖木进度槽 -->
         <div id="boot-curtain" aria-live="polite">
-          <div class="boot-paw-badge" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
-              <circle cx="32" cy="32" r="29" fill="#FFF8E2" stroke="#4B2D1B" stroke-width="3.5" />
-              <ellipse cx="32" cy="39" rx="11.5" ry="9" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.6" />
-              <circle cx="19" cy="27" r="4.6" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
-              <circle cx="27.5" cy="21" r="4.8" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
-              <circle cx="36.5" cy="21" r="4.8" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
-              <circle cx="45" cy="27" r="4.6" fill="#F59C42" stroke="#4B2D1B" stroke-width="2.4" />
-            </svg>
-          </div>
-          <div class="boot-loading-pill">正在铺开阳光草坪…</div>
-          <div class="boot-progress-track">
-            <div id="boot-progress-fill" class="boot-progress-fill"></div>
+          <div class="boot-card">
+            <div class="boot-cat-badge" aria-hidden="true">
+              <img src="./sprites/cat_hero.webp" alt="萌宠魔法草坪" class="boot-cat-img" />
+            </div>
+            <div class="boot-brand">萌宠魔法草坪</div>
+            <div class="boot-loading-pill">正在铺开阳光草坪…</div>
+            <div class="boot-progress-track">
+              <div id="boot-progress-fill" class="boot-progress-fill"></div>
+            </div>
           </div>
         </div>
 

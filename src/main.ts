@@ -27,6 +27,9 @@ for (const [k, rel] of Object.entries(UI_SPRITE_VARS)) {
 }
 
 function renderItemIcon(key: UiIconName, alt = ''): string {
+  if (key === 'snack') {
+    return `<img src="./sprites/item_heart.webp" alt="${alt || '补给'}" class="painted-icon-img" decoding="async" />`;
+  }
   if (isPaintedIconKey(key)) {
     return paintedIconHtml(key, alt);
   }
@@ -121,8 +124,14 @@ function initStaticIcons(): void {
   mount('levelup-sparkle-l', 'sparkle');
   mount('levelup-sparkle-r', 'sparkle');
   mount('reroll-icon', 'reroll');
-  mount('pause-emblem', 'cat_claw');
-  mount('guide-icon', 'sparkle');
+  const pauseEmblemEl = document.getElementById('pause-emblem');
+  if (pauseEmblemEl) {
+    pauseEmblemEl.innerHTML = `<img src="./sprites/cat_hero.webp" alt="小橘猫" class="modal-emblem-sprite" />`;
+  }
+  const guideIconEl = document.getElementById('guide-icon');
+  if (guideIconEl) {
+    guideIconEl.innerHTML = `<img src="./sprites/cat_hero.webp" alt="图鉴" class="guide-cat-icon" />`;
+  }
   mount('zoomies-icon', 'sparkle');
 
   muteBtn.innerHTML = '';
@@ -175,7 +184,19 @@ function formatTime(sec: number): string {
 }
 
 function showToast(msg: string, icon: UiIconName): void {
-  toastIconEl.innerHTML = uiIcon(icon);
+  const spriteMap: Partial<Record<UiIconName, string>> = {
+    cat_claw: './sprites/cat_hero.webp',
+    magnet_event: './sprites/item_magnet.webp',
+    kills: './sprites/mushroom.webp',
+    crown: './sprites/boss_shroom.webp',
+    sparkle: './sprites/cat_zoomies.webp',
+    heart: './sprites/item_heart.webp',
+    trophy: './sprites/chest_gold.webp'
+  };
+  const spr = spriteMap[icon];
+  toastIconEl.innerHTML = spr
+    ? `<img src="${spr}" alt="" class="toast-sprite-icon" />`
+    : uiIcon(icon);
   toastTextEl.textContent = msg;
   toastBannerEl.classList.remove('hidden');
   if (toastTimeout !== null) window.clearTimeout(toastTimeout);
@@ -379,7 +400,7 @@ function showLevelUpModal(choices: UpgradeChoice[], level: number, rerollsLeft: 
 }
 
 function showGameOver(victory: boolean, hud: HudSnapshot): void {
-  resultSealEl.innerHTML = uiIcon(victory ? 'trophy' : 'cat_claw');
+  resultSealEl.innerHTML = `<img src="${victory ? './sprites/chest_gold.webp' : './sprites/cat_hero.webp'}" alt="" class="journal-seal-sprite" />`;
   resultTitleEl.textContent = victory ? '草坪守护大胜利！' : '草坪冒险暂告段落';
   resultSubEl.textContent = victory
     ? '阳光草坪恢复和平啦，来看看萌宠们的战绩手账吧'

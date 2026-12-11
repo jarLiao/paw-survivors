@@ -56,6 +56,9 @@ const FALLBACK_POOL: RoulettePoolTile[] = [
 ];
 
 function renderIcon(key: UiIconName, alt: string): string {
+  if (key === 'snack') {
+    return `<img src="./sprites/item_heart.webp" alt="${alt}" class="painted-icon-img" decoding="async" />`;
+  }
   return isPaintedIconKey(key) ? paintedIconHtml(key, alt) : uiIcon(key);
 }
 
