@@ -88,10 +88,26 @@ export class GameEngine {
   zoomiesTimeLeft = 0;
   readonly zoomiesDuration = 4.8;
   private zoomiesTriggerCount = 0;
+  zoomiesCombo = 0;
+  zoomiesComboPopTimer = 0;
+  private zoomiesBrakeDone = false;
   heroScale = 1.0;
   private ramHitCooldowns = new Map<number, number>();
   private lastMoveAngle = 0;
   private bonusDamageStacks = 0;
+
+  // Dynamic AI Director (DDA) & Golden 30s Onboarding state
+  private killBuckets = [0, 0, 0, 0, 0];
+  private killBucketIdx = 0;
+  private killBucketTimer = 0;
+  private directorTimer = 0;
+  directorState: 'overkill' | 'balanced' | 'struggling' = 'balanced';
+  private overkillSustainSec = 0;
+  private lastSwarmRushSec = -999;
+  private swarmRushAlt = 0;
+  private bossAddTimer = 0;
+  onboardingPhase: 0 | 1 | 2 | 3 | 4 = 0;
+  private onboardingMagnetSpawned = false;
 
   // Per-animal damage stats for the Adventure Journal
   damageBySkill: Record<ActiveSkillId, number> = {
@@ -243,7 +259,12 @@ export class GameEngine {
         knockVx: 0,
         knockVy: 0,
         isElite: false,
-        isBoss: false
+        isBoss: false,
+        panicTimer: 0,
+        bowlingTimer: 0,
+        bowlingSpin: 0,
+        bowlingAngle: 0,
+        bowlingDepth: 0
       });
     }
     for (let i = 0; i < 220; i++) {
@@ -295,7 +316,7 @@ export class GameEngine {
         damagePerTick: 0
       });
     }
-    for (let i = 0; i < 280; i++) {
+    for (let i = 0; i < 360; i++) {
       this.gems.push({
         active: false,
         x: 0,
@@ -390,6 +411,9 @@ export class GameEngine {
     this.player.facing = 1;
     this.heroScale = 1.0;
     this.zoomiesTimeLeft = 0;
+    this.zoomiesCombo = 0;
+    this.zoomiesComboPopTimer = 0;
+    this.zoomiesBrakeDone = false;
     // Ambient glowing spinning bones gently orbiting the Cat Mage on title showcase
     this.dogOrbit.count = 2;
     this.dogOrbit.evolved = false;
@@ -435,12 +459,27 @@ export class GameEngine {
     this.pendingLevelUps = 0;
     this.victoryStage = 'none';
     this.victoryTimer = 0;
-    this.zoomiesCharge = 0;
+    this.zoomiesCharge = 65;
     this.zoomiesTimeLeft = 0;
     this.zoomiesTriggerCount = 0;
+    this.zoomiesCombo = 0;
+    this.zoomiesComboPopTimer = 0;
+    this.zoomiesBrakeDone = false;
     this.heroScale = 1.0;
     this.lastMoveAngle = 0;
     this.bonusDamageStacks = 0;
+    this.killBuckets.fill(0);
+    this.killBucketIdx = 0;
+    this.killBucketTimer = 0;
+    this.directorTimer = 0;
+    this.directorState = 'balanced';
+    this.overkillSustainSec = 0;
+    this.lastSwarmRushSec = -999;
+    this.swarmRushAlt = 0;
+    this.bossAddTimer = 0;
+    this.onboardingPhase = 0;
+    this.onboardingMagnetSpawned = false;
+    this.spawnTimer = 0;
     this.ramHitCooldowns.clear();
     this.eliteSpawnedAt.clear();
     this.waveEventsDone.clear();
@@ -479,6 +518,10 @@ export class GameEngine {
       dog_swirl: false,
       carrot_split: false
     };
+    this.auroraFusions = {
+      star_rainbow_claw: false,
+      honey_meteor_rain: false
+    };
     this.passiveLevels = {
       haste: 0,
       area: 0,
@@ -496,14 +539,31 @@ export class GameEngine {
     this.dogOrbit.count = 0;
     this.dogOrbit.evolved = false;
 
-    // Welcome ring of cute mushrooms so action begins immediately + a glowing magnet nearby to showcase drops
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.3;
-      this.spawnEnemyAt('mushroom', Math.cos(a) * 230, Math.sin(a) * 230, 1);
+    // Phase 0: Golden 30s zero-text breadcrumb opening (no opening magnet!)
+    const breadcrumbGems: Array<[number, number]> = [
+      [78, -8],
+      [122, -16],
+      [166, -12],
+      [208, 4]
+    ];
+    for (const [gx, gy] of breadcrumbGems) {
+      this.spawnGem(gx, gy, 1, 'cyan', false);
     }
-    this.spawnGem(145, -130, 0, 'magnet');
+    const welcomeMushrooms: Array<[number, number]> = [
+      [235, -30],
+      [252, 18],
+      [225, 48]
+    ];
+    for (const [mx, my] of welcomeMushrooms) {
+      const e = this.spawnEnemyAt('mushroom', mx, my, 1);
+      if (e) {
+        e.maxHp = 12;
+        e.hp = 12;
+        e.speed = 34;
+        e.xpValue = 1;
+      }
+    }
 
-    this.callbacks.onToast('萌宠魔法草坪开战！收集宝石解锁四大动物特效', 'cat_claw');
     this.emitHud();
   }
 
@@ -548,6 +608,9 @@ export class GameEngine {
     this.player.maxHp = 6;
     this.player.level = 5;
     this.zoomiesTimeLeft = 0;
+    this.zoomiesCombo = 0;
+    this.zoomiesComboPopTimer = 0;
+    this.zoomiesBrakeDone = false;
     this.heroScale = 1.0;
     this.dogOrbit.count = 0;
     this.activeLevels = { cat_claw: 0, bear_paw: 0, dog_swirl: 0, carrot_split: 0 };
@@ -576,6 +639,9 @@ export class GameEngine {
 
   setSandboxHeroMotion(motion: 'idle' | 'run' | 'zoomies'): void {
     this.sandboxMotion = motion;
+    this.zoomiesCombo = 0;
+    this.zoomiesComboPopTimer = 0;
+    this.zoomiesBrakeDone = false;
     if (motion === 'zoomies') {
       this.zoomiesTimeLeft = 999;
       this.sound.playZoomiesStart();
@@ -1113,6 +1179,35 @@ export class GameEngine {
     this.zoomiesCharge = 0;
     this.zoomiesTriggerCount += 1;
     this.zoomiesTimeLeft = this.zoomiesDuration;
+    this.zoomiesCombo = 0;
+    this.zoomiesComboPopTimer = 0;
+    this.zoomiesBrakeDone = false;
+    if (!this.sandboxMode && this.onboardingPhase < 2) {
+      this.onboardingPhase = 2;
+    }
+
+    // A.1.2: Stop any in-flight magnetized gems from sneaking in and popping level-up modals during Zoomies!
+    if (this.victoryStage === 'none') {
+      for (const g of this.gems) {
+        if (g.active && g.magnetized) g.magnetized = false;
+      }
+    }
+
+    // A.2.1: Startle visible non-Boss monsters with "!" panic timer
+    const halfW = this.viewW / 2 + 30;
+    const halfH = this.viewH / 2 + 30;
+    for (const e of this.enemies) {
+      if (!e.active || e.hp <= 0 || e.isBoss) continue;
+      if (Math.abs(e.x - this.player.x) <= halfW && Math.abs(e.y - this.player.y) <= halfH) {
+        e.panicTimer = 0.85 + Math.random() * 0.35;
+      }
+    }
+
+    // A.3: Spawn a bowling-pin triangle of fragile mushrooms ahead of the hero's travel direction
+    if (!this.sandboxMode && this.victoryStage === 'none') {
+      this.spawnZoomiesBowlingFormation();
+    }
+
     this.hitstopTimer = 0.042;
     this.screenShake = 7;
     this.sound.playZoomiesStart();
@@ -1134,6 +1229,112 @@ export class GameEngine {
       );
     }
     this.emitHud();
+  }
+
+  private spawnZoomiesBowlingFormation(): void {
+    const t = this.timeSec;
+    const hpScale = (1 + t / 70 + (t > 160 ? (t - 160) / 80 : 0)) * 0.65;
+    const ang = this.lastMoveAngle;
+    const fx = Math.cos(ang);
+    const fy = Math.sin(ang);
+    const px = -fy;
+    const py = fx;
+    const dist = Math.max(this.viewW, this.viewH) * 0.5 + 36;
+    const apexX = this.player.x + fx * dist;
+    const apexY = this.player.y + fy * dist;
+    const rows = this.activeBoss?.active ? 3 : 4; // 6 pins during Boss fight, 10 pins normally
+    const rowStep = 34;
+    const colStep = 38;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c <= r; c++) {
+        const ex = apexX + fx * (r * rowStep) + px * ((c - r * 0.5) * colStep);
+        const ey = apexY + fy * (r * rowStep) + py * ((c - r * 0.5) * colStep);
+        const spawned = this.spawnEnemyAt('mushroom', ex, ey, hpScale);
+        if (!spawned) return;
+      }
+    }
+  }
+
+  getMoveAngle(): number {
+    return this.lastMoveAngle;
+  }
+
+  getCatClawPreTelegraphAlpha(): number {
+    if (
+      this.mode !== 'playing' ||
+      this.sandboxMode ||
+      this.activeLevels.cat_claw <= 0 ||
+      this.evolvedSkills.cat_claw
+    ) {
+      return 0;
+    }
+    const rem = this.skillTimers.cat_claw;
+    if (rem <= 0 || rem > 0.22) return 0;
+    return Math.max(0, Math.min(0.38, (1 - rem / 0.22) * 0.38));
+  }
+
+  getRollingKps(): number {
+    let sum = 0;
+    for (let i = 0; i < 5; i++) sum += this.killBuckets[i];
+    return sum / Math.min(5, Math.max(1, this.timeSec));
+  }
+
+  private getExpectedKps(t: number): number {
+    return 0.55 + (t / 300) * 3.0;
+  }
+
+  getFloorCount(t = this.timeSec): number {
+    return Math.min(130, Math.floor(14 + t * 0.28 + this.evoCount * 14 + this.auroraCount * 22));
+  }
+
+  private countActiveExpGems(): number {
+    let n = 0;
+    for (const g of this.gems) {
+      if (g.active && (g.tier === 'cyan' || g.tier === 'gold' || g.tier === 'pink')) n++;
+    }
+    return n;
+  }
+
+  private spawnOnboardingPhase1Wave(): void {
+    const rx = this.viewW / 2 + 46;
+    const ry = this.viewH / 2 + 46;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const e = this.spawnEnemyAt('mushroom', this.player.x + Math.cos(a) * rx, this.player.y + Math.sin(a) * ry, 1);
+      if (e) {
+        e.maxHp = 16;
+        e.hp = 16;
+        e.speed = 46;
+        e.xpValue = 1;
+      }
+    }
+  }
+
+  private spawnOnboardingMagnet(): void {
+    if (this.onboardingMagnetSpawned || this.sandboxMode || this.victoryStage !== 'none') return;
+    this.onboardingMagnetSpawned = true;
+    if (this.onboardingPhase < 3) this.onboardingPhase = 3;
+
+    const side = Math.random() > 0.5 ? 1 : -1;
+    const ang = this.lastMoveAngle + side * (0.28 + Math.random() * 0.22);
+    const dist = 145 + Math.random() * 30;
+    const maxX = Math.max(120, this.viewW * 0.4);
+    const maxY = Math.max(140, this.viewH * 0.34);
+    const ox = Math.max(-maxX, Math.min(maxX, Math.cos(ang) * dist));
+    const oy = Math.max(-maxY, Math.min(maxY, Math.sin(ang) * dist));
+    const mx = this.player.x + ox;
+    const my = this.player.y + oy;
+
+    const gem = this.spawnGem(mx, my, 0, 'magnet', true);
+    if (gem) {
+      const len = Math.hypot(ox, oy) || 1;
+      gem.vx = (ox / len) * 26;
+      gem.vy = (oy / len) * 26;
+      gem.z = 8;
+      gem.vz = 210;
+      gem.bounces = 1;
+    }
+    this.spawnParticle(mx, my, 0, 0, 36, '#6ce6ff', 0.45, 'ring');
   }
 
   rerollLevelUpChoices(): UpgradeChoice[] | null {
@@ -1254,6 +1455,9 @@ export class GameEngine {
     this.updatePlayerMovement(simDt);
     this.updateZoomies(simDt);
     if (this.victoryStage === 'none') {
+      if (!this.sandboxMode) {
+        this.updateDirector(simDt);
+      }
       this.updateSpawner(simDt);
     }
     this.rebuildSpatialHash();
@@ -1329,10 +1533,138 @@ export class GameEngine {
     }
   }
 
+  private updateDirector(dt: number): void {
+    // Rolling 5-second kill bucket counter (zero GC)
+    this.killBucketTimer += dt;
+    while (this.killBucketTimer >= 1.0) {
+      this.killBucketTimer -= 1.0;
+      this.killBucketIdx = (this.killBucketIdx + 1) % 5;
+      this.killBuckets[this.killBucketIdx] = 0;
+    }
+
+    const t = this.timeSec;
+
+    // Phase 3 fallback: if past 22s without triggering first Zoomies and >=8 EXP gems lie on lawn, pop highlight magnet
+    if (
+      !this.onboardingMagnetSpawned &&
+      t >= 22 &&
+      this.zoomiesTimeLeft <= 0 &&
+      this.countActiveExpGems() >= 8
+    ) {
+      this.spawnOnboardingMagnet();
+    }
+    if (t >= 25 && this.onboardingPhase < 4) {
+      this.onboardingPhase = 4;
+    }
+
+    // Recompute DDA director state every 0.5s
+    this.directorTimer += dt;
+    if (this.directorTimer < 0.5) return;
+    const stepDt = this.directorTimer;
+    this.directorTimer = 0;
+
+    if (t < 25) {
+      this.directorState = 'balanced';
+      this.overkillSustainSec = 0;
+      return;
+    }
+
+    const activeCount = this.countActiveEnemies();
+    const maxAllowed = Math.min(210, Math.floor(24 + t * 0.72));
+    const floorCount = this.getFloorCount(t);
+    const rollingKps = this.getRollingKps();
+    const expected = this.getExpectedKps(t);
+
+    if (
+      this.player.hp <= 2 ||
+      (t >= 45 && activeCount >= maxAllowed * 0.72 && rollingKps < expected * 0.62)
+    ) {
+      this.directorState = 'struggling';
+    } else if (activeCount < floorCount || rollingKps > expected * 1.45) {
+      this.directorState = 'overkill';
+    } else {
+      this.directorState = 'balanced';
+    }
+
+    // B.2.2 Overkill Swarm Rush: reward strong builds with juicy fragile formations!
+    if (t >= 45 && !this.activeBoss?.active && this.victoryStage === 'none' && rollingKps > expected * 1.55) {
+      this.overkillSustainSec += stepDt;
+      if (this.overkillSustainSec >= 4.0 && t - this.lastSwarmRushSec >= 22) {
+        this.overkillSustainSec = 0;
+        this.lastSwarmRushSec = t;
+        this.spawnOverkillSwarmRush();
+      }
+    } else {
+      this.overkillSustainSec = 0;
+    }
+  }
+
+  private spawnOverkillSwarmRush(): void {
+    const t = this.timeSec;
+    const hpScale = (1 + t / 70 + (t > 160 ? (t - 160) / 80 : 0)) * 0.78;
+    const useRing = this.swarmRushAlt % 2 === 1;
+    this.swarmRushAlt += 1;
+
+    if (!useRing) {
+      // Alternating wave A: Left + Right pincer of 8 + 8 fragile bunnies (16 total)
+      const edgeX = this.viewW / 2 + 58;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 8; i++) {
+          const row = i % 4;
+          const col = Math.floor(i / 4);
+          this.spawnEnemyAt(
+            'bunny',
+            this.player.x + side * (edgeX + col * 36),
+            this.player.y + (row - 1.5) * 62,
+            hpScale
+          );
+        }
+      }
+      this.callbacks.onToast('割草超频狂潮！双侧脆皮兔群涌来，尽情收割！', 'bolt');
+    } else {
+      // Alternating wave B: 18 fragile mushrooms encirclement ring
+      const rx = this.viewW / 2 + 56;
+      const ry = this.viewH / 2 + 56;
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        this.spawnEnemyAt(
+          'mushroom',
+          this.player.x + Math.cos(a) * rx,
+          this.player.y + Math.sin(a) * ry,
+          hpScale
+        );
+      }
+      this.callbacks.onToast('割草超频狂潮！脆皮蘑菇大圈来袭，疯狂割草！', 'kills');
+    }
+  }
+
   private updateSpawner(dt: number): void {
     const t = this.timeSec;
 
+    // Phase 0 Golden 30s: pause regular spawner until Lv.2 selection (Phase 1) or t >= 6s anti-softlock
+    if (!this.sandboxMode && this.onboardingPhase === 0 && t < 6) {
+      return;
+    }
+
     // Curated 5-minute signature wave events (all spawn cleanly outside the live camera viewport!)
+    if (t >= 35 && !this.waveEventsDone.has('wave_bunny_35')) {
+      this.waveEventsDone.add('wave_bunny_35');
+      const hpScale = (1 + t / 70) * 0.85;
+      const side = Math.random() > 0.5 ? 1 : -1;
+      const edgeX = this.viewW / 2 + 58;
+      for (let i = 0; i < 10; i++) {
+        const row = i % 5;
+        const col = Math.floor(i / 5);
+        this.spawnEnemyAt(
+          'bunny',
+          this.player.x + side * (edgeX + col * 36),
+          this.player.y + (row - 2) * 54,
+          hpScale
+        );
+      }
+      this.callbacks.onToast('毛球兔小队整齐冲锋！用新伙伴技能迎击！', 'bolt');
+    }
+
     if (t >= 60 && !this.waveEventsDone.has('ring_60')) {
       this.waveEventsDone.add('ring_60');
       const hpScale = 1 + t / 70;
@@ -1376,6 +1708,7 @@ export class GameEngine {
 
     if (t >= GAME_DURATION_SEC - 40 && !this.bossSpawned) {
       this.bossSpawned = true;
+      this.bossAddTimer = 6.0;
       // Spawn Boss strictly outside top edge of camera so it marches dramatically onto the lawn!
       const bossX = this.player.x + (Math.random() - 0.5) * (this.viewW * 0.36);
       const bossY = this.player.y - this.viewH / 2 - 88;
@@ -1387,20 +1720,61 @@ export class GameEngine {
     }
 
     const activeCount = this.countActiveEnemies();
-    const maxAllowed = Math.min(210, Math.floor(24 + t * 0.72));
-    const spawnInterval = Math.max(0.14, 0.85 - t * 0.0024);
+    const hpScale = 1 + t / 70 + (t > 160 ? (t - 160) / 80 : 0);
+
+    // B.2.3 Boss fight anti-lull side reinforcements (3 + 3 fragile mushrooms every 6s when evo >= 1 & mobs < 12)
+    if (!this.sandboxMode && this.activeBoss?.active && this.evoCount >= 1 && activeCount < 12) {
+      this.bossAddTimer -= dt;
+      if (this.bossAddTimer <= 0) {
+        this.bossAddTimer = 6.0;
+        const edgeX = this.viewW / 2 + 58;
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            this.spawnEnemyAt(
+              'mushroom',
+              this.player.x + side * (edgeX + i * 16),
+              this.player.y + (i - 1) * 56,
+              hpScale * 0.75
+            );
+          }
+        }
+      }
+    }
+
+    const baseMaxAllowed = Math.min(210, Math.floor(24 + t * 0.72));
+    const baseInterval = Math.max(0.14, 0.85 - t * 0.0024);
+    const baseBurst = t > 180 ? 3 : t > 75 ? 2 : 1;
+    const floorCount = this.getFloorCount(t);
+
+    let effectiveInterval = baseInterval;
+    let effectiveBurst = baseBurst;
+    let effectiveMaxAllowed = baseMaxAllowed;
+    let hpMult = 1.0;
+    let bunnyChance = t > 22 ? Math.min(0.52, 0.22 + t / 420) : 0;
+
+    if (!this.sandboxMode && this.directorState === 'struggling') {
+      effectiveInterval = baseInterval * 1.28;
+      effectiveMaxAllowed = Math.floor(baseMaxAllowed * 0.85);
+      bunnyChance *= 0.65;
+    } else if (!this.sandboxMode && t >= 25 && activeCount < floorCount) {
+      effectiveInterval = Math.max(0.085, baseInterval * 0.42);
+      effectiveBurst = baseBurst + (activeCount < floorCount * 0.55 ? 3 : 1);
+      effectiveMaxAllowed = Math.max(baseMaxAllowed, floorCount);
+      hpMult = 0.85;
+    }
+
+    if (this.spawnTimer > effectiveInterval) {
+      this.spawnTimer = effectiveInterval;
+    }
 
     this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && activeCount < maxAllowed) {
-      this.spawnTimer = spawnInterval;
-      const burst = t > 180 ? 3 : t > 75 ? 2 : 1;
-      const hpScale = 1 + t / 70 + (t > 160 ? (t - 160) / 80 : 0);
+    if (this.spawnTimer <= 0 && activeCount < effectiveMaxAllowed) {
+      this.spawnTimer = effectiveInterval;
 
-      for (let i = 0; i < burst; i++) {
+      for (let i = 0; i < effectiveBurst; i++) {
         const pt = this.pickOffscreenSpawnPoint(64);
-        const kind: EnemyKind =
-          t > 22 && Math.random() < Math.min(0.52, 0.22 + t / 420) ? 'bunny' : 'mushroom';
-        this.spawnEnemyAt(kind, pt.x, pt.y, hpScale);
+        const kind: EnemyKind = bunnyChance > 0 && Math.random() < bunnyChance ? 'bunny' : 'mushroom';
+        this.spawnEnemyAt(kind, pt.x, pt.y, hpScale * hpMult);
       }
     }
   }
@@ -1449,7 +1823,7 @@ export class GameEngine {
   private countActiveEnemies(): number {
     let n = 0;
     for (const e of this.enemies) {
-      if (e.active) n++;
+      if (e.active && e.hp > 0) n++;
     }
     return n;
   }
@@ -1472,6 +1846,11 @@ export class GameEngine {
     slot.slowTimer = 0;
     slot.knockVx = 0;
     slot.knockVy = 0;
+    slot.panicTimer = 0;
+    slot.bowlingTimer = 0;
+    slot.bowlingSpin = 0;
+    slot.bowlingAngle = 0;
+    slot.bowlingDepth = 0;
 
     if (kind === 'mushroom') {
       slot.radius = 19;
@@ -1513,7 +1892,7 @@ export class GameEngine {
   private rebuildSpatialHash(): void {
     this.hash.clear();
     for (const e of this.enemies) {
-      if (e.active) this.hash.insert(e);
+      if (e.active && e.hp > 0) this.hash.insert(e);
     }
   }
 
@@ -1522,6 +1901,22 @@ export class GameEngine {
 
     if (this.activeLevels.cat_claw > 0) {
       this.skillTimers.cat_claw -= dt;
+      // Phase 0 polish: hold the very first opening slash ready until a welcome mushroom enters strike range
+      // so players walking right at any reaction time cleanly slice the welcome pack instead of whiffing on empty grass!
+      if (
+        !this.sandboxMode &&
+        this.onboardingPhase === 0 &&
+        this.kills === 0 &&
+        this.timeSec < 4.5 &&
+        this.skillTimers.cat_claw <= 0.08
+      ) {
+        const hasCloseTarget = this.hash
+          .query(this.player.x, this.player.y, 122)
+          .some((e) => e.active && e.hp > 0 && Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 122);
+        if (!hasCloseTarget) {
+          this.skillTimers.cat_claw = 0.08;
+        }
+      }
       if (this.skillTimers.cat_claw <= 0) {
         const lv = this.activeLevels.cat_claw;
         const evo = this.evolvedSkills.cat_claw;
@@ -1613,14 +2008,15 @@ export class GameEngine {
         const d = Math.hypot(e.x - cx, e.y - cy);
         if (d <= hitRadius + e.radius) {
           const isCrit = Math.random() < this.getCritChance() + (isAurora ? 0.24 : 0.14);
-          this.damageEnemy(
-            e,
-            isCrit ? Math.round(dmg * 1.75) : dmg,
-            isCrit,
-            Math.cos(ang) * 110,
-            Math.sin(ang) * 110,
-            'cat_claw'
-          );
+          const finalDmg = isCrit ? Math.round(dmg * 1.75) : dmg;
+          if (this.zoomiesTimeLeft > 0 && !this.sandboxMode && !e.isElite && !e.isBoss && e.bowlingTimer <= 0) {
+            const bdx = e.x - this.player.x;
+            const bdy = e.y - this.player.y;
+            const bd = Math.hypot(bdx, bdy) || 1;
+            this.triggerZoomiesBowlingHit(e, bdx / bd, bdy / bd, finalDmg, isCrit, 'cat_claw');
+          } else {
+            this.damageEnemy(e, finalDmg, isCrit, Math.cos(ang) * 110, Math.sin(ang) * 110, 'cat_claw');
+          }
         }
       }
 
@@ -1696,7 +2092,7 @@ export class GameEngine {
     // so Bear Paw ALWAYS smashes the juiciest mob pack instead of whiffing on a lone corner mushroom!
     const visible: Enemy[] = [];
     for (const e of this.enemies) {
-      if (!e.active) continue;
+      if (!e.active || e.hp <= 0) continue;
       if (Math.abs(e.x - this.player.x) < 230 && Math.abs(e.y - this.player.y) < 340) {
         visible.push(e);
       }
@@ -1806,7 +2202,7 @@ export class GameEngine {
     let target: Enemy | null = null;
     let bestScore = -Infinity;
     for (const e of this.enemies) {
-      if (!e.active) continue;
+      if (!e.active || e.hp <= 0) continue;
       const d = Math.hypot(e.x - this.player.x, e.y - this.player.y);
       if (d > 520) continue;
       const priority = (e.isBoss ? 1200 : e.isElite ? 600 : 0) - d;
@@ -1876,6 +2272,9 @@ export class GameEngine {
   private updateZoomies(dt: number): void {
     const targetScale = this.zoomiesTimeLeft > 0 ? 1.55 : 1.0;
     this.heroScale += (targetScale - this.heroScale) * Math.min(1, dt * 8.5);
+    if (this.zoomiesComboPopTimer > 0) {
+      this.zoomiesComboPopTimer = Math.max(0, this.zoomiesComboPopTimer - dt);
+    }
 
     for (const [eid, cd] of this.ramHitCooldowns) {
       if (cd - dt <= 0) this.ramHitCooldowns.delete(eid);
@@ -1884,7 +2283,52 @@ export class GameEngine {
 
     if (this.zoomiesTimeLeft <= 0) return;
 
+    // A.4: Final 0.28s Safety Brake Shockwave (prevents contact hit the instant Giant Cat shrinks back!)
+    if (this.zoomiesTimeLeft <= 0.28 && !this.zoomiesBrakeDone && !this.sandboxMode) {
+      this.zoomiesBrakeDone = true;
+      this.sound.playZoomiesBrake();
+      this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.45);
+      this.spawnParticle(this.player.x, this.player.y, 0, 0, 130, '#ffe14d', 0.36, 'ring');
+      this.spawnParticle(this.player.x, this.player.y, 0, 0, 92, '#ff7db5', 0.3, 'ring');
+      const brakeColors = ['#ff7db5', '#ffe14d', '#54e0ff', '#a884ff', '#7bf58e', '#ffffff'];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + Math.random() * 0.2;
+        const spd = 175 + Math.random() * 95;
+        this.spawnParticle(
+          this.player.x + Math.cos(a) * 18,
+          this.player.y + Math.sin(a) * 18,
+          Math.cos(a) * spd,
+          Math.sin(a) * spd,
+          i % 2 === 0 ? 11 : 7,
+          brakeColors[i % brakeColors.length],
+          0.46,
+          i % 2 === 0 ? 'puff' : 'star'
+        );
+      }
+      for (const e of this.enemies) {
+        if (!e.active || e.hp <= 0 || e.isBoss) continue;
+        const dx = e.x - this.player.x;
+        const dy = e.y - this.player.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= 180) {
+          const nx = d > 0.5 ? dx / d : Math.cos(e.id);
+          const ny = d > 0.5 ? dy / d : Math.sin(e.id);
+          const mult = e.isElite ? 0.25 : 1;
+          e.knockVx += nx * 340 * mult;
+          e.knockVy += ny * 340 * mult;
+        }
+      }
+    }
+
     this.zoomiesTimeLeft = Math.max(0, this.zoomiesTimeLeft - dt);
+
+    // Phase 3 Golden 30s: the moment first Zoomies finishes, pop the highlight Magnet in front of the player!
+    if (this.zoomiesTimeLeft === 0 && !this.sandboxMode) {
+      if (!this.onboardingMagnetSpawned && this.victoryStage === 'none') {
+        this.spawnOnboardingMagnet();
+      }
+      return;
+    }
 
     // Rainbow stardust trail while zooming! (No auto-clear screen blasts — earn kills by active bowling-ram & faster skills!)
     if (Math.random() < 0.72) {
@@ -1958,7 +2402,25 @@ export class GameEngine {
           const dHero = Math.hypot(dx, dy) || 1;
           // Massive radial outward knockback so Spinning Bone is the ultimate anti-swarm safety shield!
           const kbImpulse = isAurora ? 420 : evo ? 380 : 300;
-          this.damageEnemy(e, dmg, isAurora && Math.random() < 0.35, (dx / dHero) * kbImpulse, (dy / dHero) * kbImpulse, 'dog_swirl');
+          if (this.zoomiesTimeLeft > 0 && !this.sandboxMode && !e.isElite && !e.isBoss && e.bowlingTimer <= 0) {
+            this.triggerZoomiesBowlingHit(
+              e,
+              dx / dHero,
+              dy / dHero,
+              dmg,
+              isAurora && Math.random() < 0.35,
+              'dog_swirl'
+            );
+          } else {
+            this.damageEnemy(
+              e,
+              dmg,
+              isAurora && Math.random() < 0.35,
+              (dx / dHero) * kbImpulse,
+              (dy / dHero) * kbImpulse,
+              'dog_swirl'
+            );
+          }
         }
       }
     }
@@ -2140,7 +2602,7 @@ export class GameEngine {
     let best: Enemy | null = null;
     let bestD2 = maxDist * maxDist;
     for (const e of this.enemies) {
-      if (!e.active || exclude.has(e.id)) continue;
+      if (!e.active || e.hp <= 0 || exclude.has(e.id)) continue;
       const d2 = (e.x - x) ** 2 + (e.y - y) ** 2;
       if (d2 < bestD2) {
         bestD2 = d2;
@@ -2267,7 +2729,8 @@ export class GameEngine {
   }
 
   private hurtPlayer(amount: number): void {
-    if (this.victoryStage !== 'none') return;
+    if (this.victoryStage !== 'none' || amount <= 0) return;
+    const prevHp = this.player.hp;
     this.player.hp = Math.max(0, this.player.hp - amount);
     this.player.invulnTimer = 0.85;
     this.hpBarHighlightTimer = 2.4;
@@ -2275,6 +2738,9 @@ export class GameEngine {
     this.screenFlash = 0.7;
     this.sound.playPlayerHurt();
     this.spawnFloatingText(this.player.x, this.player.y - 26, `-${amount}`, '#ff4d6d', '#4b2d1b', true);
+    if (this.player.hp < prevHp && this.player.hp > 0 && !this.sandboxMode) {
+      this.addZoomiesCharge(12);
+    }
     this.emitHud();
 
     if (this.player.hp <= 0) {
@@ -2283,6 +2749,8 @@ export class GameEngine {
   }
 
   private updateEnemies(dt: number): void {
+    const ramDmg = Math.round((28 + this.player.level * 5) * this.getDamageMult());
+
     for (const e of this.enemies) {
       if (!e.active) continue;
 
@@ -2290,18 +2758,115 @@ export class GameEngine {
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.squash > 0) e.squash = Math.max(0, e.squash - dt * 5.2);
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - dt);
+      if (e.panicTimer > 0) e.panicTimer = Math.max(0, e.panicTimer - dt);
 
       const dx = this.player.x - e.x;
       const dy = this.player.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
+
+      // A.2.3: Bowling tumble flight + low damping + 2-layer Domino Strike chain collisions
+      if (e.bowlingTimer > 0) {
+        e.bowlingTimer = Math.max(0, e.bowlingTimer - dt);
+        e.bowlingAngle += e.bowlingSpin * dt;
+
+        const damp = Math.pow(0.14, dt);
+        e.vx = e.knockVx;
+        e.vy = e.knockVy;
+        e.knockVx *= damp;
+        e.knockVy *= damp;
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+
+        if (Math.random() < 0.35) {
+          this.spawnParticle(
+            e.x + (Math.random() - 0.5) * 14,
+            e.y + (Math.random() - 0.5) * 14,
+            -e.vx * 0.14 + (Math.random() - 0.5) * 40,
+            -e.vy * 0.14 + (Math.random() - 0.5) * 40,
+            5 + Math.random() * 2.5,
+            Math.random() > 0.5 ? '#ffe14d' : '#ff8ec8',
+            0.36,
+            'star'
+          );
+        }
+
+        const knockSpeed = Math.hypot(e.knockVx, e.knockVy);
+        if (e.bowlingDepth === 1 && knockSpeed > 130) {
+          const dominoHits = this.hash.query(e.x, e.y, e.radius + 32);
+          const invSpd = 1 / knockSpeed;
+          const perpX = -e.knockVy * invSpd;
+          const perpY = e.knockVx * invSpd;
+          const dominoDmg = Math.round(ramDmg * 0.65);
+
+          for (const other of dominoHits) {
+            if (
+              other === e ||
+              !other.active ||
+              other.hp <= 0 ||
+              other.isBoss ||
+              other.isElite ||
+              other.bowlingTimer > 0
+            ) {
+              continue;
+            }
+            if (Math.hypot(other.x - e.x, other.y - e.y) <= e.radius + other.radius + 6) {
+              const jitter = (Math.random() - 0.5) * 140;
+              other.bowlingTimer = 0.4;
+              other.bowlingDepth = 2; // Strictly capped at depth 2 — zero infinite recursion!
+              other.bowlingSpin = -e.bowlingSpin * 0.9;
+              other.panicTimer = 0;
+              other.knockVx = e.knockVx * 0.76 + perpX * jitter;
+              other.knockVy = e.knockVy * 0.76 + perpY * jitter;
+
+              this.zoomiesCombo += 1;
+              this.zoomiesComboPopTimer = 0.18;
+              this.sound.playBowlingStrike(this.zoomiesCombo);
+
+              const mx = (e.x + other.x) * 0.5;
+              const my = (e.y + other.y) * 0.5;
+              for (let s = 0; s < 4; s++) {
+                const sa = (s / 4) * Math.PI * 2 + Math.random() * 0.5;
+                const sSpd = 65 + Math.random() * 60;
+                this.spawnParticle(mx, my, Math.cos(sa) * sSpd, Math.sin(sa) * sSpd, 5.5, '#ffe14d', 0.36, 'star');
+              }
+
+              this.damageEnemy(other, dominoDmg, false, 0, 0, 'cat_claw', true);
+              if (other.hp <= 0) {
+                other.bowlingTimer = 0.28;
+              }
+            }
+          }
+        }
+
+        if (e.hp <= 0 && (e.bowlingTimer <= 0 || dist > 680)) {
+          this.finishBowlingKill(e);
+          continue;
+        }
+        if (e.bowlingTimer <= 0) {
+          e.bowlingDepth = 0;
+          e.bowlingAngle = 0;
+          e.bowlingSpin = 0;
+        }
+        if (!e.isBoss && dist > 680) {
+          e.active = false;
+        }
+        continue;
+      }
+
+      if (e.hp <= 0) {
+        this.finishBowlingKill(e);
+        continue;
+      }
+
       const slowMult = e.slowTimer > 0 ? 0.45 : 1;
+      const panicMult = e.panicTimer > 0 ? 0.8 : 1;
 
       let sepX = 0;
       let sepY = 0;
       const neighbors = this.hash.query(e.x, e.y, e.radius * 2.1);
       let checked = 0;
       for (const other of neighbors) {
-        if (other === e || !other.active) continue;
+        if (other === e || !other.active || other.hp <= 0) continue;
         const ox = e.x - other.x;
         const oy = e.y - other.y;
         const od2 = ox * ox + oy * oy;
@@ -2316,8 +2881,8 @@ export class GameEngine {
         }
       }
 
-      e.vx = (dx / dist) * e.speed * slowMult + sepX + e.knockVx;
-      e.vy = (dy / dist) * e.speed * slowMult + sepY + e.knockVy;
+      e.vx = (dx / dist) * e.speed * slowMult * panicMult + sepX + e.knockVx;
+      e.vy = (dy / dist) * e.speed * slowMult * panicMult + sepY + e.knockVy;
       e.knockVx *= Math.pow(0.03, dt);
       e.knockVy *= Math.pow(0.03, dt);
 
@@ -2332,14 +2897,23 @@ export class GameEngine {
 
       // During Zoomies Fever: Giant Cat actively rams regular enemies away like bowling pins!
       if (this.zoomiesTimeLeft > 0) {
-        const ramRadius = this.player.radius * this.heroScale + e.radius + 4;
+        const ramRadius = this.player.radius * this.heroScale + e.radius + 12;
         if (dist < ramRadius && !this.ramHitCooldowns.has(e.id)) {
           this.ramHitCooldowns.set(e.id, 0.28);
-          const ramDmg = Math.round((28 + this.player.level * 5) * this.getDamageMult());
           const nx = -dx / dist;
           const ny = -dy / dist;
           this.screenShake = Math.max(this.screenShake, 3.2);
-          this.damageEnemy(e, ramDmg, true, nx * 380, ny * 380, 'cat_claw');
+
+          if (!e.isElite && !e.isBoss) {
+            this.triggerZoomiesBowlingHit(e, nx, ny, ramDmg, true, 'cat_claw');
+          } else if (e.isElite && !e.isBoss) {
+            this.zoomiesCombo += 1;
+            this.zoomiesComboPopTimer = 0.18;
+            this.sound.playBowlingStrike(this.zoomiesCombo);
+            this.damageEnemy(e, ramDmg, true, nx * 380, ny * 380, 'cat_claw');
+          } else {
+            this.damageEnemy(e, ramDmg, true, nx * 380, ny * 380, 'cat_claw');
+          }
         }
         continue;
       }
@@ -2351,14 +2925,67 @@ export class GameEngine {
     }
   }
 
+  private triggerZoomiesBowlingHit(
+    e: Enemy,
+    nx: number,
+    ny: number,
+    dmg: number,
+    crit: boolean,
+    source: ActiveSkillId
+  ): void {
+    this.zoomiesCombo += 1;
+    this.zoomiesComboPopTimer = 0.18;
+    e.bowlingTimer = 0.55;
+    e.bowlingDepth = 1;
+    e.bowlingSpin = (nx >= 0 ? 1 : -1) * (13 + Math.random() * 4);
+    e.panicTimer = 0;
+    e.knockVx = nx * 460;
+    e.knockVy = ny * 460;
+    this.sound.playBowlingStrike(this.zoomiesCombo);
+    this.damageEnemy(e, dmg, crit, 0, 0, source, true);
+    if (e.hp <= 0) {
+      // Brief KO bowling spin so 1-shot pins visibly tumble & trigger depth-2 domino chains before popping!
+      e.bowlingTimer = 0.34;
+      this.spawnBowlingStarburst(e.x, e.y, nx, ny, 3);
+    }
+  }
+
+  private spawnBowlingStarburst(x: number, y: number, dirX: number, dirY: number, count = 6): void {
+    const colors = ['#ff7db5', '#ffe14d', '#54e0ff', '#a884ff', '#7bf58e', '#ff9955'];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.45;
+      const spd = 70 + Math.random() * 85;
+      this.spawnParticle(
+        x,
+        y,
+        Math.cos(a) * spd + dirX * 55,
+        Math.sin(a) * spd + dirY * 55,
+        5.5 + Math.random() * 3.5,
+        colors[i % colors.length],
+        0.48,
+        'star'
+      );
+    }
+  }
+
+  private finishBowlingKill(e: Enemy): void {
+    const spd = Math.hypot(e.knockVx, e.knockVy);
+    const nx = spd > 1 ? e.knockVx / spd : 0;
+    const ny = spd > 1 ? e.knockVy / spd : 0;
+    this.spawnBowlingStarburst(e.x, e.y, nx, ny, 6);
+    this.killEnemy(e, nx * 18, ny * 18);
+  }
+
   private damageEnemy(
     e: Enemy,
     amount: number,
     crit: boolean,
     knockX: number,
     knockY: number,
-    source: ActiveSkillId
+    source: ActiveSkillId,
+    deferBowlingDeath = false
   ): void {
+    if (!e.active || e.hp <= 0) return;
     const dealt = Math.min(Math.max(0, e.hp), amount);
     this.damageBySkill[source] += dealt;
 
@@ -2380,14 +3007,22 @@ export class GameEngine {
     );
 
     if (e.hp <= 0) {
-      this.killEnemy(e);
+      if (deferBowlingDeath) {
+        e.hp = 0;
+      } else {
+        this.killEnemy(e);
+      }
     }
   }
 
-  private killEnemy(e: Enemy): void {
+  private killEnemy(e: Enemy, dropOffsetX = 0, dropOffsetY = 0): void {
     e.active = false;
     this.kills += 1;
-    this.addZoomiesCharge(e.isElite ? 8.5 : 1.0);
+    if (!this.sandboxMode) {
+      this.killBuckets[this.killBucketIdx] += 1;
+    }
+    const chargePoints = e.isElite ? 8.5 : !this.sandboxMode && this.zoomiesTriggerCount === 0 ? 5.5 : 1.0;
+    this.addZoomiesCharge(chargePoints);
 
     // Fairy-tale white smoke poof cloud + popping golden stars!
     const puffCount = e.isElite ? 7 : 4;
@@ -2491,13 +3126,13 @@ export class GameEngine {
       this.callbacks.onToast(`皇冠精英掉落了【${chestLabel}】！快去捡起抽大奖！`, 'trophy');
     } else {
       const tier = e.xpValue >= 4 ? 'pink' : e.xpValue >= 2 ? 'gold' : 'cyan';
-      this.spawnGem(e.x, e.y, e.xpValue, tier, true);
-      // Small lucky chance to drop a heart or magnet (slightly more rewarding & visible!)
+      this.spawnGem(e.x + dropOffsetX, e.y + dropOffsetY, e.xpValue, tier, true);
+      // Small lucky chance to drop a heart or magnet (hold random magnets until onboarding highlight magnet / 25s)
       const r = Math.random();
-      if (r < 0.015) {
-        this.spawnGem(e.x + 12, e.y, 0, 'magnet', true);
+      if (r < 0.015 && (this.onboardingMagnetSpawned || this.timeSec >= 25)) {
+        this.spawnGem(e.x + dropOffsetX + 12, e.y + dropOffsetY, 0, 'magnet', true);
       } else if (r < 0.028 && this.player.hp < this.player.maxHp) {
-        this.spawnGem(e.x - 12, e.y, 0, 'heart', true);
+        this.spawnGem(e.x + dropOffsetX - 12, e.y + dropOffsetY, 0, 'heart', true);
       }
     }
   }
@@ -2533,9 +3168,14 @@ export class GameEngine {
 
     if (this.sandboxMode || this.mode !== 'playing') return;
 
+    const lowHp = this.player.hp <= 2;
+    if (lowHp && this.propSpawnTimer > 12) {
+      this.propSpawnTimer = 12;
+    }
+
     this.propSpawnTimer -= dt;
     if (this.propSpawnTimer <= 0) {
-      this.propSpawnTimer = 26 + Math.random() * 8;
+      this.propSpawnTimer = lowHp ? 12 : 26 + Math.random() * 8;
       let activeCount = 0;
       for (const lp of this.lawnProps) {
         if (!lp.active) continue;
@@ -2546,9 +3186,9 @@ export class GameEngine {
         }
       }
       if (activeCount < 3) {
-        const a = Math.random() * Math.PI * 2;
-        const dist = 250 + Math.random() * 90;
-        const kind: LawnProp['kind'] = Math.random() < 0.52 ? 'honey_pot' : 'clover_bush';
+        const a = lowHp ? this.lastMoveAngle + (Math.random() - 0.5) * 1.2 : Math.random() * Math.PI * 2;
+        const dist = lowHp ? 210 + Math.random() * 60 : 250 + Math.random() * 90;
+        const kind: LawnProp['kind'] = Math.random() < (lowHp ? 0.8 : 0.52) ? 'honey_pot' : 'clover_bush';
         this.spawnLawnProp(kind, this.player.x + Math.cos(a) * dist, this.player.y + Math.sin(a) * dist);
       }
     }
@@ -2591,7 +3231,11 @@ export class GameEngine {
         '#4b2d1b',
         true
       );
-      if (this.player.hp < this.player.maxHp && Math.random() < 0.62) {
+      if (!this.sandboxMode) {
+        this.addZoomiesCharge(6);
+      }
+      const heartChance = this.player.hp <= 2 ? 0.85 : 0.62;
+      if (this.player.hp < this.player.maxHp && Math.random() < heartChance) {
         this.spawnGem(lp.x, lp.y, 0, 'heart', true);
       } else if (Math.random() < 0.48) {
         this.spawnGem(lp.x, lp.y, 0, 'magnet', true);
@@ -2602,9 +3246,68 @@ export class GameEngine {
     }
   }
 
-  private spawnGem(x: number, y: number, value: number, tier: ExpGem['tier'], pop = false): void {
-    const slot = this.gems.find((g) => !g.active);
-    if (!slot) return;
+  private freeGemSlotByMerging(): ExpGem | null {
+    const px = this.player.x;
+    const py = this.player.y;
+
+    // Pass 1: Merge the 2 farthest ordinary cyan/gold EXP gems into a single pink gem
+    let far1: ExpGem | null = null;
+    let far1D2 = -1;
+    let far2: ExpGem | null = null;
+    let far2D2 = -1;
+    for (const g of this.gems) {
+      if (!g.active || (g.tier !== 'cyan' && g.tier !== 'gold')) continue;
+      const d2 = (g.x - px) ** 2 + (g.y - py) ** 2;
+      if (d2 > far1D2) {
+        far2 = far1;
+        far2D2 = far1D2;
+        far1 = g;
+        far1D2 = d2;
+      } else if (d2 > far2D2) {
+        far2 = g;
+        far2D2 = d2;
+      }
+    }
+    if (far1 && far2) {
+      far1.value += far2.value;
+      far1.tier = 'pink';
+      far2.active = false;
+      return far2;
+    }
+
+    // Pass 2: Fallback merging 2 farthest ordinary EXP gems (cyan/gold/pink); NEVER touch chests, magnets, or hearts!
+    far1 = null;
+    far1D2 = -1;
+    far2 = null;
+    far2D2 = -1;
+    for (const g of this.gems) {
+      if (!g.active || (g.tier !== 'cyan' && g.tier !== 'gold' && g.tier !== 'pink')) continue;
+      const d2 = (g.x - px) ** 2 + (g.y - py) ** 2;
+      if (d2 > far1D2) {
+        far2 = far1;
+        far2D2 = far1D2;
+        far1 = g;
+        far1D2 = d2;
+      } else if (d2 > far2D2) {
+        far2 = g;
+        far2D2 = d2;
+      }
+    }
+    if (far1 && far2) {
+      far1.value += far2.value;
+      far1.tier = 'pink';
+      far2.active = false;
+      return far2;
+    }
+    return null;
+  }
+
+  private spawnGem(x: number, y: number, value: number, tier: ExpGem['tier'], pop = false): ExpGem | null {
+    let slot = this.gems.find((g) => !g.active) ?? null;
+    if (!slot) {
+      slot = this.freeGemSlotByMerging();
+    }
+    if (!slot) return null;
     const isChest = tier === 'chest_wood' || tier === 'chest_silver' || tier === 'chest_gold';
     slot.active = true;
     slot.x = x;
@@ -2629,6 +3332,7 @@ export class GameEngine {
       slot.vz = 0;
       slot.bounces = 0;
     }
+    return slot;
   }
 
   private updateGemBouncePhysics(dt: number): void {
@@ -2681,6 +3385,10 @@ export class GameEngine {
 
   private updateGems(dt: number): void {
     this.updateGemBouncePhysics(dt);
+    // A.1.1: Zero interruptions during Zoomies Fever (no magnetizing, no flying pull, no pickups!)
+    if (this.zoomiesTimeLeft > 0 && this.victoryStage === 'none') {
+      return;
+    }
     const pickupR = this.getPickupRadius();
     const xpMult = 1 + this.passiveLevels.magnet * 0.12;
 
@@ -2883,6 +3591,17 @@ export class GameEngine {
       }
     }
 
+    // C.1 Phase 1: Lv.2 strictly offers the 3 unowned active partner skills (no passives!)
+    if (!this.sandboxMode && this.player.level === 2) {
+      const starterTrio: ActiveSkillId[] = ['bear_paw', 'dog_swirl', 'carrot_split'];
+      const trioCards = starterTrio
+        .map((id) => pool.find((c) => c.kind === 'active' && c.id === id && this.activeLevels[id] === 0))
+        .filter((c): c is UpgradeChoice => Boolean(c));
+      if (trioCards.length === 3) {
+        return trioCards;
+      }
+    }
+
     const chosen: UpgradeChoice[] = [];
     const auroras = pool.filter((c) => c.kind === 'aurora');
     if (auroras.length > 0) {
@@ -2891,6 +3610,57 @@ export class GameEngine {
     const evos = pool.filter((c) => c.kind === 'evolution');
     if (evos.length > 0 && chosen.length < 3) {
       chosen.push(evos[0]);
+    }
+
+    // B.3.2: Hidden smart pity card for players still without an Evolution at t >= 45s (never steals Aurora/Evo slots!)
+    if (
+      !this.sandboxMode &&
+      this.timeSec >= 45 &&
+      this.evoCount === 0 &&
+      (this.directorState === 'struggling' || this.player.level >= 7) &&
+      chosen.length < 3 &&
+      Math.random() < 0.65
+    ) {
+      let topActive: ActiveSkillId | null = null;
+      let topLv = 0;
+      for (const id of ACTIVE_SKILL_ORDER) {
+        const lv = this.activeLevels[id];
+        if (lv > 0 && !this.evolvedSkills[id]) {
+          const missingPassive = this.passiveLevels[ACTIVE_SKILLS[id].evoPassive] === 0;
+          if (lv < 5 || missingPassive) {
+            if (
+              lv > topLv ||
+              (lv === topLv &&
+                topActive !== null &&
+                this.passiveLevels[ACTIVE_SKILLS[id].evoPassive] > 0 &&
+                this.passiveLevels[ACTIVE_SKILLS[topActive].evoPassive] === 0)
+            ) {
+              topLv = lv;
+              topActive = id;
+            }
+          }
+        }
+      }
+      if (topActive) {
+        const def = ACTIVE_SKILLS[topActive];
+        let pityCard: UpgradeChoice | undefined;
+        if (this.activeLevels[topActive] >= 5) {
+          pityCard = pool.find((c) => c.kind === 'passive' && c.id === def.evoPassive && !chosen.includes(c));
+        } else {
+          const unownedPassive =
+            this.passiveLevels[def.evoPassive] === 0
+              ? pool.find((c) => c.kind === 'passive' && c.id === def.evoPassive && !chosen.includes(c))
+              : undefined;
+          const activeCard = pool.find((c) => c.kind === 'active' && c.id === topActive && !chosen.includes(c));
+          pityCard =
+            this.activeLevels[topActive] >= 4 && unownedPassive && Math.random() < 0.5
+              ? unownedPassive
+              : activeCard ?? unownedPassive;
+        }
+        if (pityCard) {
+          chosen.push(pityCard);
+        }
+      }
     }
 
     if (this.player.level <= 4) {
@@ -3009,7 +3779,7 @@ export class GameEngine {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
       this.hpBarHighlightTimer = 2.0;
       for (const e of this.enemies) {
-        if (!e.active) continue;
+        if (!e.active || e.hp <= 0) continue;
         const dx = e.x - this.player.x;
         const dy = e.y - this.player.y;
         const d = Math.hypot(dx, dy);
@@ -3018,6 +3788,12 @@ export class GameEngine {
           e.knockVy += (dy / d) * 260;
         }
       }
+    }
+
+    // C.1 Phase 1: after first Lv.2 selection, spawn 7 gentle fragile mushrooms offscreen around the hero!
+    if (!this.sandboxMode && this.onboardingPhase === 0 && this.player.level >= 2) {
+      this.onboardingPhase = 1;
+      this.spawnOnboardingPhase1Wave();
     }
 
     if (resumePlaying) {

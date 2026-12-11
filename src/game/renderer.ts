@@ -46,6 +46,7 @@ export class StorybookRenderer {
     this.drawBearStamps(ctx, engine);
     this.drawDogWindRing(ctx, engine);
     this.drawHeroAura(ctx, engine);
+    this.drawCatClawTelegraph(ctx, engine);
 
     // 3. Collectible EXP Gems & Breakable Lawn Props (Honey Pots / Lucky Clover Bushes)
     this.drawGems(ctx, engine, camX, camY, w, h);
@@ -88,7 +89,7 @@ export class StorybookRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // Cat Zoomies Fever joyful rainbow screen aura border!
+    // Cat Zoomies Fever joyful rainbow screen aura border + anime radial speed lines + combo banner!
     if (engine.zoomiesTimeLeft > 0) {
       const pulse = 0.55 + Math.sin(engine.timeSec * 12) * 0.22;
       const feverGrad = ctx.createRadialGradient(w / 2, h / 2, w * 0.34, w / 2, h / 2, h * 0.58);
@@ -97,6 +98,11 @@ export class StorybookRenderer {
       feverGrad.addColorStop(1, `rgba(255, 224, 92, ${(0.46 * pulse).toFixed(2)})`);
       ctx.fillStyle = feverGrad;
       ctx.fillRect(0, 0, w, h);
+
+      this.drawZoomiesSpeedLines(ctx, engine, w, h);
+      if (engine.zoomiesCombo >= 3) {
+        this.drawZoomiesComboBanner(ctx, engine, w);
+      }
     }
 
     // 7. Off-screen directional pointer bubbles for Elites, Boss, Chests, Magnets & Hearts
@@ -156,6 +162,172 @@ export class StorybookRenderer {
     ctx.beginPath();
     ctx.ellipse(x, y + 18 * engine.heroScale, 26 * pulse, 12 * pulse, 0, 0, Math.PI * 2);
     ctx.stroke();
+  }
+
+  /** D.1: Subtle forward pink-gold crescent pre-telegraph 46px ahead of lastMoveAngle right before Cat Claw fires */
+  private drawCatClawTelegraph(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const alpha = engine.getCatClawPreTelegraphAlpha();
+    if (alpha <= 0.001) return;
+
+    const ang = engine.getMoveAngle();
+    const cx = engine.player.x + Math.cos(ang) * 46;
+    const cy = engine.player.y + Math.sin(ang) * 46;
+    const r = 24;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.globalAlpha = alpha;
+
+    // Tapered crescent silhouette along the forward arc
+    const steps = 12;
+    const startA = -0.82;
+    const endA = 0.82;
+    const ox = -12;
+    const outerPts: Array<[number, number]> = [];
+    const innerPts: Array<[number, number]> = [];
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps;
+      const a = startA + (endA - startA) * u;
+      const halfW = Math.sin(u * Math.PI) * 4.8;
+      outerPts.push([ox + Math.cos(a) * (r + halfW), Math.sin(a) * (r + halfW)]);
+      innerPts.push([ox + Math.cos(a) * (r - halfW), Math.sin(a) * (r - halfW)]);
+    }
+
+    const grad = ctx.createLinearGradient(ox + r * 0.4, -r, ox + r, r);
+    grad.addColorStop(0, '#ff86be');
+    grad.addColorStop(0.5, '#ffe378');
+    grad.addColorStop(1, '#ff86be');
+
+    ctx.beginPath();
+    ctx.moveTo(outerPts[0][0], outerPts[0][1]);
+    for (let s = 1; s <= steps; s++) ctx.lineTo(outerPts[s][0], outerPts[s][1]);
+    for (let s = steps; s >= 0; s--) ctx.lineTo(innerPts[s][0], innerPts[s][1]);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Soft bright inner spine
+    ctx.strokeStyle = 'rgba(255, 254, 240, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(ox, 0, r, -0.58, 0.58);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /** A.5.1: 18 radial anime speed lines around the perimeter (inner radius >= 0.38 * min(w,h) for a crisp center!) */
+  private drawZoomiesSpeedLines(ctx: CanvasRenderingContext2D, engine: GameEngine, w: number, h: number): void {
+    const cx = w / 2;
+    const cy = h / 2;
+    const minDim = Math.min(w, h);
+    const minInnerR = minDim * 0.38;
+    const outerR = Math.hypot(cx, cy) + 28;
+    const lineCount = 18;
+
+    ctx.save();
+    for (let i = 0; i < lineCount; i++) {
+      const jitter = Math.sin(engine.timeSec * 14 + i * 2.1) * 0.028;
+      const a = (i / lineCount) * Math.PI * 2 + jitter;
+      const pulse = (Math.sin(engine.timeSec * 24 + i * 1.9) + 1) * 0.5;
+      const innerR = minInnerR + (0.03 + pulse * 0.14) * minDim;
+      const halfBaseW = 4.5 + pulse * 4.5;
+
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const px = -sin;
+      const py = cos;
+
+      const tipX = cx + cos * innerR;
+      const tipY = cy + sin * innerR;
+      const baseX = cx + cos * outerR;
+      const baseY = cy + sin * outerR;
+
+      const alpha = 0.18 + pulse * 0.24;
+      ctx.fillStyle =
+        i % 2 === 0
+          ? `rgba(255, 255, 255, ${alpha.toFixed(2)})`
+          : `rgba(255, 236, 150, ${(alpha * 0.95).toFixed(2)})`;
+
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(baseX + px * halfBaseW, baseY + py * halfBaseW);
+      ctx.lineTo(baseX - px * halfBaseW, baseY - py * halfBaseW);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** A.5.4: Dynamic centered Zoomies Bowling combo banner at y=148 (clear of top HUD!) */
+  private drawZoomiesComboBanner(ctx: CanvasRenderingContext2D, engine: GameEngine, w: number): void {
+    const n = engine.zoomiesCombo;
+    const tier = n >= 20 ? 3 : n >= 10 ? 2 : 1;
+    const label =
+      tier === 3 ? `大橘全中狂飙 ×${n}!!` : tier === 2 ? `疯狂保龄球 ×${n}!` : `撞飞 ×${n}!`;
+
+    const popBoost = engine.zoomiesComboPopTimer > 0 ? (engine.zoomiesComboPopTimer / 0.18) * 0.24 : 0;
+    const elastic = tier === 3 ? 1 + Math.sin(engine.timeSec * 16) * 0.065 : 1 + Math.sin(engine.timeSec * 10) * 0.03;
+    const scale = elastic + popBoost;
+    const fontSize = tier === 3 ? 28 : tier === 2 ? 25 : 22;
+
+    ctx.save();
+    ctx.translate(w / 2, 148);
+    ctx.scale(scale, scale);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${fontSize}px "ZCOOL KuaiLe", "Fredoka", "PingFang SC", sans-serif`;
+
+    // Warm shadow glow behind text
+    ctx.shadowColor =
+      tier === 3
+        ? 'rgba(255, 92, 198, 0.85)'
+        : tier === 2
+          ? 'rgba(255, 130, 195, 0.72)'
+          : 'rgba(255, 200, 60, 0.68)';
+    ctx.shadowBlur = tier === 3 ? 16 : 10;
+
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = tier === 3 ? 6.5 : 5.5;
+    ctx.strokeStyle = tier === 3 ? '#591c4e' : '#5e2e10';
+    ctx.strokeText(label, 0, 0);
+
+    const textW = ctx.measureText(label).width;
+    const grad = ctx.createLinearGradient(-textW * 0.5, -14, textW * 0.5, 14);
+    if (tier === 3) {
+      grad.addColorStop(0, '#ff6ec4');
+      grad.addColorStop(0.28, '#ffe658');
+      grad.addColorStop(0.56, '#62f2ff');
+      grad.addColorStop(0.82, '#c892ff');
+      grad.addColorStop(1, '#fff5a0');
+    } else if (tier === 2) {
+      grad.addColorStop(0, '#ff7bc0');
+      grad.addColorStop(0.5, '#ffe066');
+      grad.addColorStop(1, '#ff98c8');
+    } else {
+      grad.addColorStop(0, '#fff7b0');
+      grad.addColorStop(0.55, '#ffd447');
+      grad.addColorStop(1, '#ffaa38');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillText(label, 0, 0);
+
+    // Subtle flanking sparkles for tier 2+
+    if (tier >= 2) {
+      ctx.shadowBlur = 0;
+      const starR = tier === 3 ? 8.5 : 6.5;
+      const starX = textW * 0.5 + 14;
+      ctx.fillStyle = tier === 3 ? '#6ef2ff' : '#fff5a5';
+      drawStar(ctx, -starX, -2, 4, starR, starR * 0.38);
+      ctx.fill();
+      ctx.fillStyle = tier === 3 ? '#ff7ad0' : '#ffe066';
+      drawStar(ctx, starX, -2, 4, starR, starR * 0.38);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   private drawDogWindRing(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
@@ -1133,7 +1305,9 @@ export class StorybookRenderer {
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, engine: GameEngine): void {
     // True same-angle (3/4 front-right) 2-frame walk cycle + startled hit recoil / Boss slam windup pose!
-    const isHitPose = e.hitFlash > 0.01 || e.squash > 0.16;
+    const isBowling = e.bowlingTimer > 0;
+    const isPanicking = e.panicTimer > 0 && !isBowling;
+    const isHitPose = e.hitFlash > 0.01 || e.squash > 0.16 || isBowling;
     const isStep2 = Math.sin(e.animPhase) > 0;
     const isBossTelegraphing = e.isBoss && engine.bossTelegraph.active;
     const spr =
@@ -1161,17 +1335,22 @@ export class StorybookRenderer {
                 ? this.assets.bossWalk2
                 : this.assets.bossShroom;
 
-    const hop = Math.abs(Math.sin(e.animPhase)) * (e.kind === 'bunny' ? 6.5 : 3.2);
+    const hop = isBowling
+      ? Math.sin(Math.min(1, e.bowlingTimer / 0.55) * Math.PI) * 14
+      : Math.abs(Math.sin(e.animPhase)) * (e.kind === 'bunny' ? 6.5 : 3.2);
+    const panicShakeX = isPanicking ? Math.sin(engine.timeSec * 45) * 2.5 : 0;
     const sx = 1 + e.squash * 0.28;
     const sy = 1 - e.squash * 0.24;
+    const img = e.hitFlash > 0.045 && spr.flashCanvas ? spr.flashCanvas : spr.canvas;
 
     ctx.save();
     ctx.translate(e.x, e.y);
 
-    // Shadow
+    // Shadow (shrinks slightly while airborne during bowling tumble)
+    const shadowScale = isBowling ? Math.max(0.58, 1 - hop / 48) : 1;
     ctx.fillStyle = 'rgba(42, 74, 24, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(0, e.radius * 0.78, e.radius * 0.95, e.radius * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, e.radius * 0.78, e.radius * 0.95 * shadowScale, e.radius * 0.42 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Subtle icy/honey glow when slowed by Bear Paw
@@ -1182,13 +1361,66 @@ export class StorybookRenderer {
       ctx.fill();
     }
 
-    ctx.translate(0, -hop);
-    ctx.scale(e.facing * sx, sy);
+    if (isBowling) {
+      // A.5.3: 1 semi-transparent (alpha = 0.28) trailing afterimage behind bowling-pin monster
+      const vSpd = Math.hypot(e.vx, e.vy);
+      const trailX = vSpd > 1 ? -(e.vx / vSpd) * 14 : -10;
+      const trailY = vSpd > 1 ? -(e.vy / vSpd) * 14 : 0;
 
-    // Brief 55ms pure-white hit flash, then reveal full-color startled hit pose during recoil!
-    const img = e.hitFlash > 0.045 && spr.flashCanvas ? spr.flashCanvas : spr.canvas;
-    ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 6, spr.w, spr.h);
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.translate(trailX, trailY - hop - 6);
+      ctx.rotate(e.bowlingAngle - e.bowlingSpin * 0.045);
+      ctx.scale(e.facing, 1);
+      ctx.drawImage(spr.canvas, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+      ctx.restore();
+
+      // Main spinning bowling-pin sprite rotated cleanly around its center
+      ctx.save();
+      ctx.translate(0, -hop - 6);
+      ctx.rotate(e.bowlingAngle);
+      ctx.scale(e.facing * sx, sy);
+      ctx.drawImage(img, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+      ctx.restore();
+    } else {
+      ctx.translate(panicShakeX, -hop);
+      ctx.scale(e.facing * sx, sy);
+      ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 6, spr.w, spr.h);
+    }
     ctx.restore();
+
+    // A.5.2: Cute rounded red/yellow "!" panic bubble floating above startled monsters
+    if (isPanicking) {
+      const bx = e.x + panicShakeX;
+      const by = e.y - e.radius - 26 - hop + Math.sin(engine.timeSec * 18 + e.id) * 1.8;
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Bubble body + cute bottom pointer
+      ctx.fillStyle = '#fff5b8';
+      ctx.strokeStyle = '#d93044';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-10, -11, 20, 19, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-3.5, 7.5);
+      ctx.lineTo(0, 12.5);
+      ctx.lineTo(3.5, 7.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Bold cherry-red "!"
+      ctx.fillStyle = '#d9283e';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 14px "Fredoka", "Nunito", sans-serif';
+      ctx.fillText('!', 0, -1);
+      ctx.restore();
+    }
 
     // Mini rounded warm-oak HP bar for Elite enemies
     if (e.isElite && !e.isBoss && e.hp < e.maxHp) {

@@ -9,6 +9,7 @@ export class SoundFX {
   private gemStreak = 0;
   private lastGemTime = 0;
   private lastHitTime = 0;
+  private lastBowlingTime = 0;
 
   // BGM sequencer state
   private bgmRunning = false;
@@ -601,5 +602,102 @@ export class SoundFX {
       osc.start(t);
       osc.stop(t + 0.29);
     });
+  }
+
+  /** Crisp pentatonic bowling-pin strike synth; pitch climbs with combo and stacks milestone chords at 5 / 10 / 20! */
+  playBowlingStrike(combo: number): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastBowlingTime < 0.055) return;
+    this.lastBowlingTime = now;
+
+    const pentatonicSemis = [0, 2, 4, 7, 9];
+    const clamped = Math.max(1, Math.min(Math.floor(combo), 16));
+    const step = clamped - 1;
+    const octave = Math.floor(step / 5);
+    const semi = pentatonicSemis[step % 5];
+    const freq = 329.63 * Math.pow(2, (octave * 12 + semi) / 12); // E4 pentatonic climb
+
+    // Crisp plucked strike tone
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq * 1.06, now);
+    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.045);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.105, now + 0.007);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
+
+    // Subtle percussive pop attack
+    const pop = this.ctx.createOscillator();
+    const popG = this.ctx.createGain();
+    pop.type = 'sine';
+    pop.frequency.setValueAtTime(220, now);
+    pop.frequency.exponentialRampToValueAtTime(92, now + 0.04);
+    popG.gain.setValueAtTime(0.065, now);
+    popG.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    pop.connect(popG);
+    popG.connect(this.ctx.destination);
+    pop.start(now);
+    pop.stop(now + 0.05);
+
+    // Extra celebratory double-note chord on milestones 5 / 10 / 20 (and every 10 beyond)
+    if (combo === 5 || combo === 10 || combo === 20 || (combo > 20 && combo % 10 === 0)) {
+      const chordRatios = [1.25, 1.5]; // Major third + perfect fifth
+      chordRatios.forEach((ratio, idx) => {
+        if (!this.ctx) return;
+        const t = now + idx * 0.025;
+        const cOsc = this.ctx.createOscillator();
+        const cGain = this.ctx.createGain();
+        cOsc.type = 'triangle';
+        cOsc.frequency.setValueAtTime(freq * ratio, t);
+        cGain.gain.setValueAtTime(0.001, t);
+        cGain.gain.linearRampToValueAtTime(0.085, t + 0.01);
+        cGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.22);
+        cOsc.connect(cGain);
+        cGain.connect(this.ctx.destination);
+        cOsc.start(t);
+        cOsc.stop(t + 0.23);
+      });
+    }
+  }
+
+  /** Soft 0.16s downward glide + gentle low thump for the Zoomies safety brake shockwave */
+  playZoomiesBrake(): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 0.16s downward slide
+    const slide = this.ctx.createOscillator();
+    const slideG = this.ctx.createGain();
+    slide.type = 'triangle';
+    slide.frequency.setValueAtTime(580, now);
+    slide.frequency.exponentialRampToValueAtTime(145, now + 0.16);
+    slideG.gain.setValueAtTime(0.001, now);
+    slideG.gain.linearRampToValueAtTime(0.095, now + 0.012);
+    slideG.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
+    slide.connect(slideG);
+    slideG.connect(this.ctx.destination);
+    slide.start(now);
+    slide.stop(now + 0.18);
+
+    // Gentle low-frequency poof thump
+    const thump = this.ctx.createOscillator();
+    const thumpG = this.ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(135, now);
+    thump.frequency.exponentialRampToValueAtTime(44, now + 0.16);
+    thumpG.gain.setValueAtTime(0.14, now);
+    thumpG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    thump.connect(thumpG);
+    thumpG.connect(this.ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.19);
   }
 }

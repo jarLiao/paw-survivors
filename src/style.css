@@ -2401,12 +2401,18 @@ body {
 .upgrade-option.rarity-epic {
   background: linear-gradient(180deg, #fbf4ff 0%, #efdcff 100%) !important;
   border-color: #a95ef2 !important;
+}
+
+.upgrade-option.rarity-epic:not(.evo-pair-pulse) {
   box-shadow: inset 0 2px 0 #ffffff, 0 5px 14px rgba(169, 94, 242, 0.26) !important;
 }
 
 .upgrade-option.rarity-legendary {
   background: linear-gradient(135deg, #fff9d6 0%, #ffe6a8 55%, #fff5c4 100%) !important;
   border-color: #e89b14 !important;
+}
+
+.upgrade-option.rarity-legendary:not(.evo-pair-pulse) {
   box-shadow: inset 0 2px 0 #ffffff, 0 6px 18px rgba(240, 165, 20, 0.38) !important;
 }
 
@@ -2416,6 +2422,62 @@ body {
   box-shadow:
     0 0 0 2px rgba(78, 240, 255, 0.72),
     0 8px 22px rgba(168, 123, 255, 0.45) !important;
+}
+
+/* D.2: Soft golden breathing pulse glow + twinkling star when card completes an un-evolved Evolution pair */
+.upgrade-option.evo-pair-pulse {
+  border-color: #eab026 !important;
+  animation:
+    cardStagger 0.32s cubic-bezier(0.22, 1.25, 0.36, 1) backwards,
+    evoPairGlow 1.9s ease-in-out 0.32s infinite;
+}
+
+@keyframes evoPairGlow {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 0.92),
+      0 0 0 2px rgba(255, 212, 74, 0.52),
+      0 5px 14px rgba(235, 166, 22, 0.28);
+  }
+  50% {
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 0.96),
+      0 0 0 3px rgba(255, 218, 86, 0.92),
+      0 6px 20px rgba(242, 174, 24, 0.56);
+  }
+}
+
+.evo-recipe-strip.is-pair-match {
+  background: rgba(255, 238, 172, 0.58);
+  border-color: rgba(214, 146, 20, 0.65);
+}
+
+.evo-recipe-strip.is-pair-match .recipe-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #b85c04;
+}
+
+.evo-pair-star {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  animation: evoStarTwinkle 1.35s ease-in-out infinite;
+}
+
+@keyframes evoStarTwinkle {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: scale(0.9) rotate(-8deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18) rotate(10deg);
+  }
 }
 
 .upgrade-pill.rarity-common {

@@ -95,6 +95,11 @@ export interface Enemy {
   knockVy: number;
   isElite: boolean;
   isBoss: boolean;
+  panicTimer: number;       // >0 时怪头顶冒出 "!" 惊慌气泡并轻微颤抖
+  bowlingTimer: number;     // >0 时处于高速保龄球翻滚飞出状态
+  bowlingSpin: number;      // 旋转角速度 (rad/s)
+  bowlingAngle: number;     // 当前渲染旋转弧度
+  bowlingDepth: number;     // 0=正常, 1=被橘猫直接撞飞, 2=被飞行怪二次撞飞（上限2层）
 }
 
 export interface Projectile {
