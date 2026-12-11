@@ -322,7 +322,7 @@ ACTIVE_SKILL_ORDER.forEach((id) => {
           <h3>${def.name}</h3>
           <span class="shape-tag shape-round">圆形主动技</span>
         </div>
-        <div class="final-evo-pill">★ 觉醒超武：${def.evoName}</div>
+        <div class="final-evo-pill">★ 魔法进化：${def.evoName}</div>
         <p class="final-skill-note">${ACTIVE_ICON_NOTES[id]}</p>
         <div class="final-recipe-chip">觉醒配方：<b>${def.name} Lv.5</b> + <b>${passiveName}</b></div>
       </div>
@@ -341,7 +341,7 @@ PASSIVE_ORDER.forEach((pid) => {
     <div class="passive-meta">
       <div class="passive-title-row">
         <span class="passive-title">${p.name}</span>
-        <span class="shape-tag shape-square">方形被动</span>
+        <span class="shape-tag shape-square">强化宝物</span>
       </div>
       <div class="passive-desc">${p.desc}</div>
       <div class="passive-evo-link">联动：${evoSkill}</div>
@@ -539,7 +539,7 @@ if (iconTrioGrid) {
           </div>
           <div class="trio-item">
             <div class="trio-passive-big" style="${opt.passiveBg ? `background:${opt.passiveBg};padding:7px` : ''}">${opt.passiveHtml}</div>
-            <span class="trio-caption">蜂蜜罐（方形被动）</span>
+            <span class="trio-caption">蜂蜜罐（强化宝物）</span>
           </div>
         </div>
       </div>
@@ -745,15 +745,15 @@ function initVfxLab(): void {
     rarity: 'common' | 'rare' | 'evo';
     isEvo?: boolean;
   }> = [
-    { key: 'cat_claw', title: '九尾星光爪', sub: '超武觉醒', effect: '★ 全屏粉金新月爆发', bg: '#ffd6e8', isPassive: false, rarity: 'evo', isEvo: true },
+    { key: 'cat_claw', title: '九尾星光爪', sub: '魔法进化', effect: '★ 全屏粉金新月爆发', bg: '#ffd6e8', isPassive: false, rarity: 'evo', isEvo: true },
     { key: 'bear_paw', title: '熊掌拍', sub: 'Lv.4 → Lv.5', effect: '重砸范围+25% 伤害大增', bg: '#ffefc2', isPassive: false, rarity: 'rare' },
     { key: 'dog_swirl', title: '旋风骨', sub: 'Lv.1 → Lv.2', effect: '环绕骨头+1 转速提升', bg: '#d2f5ff', isPassive: false, rarity: 'common' },
     { key: 'carrot_split', title: '飞萝卜', sub: 'Lv.3 → Lv.4', effect: '穿透+1 裂变双发强化', bg: '#ffe2cc', isPassive: false, rarity: 'rare' },
-    { key: 'haste', title: '猫薄荷', sub: '被动强化', effect: '全技能冷却缩短 12%', bg: '#dff7dc', isPassive: true, rarity: 'common' },
-    { key: 'area', title: '蜂蜜罐', sub: '被动强化', effect: '技能攻击范围 +16%', bg: '#fff0c4', isPassive: true, rarity: 'common' },
-    { key: 'swift', title: '小跑鞋', sub: '被动强化', effect: '移动速度 +10% 暴击+5%', bg: '#d6f4ff', isPassive: true, rarity: 'common' },
-    { key: 'multishot', title: '幸运草', sub: '稀有护符', effect: '全技能弹幕数量 +1', bg: '#dcf8dd', isPassive: true, rarity: 'rare' },
-    { key: 'magnet', title: '招财铃', sub: '被动强化', effect: '经验吸取范围 +35%', bg: '#ece0ff', isPassive: true, rarity: 'common' }
+    { key: 'haste', title: '猫薄荷', sub: '强化宝物', effect: '全技能冷却缩短 12%', bg: '#dff7dc', isPassive: true, rarity: 'common' },
+    { key: 'area', title: '蜂蜜罐', sub: '强化宝物', effect: '技能攻击范围 +16%', bg: '#fff0c4', isPassive: true, rarity: 'common' },
+    { key: 'swift', title: '小跑鞋', sub: '强化宝物', effect: '移动速度 +10% 暴击+5%', bg: '#d6f4ff', isPassive: true, rarity: 'common' },
+    { key: 'multishot', title: '幸运草', sub: '强化宝物', effect: '全技能弹幕数量 +1', bg: '#dcf8dd', isPassive: true, rarity: 'rare' },
+    { key: 'magnet', title: '招财铃', sub: '强化宝物', effect: '经验吸取范围 +35%', bg: '#ece0ff', isPassive: true, rarity: 'common' }
   ];
 
   function openDemoChest(tier: ChestTier, count: number): void {

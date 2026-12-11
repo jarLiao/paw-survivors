@@ -15,9 +15,10 @@ export class StorybookRenderer {
 
     ctx.save();
 
-    // Camera centered on player + juicy micro screen shake
-    const shakeX = engine.screenShake > 0 ? (Math.random() - 0.5) * engine.screenShake * 1.4 : 0;
-    const shakeY = engine.screenShake > 0 ? (Math.random() - 0.5) * engine.screenShake * 1.4 : 0;
+    // Camera centered on player + juicy micro screen shake (ONLY while actively playing — never while paused!)
+    const activeShake = engine.mode === 'playing' ? engine.screenShake : 0;
+    const shakeX = activeShake > 0 ? (Math.random() - 0.5) * activeShake * 1.4 : 0;
+    const shakeY = activeShake > 0 ? (Math.random() - 0.5) * activeShake * 1.4 : 0;
     const camX = engine.player.x - w / 2 + shakeX;
     const camY = engine.player.y - h / 2 + shakeY;
 

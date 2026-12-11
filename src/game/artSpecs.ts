@@ -199,7 +199,7 @@ export const ASSET_AI_SPECS: Record<string, AssetAiSpec> = {
   // ==================== 4. Passive Charm Icons (5) ====================
   passive_haste: {
     id: 'passive_haste',
-    category: '被动祝福道具 · 圆角方形护符',
+    category: '强化宝物 · 圆角方形护符',
     name: '猫薄荷',
     file: 'icon_s1_catnip.webp',
     specSize: '256×256 透明 WebP · 方形护符槽 · 联动：猫爪斩',
@@ -215,7 +215,7 @@ export const ASSET_AI_SPECS: Record<string, AssetAiSpec> = {
   },
   passive_area: {
     id: 'passive_area',
-    category: '被动祝福道具 · 圆角方形护符',
+    category: '强化宝物 · 圆角方形护符',
     name: '蜂蜜罐',
     file: 'icon_s1_honey_pot.webp',
     specSize: '256×256 透明 WebP · 方形护符槽 · 联动：熊掌拍（兼草坪奇遇罐）',
@@ -231,7 +231,7 @@ export const ASSET_AI_SPECS: Record<string, AssetAiSpec> = {
   },
   passive_swift: {
     id: 'passive_swift',
-    category: '被动祝福道具 · 圆角方形护符',
+    category: '强化宝物 · 圆角方形护符',
     name: '小跑鞋',
     file: 'icon_s1_sneaker.webp',
     specSize: '256×256 透明 WebP · 方形护符槽 · 联动：旋风骨',
@@ -247,7 +247,7 @@ export const ASSET_AI_SPECS: Record<string, AssetAiSpec> = {
   },
   passive_multishot: {
     id: 'passive_multishot',
-    category: '被动祝福道具 · 圆角方形护符',
+    category: '强化宝物 · 圆角方形护符',
     name: '幸运草',
     file: 'icon_s1_clover.webp',
     specSize: '256×256 透明 WebP · 方形护符槽 · 联动：飞萝卜（兼草坪草丛）',
@@ -263,7 +263,7 @@ export const ASSET_AI_SPECS: Record<string, AssetAiSpec> = {
   },
   passive_magnet: {
     id: 'passive_magnet',
-    category: '被动祝福道具 · 圆角方形护符',
+    category: '强化宝物 · 圆角方形护符',
     name: '招财铃',
     file: 'icon_s1_bell.webp',
     specSize: '256×256 透明 WebP · 方形护符槽 · 通用拾取强化',

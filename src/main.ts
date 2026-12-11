@@ -19,7 +19,8 @@ const UI_SPRITE_VARS: Record<string, string> = {
   '--ui-btn-sound': './sprites/ui_btn_sound.webp',
   '--ui-btn-pause': './sprites/ui_btn_pause.webp',
   '--ui-btn-cta': './sprites/ui_btn_cta.webp',
-  '--ui-modal-panel': './sprites/ui_modal_panel.webp'
+  '--ui-modal-panel': './sprites/ui_modal_panel.webp',
+  '--ui-title-sign': './sprites/ui_title_sign.webp'
 };
 for (const [k, rel] of Object.entries(UI_SPRITE_VARS)) {
   document.documentElement.style.setProperty(k, `url("${new URL(rel, window.location.href).href}")`);
@@ -111,7 +112,10 @@ function initStaticIcons(): void {
   mount('xp-leaf-r', 'leaf_right');
   mount('title-leaf-l', 'leaf_left');
   mount('title-leaf-r', 'leaf_right');
-  mount('kills-icon', 'kills');
+  const killsIconEl = document.getElementById('kills-icon');
+  if (killsIconEl) {
+    killsIconEl.innerHTML = `<img src="./sprites/mushroom.webp" alt="击杀" class="kills-sprite-icon" />`;
+  }
   mount('boss-crown-icon', 'crown');
   mount('start-play-icon', 'play');
   mount('levelup-sparkle-l', 'sparkle');
@@ -203,7 +207,7 @@ function initSkillSlotsDom(): void {
     badge.innerHTML = `
       ${renderItemIcon(id)}
       <div class="skill-cd-sweep"></div>
-      <span class="skill-link-dot" title="已集齐对应超武被动"></span>
+      <span class="skill-link-dot" title="已集齐对应进化宝物"></span>
       <span class="skill-lv-pip"></span>
     `;
 
@@ -341,7 +345,7 @@ function renderUpgradeCards(choices: UpgradeChoice[], rerollsLeft: number): void
 
     btn.innerHTML = `
       <div class="upgrade-main-row">
-        <div class="upgrade-icon-circle ${choice.kind === 'active' || choice.kind === 'evolution' ? 'is-rich-icon' : 'is-passive-tile'}" style="background:${choice.badgeBg}">
+        <div class="upgrade-icon-circle is-rich-icon ${choice.kind === 'passive' ? 'is-passive-tile' : ''}">
           ${renderItemIcon(choice.iconKey)}
         </div>
         <div class="upgrade-meta">
@@ -399,7 +403,7 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
       const labelName = sk.evolved ? def.evoName : def.name;
       return `
         <div class="dmg-row">
-          <div class="dmg-icon is-rich-icon" style="background:${def.badgeBg}">${renderItemIcon(sk.id)}</div>
+          <div class="dmg-icon is-rich-icon">${renderItemIcon(sk.id)}</div>
           <div class="dmg-info">
             <div class="dmg-top">
               <span class="dmg-name">
@@ -423,16 +427,16 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
   renderTitleRecordPill();
   newRecordStampEl.classList.toggle('hidden', !(diff.isNewBestTime || diff.isNewBestKills));
 
-  evoCodexTitleEl.textContent = `超武觉醒图鉴（已点亮 ${diff.records.unlockedEvos.length} / ${ACTIVE_SKILL_ORDER.length}）`;
+  evoCodexTitleEl.textContent = `魔法进化图鉴（已点亮 ${diff.records.unlockedEvos.length} / ${ACTIVE_SKILL_ORDER.length}）`;
   evoCodexStripEl.innerHTML = ACTIVE_SKILL_ORDER.map((id) => {
     const def = ACTIVE_SKILLS[id];
     const unlocked = diff.records.unlockedEvos.includes(id);
     const isNew = diff.newlyUnlockedEvos.includes(id);
     return `
       <div class="codex-slot ${unlocked ? 'is-unlocked' : 'is-locked'} ${isNew ? 'is-new' : ''}" title="${
-        unlocked ? def.evoName : `尚未觉醒：${def.name} + ${PASSIVES[def.evoPassive].name}`
+        unlocked ? def.evoName : `尚未进化：${def.name} + ${PASSIVES[def.evoPassive].name}`
       }">
-        <div class="codex-orb" style="background:${def.badgeBg}">${renderItemIcon(id, def.evoName)}</div>
+        <div class="codex-orb is-rich-icon">${renderItemIcon(id, def.evoName)}</div>
         <span class="codex-name">${unlocked ? def.evoName : '？？？'}</span>
       </div>
     `;
@@ -447,7 +451,7 @@ function renderTitleRecordPill(): void {
     titleRecordPillEl.classList.add('hidden');
     return;
   }
-  titleRecordPillEl.textContent = `最佳存活 ${formatTime(rec.bestTimeSec)} · 最高击杀 ${rec.bestKills} · 超武图鉴 ${rec.unlockedEvos.length}/4`;
+  titleRecordPillEl.textContent = `最佳存活 ${formatTime(rec.bestTimeSec)} · 最高击杀 ${rec.bestKills} · 进化图鉴 ${rec.unlockedEvos.length}/4`;
   titleRecordPillEl.classList.remove('hidden');
 }
 renderTitleRecordPill();
@@ -492,7 +496,7 @@ function showChestRoulette(rewards: UpgradeChoice[], tier: ChestTier): void {
   };
 
   const conciseEffect = (r: UpgradeChoice): string => {
-    if (r.isEvo) return '★ 全屏超武觉醒爆发';
+    if (r.isEvo) return '★ 全屏魔法进化大招';
     if (r.kind === 'passive') return r.description;
     // Combine short level + real gameplay effect snippet so player always sees what they gained!
     const shortDesc = r.description.length > 14 ? `${r.description.slice(0, 14)}…` : r.description;

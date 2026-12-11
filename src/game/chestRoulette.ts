@@ -9,9 +9,9 @@ export type RouletteRarity = 'common' | 'rare' | 'evo';
 export interface RouletteRewardItem {
   iconKey: UiIconName;
   title: string;
-  /** Short level/tag line (e.g. "Lv.2 → Lv.3" or "超武觉醒") */
+  /** Short level/tag line (e.g. "Lv.2 → Lv.3" or "魔法进化") */
   subtitle: string;
-  /** Real gameplay effect shown right on the locked reel card (e.g. "冷却缩短 12%") */
+  /** Real gameplay effect shown right on the locked reward chip (e.g. "冷却缩短 12%") */
   effectText: string;
   badgeBg: string;
   isPassive: boolean;
@@ -60,23 +60,21 @@ function renderIcon(key: UiIconName, alt: string): string {
 }
 
 function getLayoutMetrics(laneCount: number): { cellH: number; vpH: number; cls: string } {
-  if (laneCount >= 4) return { cellH: 54, vpH: 112, cls: 'lanes-5' };
-  if (laneCount >= 3) return { cellH: 60, vpH: 124, cls: 'lanes-3' };
-  return { cellH: 74, vpH: 152, cls: 'lanes-1' };
+  if (laneCount >= 4) return { cellH: 56, vpH: 146, cls: 'lanes-5' };
+  if (laneCount >= 3) return { cellH: 64, vpH: 162, cls: 'lanes-3' };
+  return { cellH: 78, vpH: 184, cls: 'lanes-1' };
 }
 
 function rarityLabel(r: RouletteRarity): string {
-  return r === 'evo' ? '超武' : r === 'rare' ? '稀有' : '祝福';
+  return r === 'evo' ? '魔法进化' : r === 'rare' ? '稀有' : '祝福';
 }
 
 interface PhysicalLane {
   index: number;
-  card: HTMLElement;
+  colEl: HTMLElement;
   viewport: HTMLElement;
   strip: HTMLElement;
-  titleEl: HTMLElement;
-  effectEl: HTMLElement;
-  badgeEl: HTMLElement;
+  lootChip: HTMLElement;
   reward: RouletteRewardItem;
   cellH: number;
   vpH: number;
@@ -92,13 +90,11 @@ interface PhysicalLane {
 }
 
 /**
- * Arcade-Grade Physical Vertical Reel-Strip Slot Machine Controller!
- * - 0.55s Opening Chest Prelude (shake -> light burst -> confetti pop -> reveal reels)
- * - True vertical translateY tape with 3-cell curved drum viewport & center payline notches
- * - Physical ease-out deceleration + overshoot (+24% cellH) + damped spring settle
- * - Dynamic velocity motion blur & tile-crossing mechanical ratchet clicks
- * - Real unmaxed candidate pool + deliberate Near-Miss golden/evo placement right before target
- * - Rarity-tiered lock spectacle (Common / Rare / Super Evo with spotlight dim, shake, white flash, confetti & brass horn)
+ * Integrated Storybook Wooden-Gold Arcade Slot Machine Controller!
+ * - Unified side-by-side drum cabinet for 1 / 3 / 5 lanes (ZERO nested black boxes!)
+ * - Pure unframed icon strips (uses our Option D wooden-bezel icons directly!)
+ * - True unhurried arcade pacing: 0.65s chest shake -> brisk cruise -> long dramatic tick-by-tick deceleration -> overshoot spring lock
+ * - Staggered left-to-right wave cadence + bottom live loot summary shelf that reveals each prize as its column locks!
  * - Anti-misclick 2-stage skip (1st tap = 2.6x speed-up, 2nd tap = instant lock all)
  */
 export class MultiLaneRoulette {
@@ -170,9 +166,9 @@ export class MultiLaneRoulette {
       const p = document.createElement('span');
       p.className = `r-confetti${i % 2 === 0 ? ' is-star' : ''}`;
       const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-      const dist = 48 + Math.random() * 92;
+      const dist = 44 + Math.random() * 88;
       const tx = Math.cos(angle) * dist;
-      const ty = Math.sin(angle) * dist - 26;
+      const ty = Math.sin(angle) * dist - 24;
       const color = palette[i % palette.length];
       p.style.left = `${ox}px`;
       p.style.top = `${oy}px`;
@@ -227,18 +223,15 @@ export class MultiLaneRoulette {
     const tiles: RoulettePoolTile[] = [];
     for (let i = 0; i < totalCells; i++) {
       let pick = safePool[Math.floor(Math.random() * safePool.length)];
-      // Avoid 2 identical icons back-to-back in the strip
       if (i > 0 && pick.iconKey === tiles[i - 1].iconKey && safePool.length > 1) {
         pick = safePool[(safePool.indexOf(pick) + 1) % safePool.length];
       }
       tiles.push(pick);
     }
 
-    // 1. Place winning target tile EXACTLY at targetIdx (= 2)
     tiles[targetIdx] = targetTile;
 
-    // 2. Deliberate Near-Miss! Put a gleaming Golden/Evo teaser tile at targetIdx + 1 (slides right past payline
-    //    just before target lands!) and another tantalizing tile at targetIdx - 1 (peeks above on overshoot!)
+    // Deliberate Near-Miss right before target (slides cleanly past center payline during slow tail!)
     if (targetIdx + 1 < totalCells) {
       let near = teaserPick();
       if (near.iconKey === targetTile.iconKey && near.rarity === targetTile.rarity && rareTeasers.length > 1) {
@@ -251,12 +244,10 @@ export class MultiLaneRoulette {
       tiles[targetIdx - 1] = above;
     }
 
-    // 3. Flash the winning target tile once mid-spin so the player catches a glimpse of it flying past!
-    const midIdx = Math.min(totalCells - 4, Math.max(targetIdx + 5, Math.floor(totalCells * 0.56)));
+    // Mid-spin glimpse of winning icon + early teaser
+    const midIdx = Math.min(totalCells - 4, Math.max(targetIdx + 6, Math.floor(totalCells * 0.54)));
     tiles[midIdx] = targetTile;
-
-    // 4. Sprinkle 1 extra Evo teaser early in the strip for visual excitement
-    const earlyIdx = Math.min(totalCells - 5, Math.max(targetIdx + 8, Math.floor(totalCells * 0.78)));
+    const earlyIdx = Math.min(totalCells - 5, Math.max(targetIdx + 10, Math.floor(totalCells * 0.78)));
     tiles[earlyIdx] = teaserPick();
 
     return tiles;
@@ -272,7 +263,7 @@ export class MultiLaneRoulette {
     this.modalBoxEl = modalBoxEl;
     this.ensureFxLayers(modalBoxEl);
 
-    // Climax auto-ordering: sort highest rarity (Super Evo -> Rare -> Common) into the FINAL lane!
+    // Climax auto-ordering: place highest rarity (Evo -> Rare -> Common) into the FINAL rightmost column!
     const rarityRank: Record<RouletteRarity, number> = { common: 0, rare: 1, evo: 2 };
     const ordered = [...opts.rewards];
     let bestIdx = 0;
@@ -293,7 +284,7 @@ export class MultiLaneRoulette {
 
     critBannerEl.classList.add('hidden');
     critBannerEl.textContent = '';
-    skipHintEl.textContent = '轻点一次：2.5× 加速滚轮';
+    skipHintEl.textContent = '轻点滚筒：2.5× 加速（再点直接全停）';
     skipHintEl.classList.remove('hidden', 'is-fast');
 
     const lanes: PhysicalLane[] = [];
@@ -301,15 +292,33 @@ export class MultiLaneRoulette {
     let critExpanded = false;
     let phase2Scheduled = false;
 
+    let drumTrackEl: HTMLElement | null = null;
+    let summaryShelfEl: HTMLElement | null = null;
+
     const setLayoutClass = (count: number) => {
-      reelsContainer.classList.remove('lanes-1', 'lanes-3', 'lanes-5');
-      reelsContainer.classList.add(getLayoutMetrics(count).cls);
+      reelsContainer.classList.remove('lanes-1', 'lanes-3', 'lanes-5', 'tier-wood', 'tier-silver', 'tier-gold');
+      reelsContainer.classList.add(getLayoutMetrics(count).cls, `tier-${tier}`);
+    };
+
+    const mountCabinetShell = (count: number) => {
+      setLayoutClass(count);
+      reelsContainer.innerHTML = `
+        <div class="slot-cabinet">
+          <div class="slot-cabinet-rim">
+            <div class="slot-shared-payline"></div>
+            <div class="slot-drum-track"></div>
+          </div>
+        </div>
+        <div class="slot-loot-summary"></div>
+      `;
+      drumTrackEl = reelsContainer.querySelector('.slot-drum-track');
+      summaryShelfEl = reelsContainer.querySelector('.slot-loot-summary');
     };
 
     const positionStrip = (lane: PhysicalLane, k: number, blurPx: number) => {
       const y = lane.vpH / 2 - (k * lane.cellH + lane.cellH / 2);
       lane.strip.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
-      lane.strip.style.filter = blurPx > 0.18 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+      lane.strip.style.filter = blurPx > 0.22 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
     };
 
     const createPhysicalLane = (
@@ -322,36 +331,30 @@ export class MultiLaneRoulette {
     ): PhysicalLane => {
       const { cellH, vpH } = getLayoutMetrics(layoutCount);
       const targetIdx = 2;
-      // More physical cells for longer / climax lanes so velocity feels brisk & dramatic!
-      const travelCells = Math.round(16 + durationSec * 7.2 + (isClimax ? 6 : 0));
+      // Richer physical tape length so the fast-to-slow deceleration reads as genuine slot momentum!
+      const travelCells = Math.round(18 + durationSec * 6.8 + (isClimax ? 6 : 0));
       const totalCells = targetIdx + travelCells + 3;
       const startIdx = targetIdx + travelCells;
       const tiles = this.buildStripTiles(reward, pool, totalCells, targetIdx);
 
-      const card = document.createElement('div');
-      card.className = `reel-lane spinning${animatePop ? ' lane-crit-pop' : ''}`;
-      card.dataset.laneIndex = String(index);
-      card.innerHTML = `
-        <div class="reel-lane-top">
-          <span class="reel-lane-num">第 ${index + 1} 路</span>
-          <span class="reel-rarity-badge rarity-${reward.rarity}">${rarityLabel(reward.rarity)}</span>
-        </div>
-        <div class="reel-viewport">
-          <div class="reel-payline"></div>
+      const colEl = document.createElement('div');
+      colEl.className = `reel-col spinning${animatePop ? ' lane-crit-pop' : ''}`;
+      colEl.dataset.laneIndex = String(index);
+      colEl.innerHTML = `
+        <div class="reel-viewport" style="height:${vpH}px">
           <div class="reel-strip"></div>
         </div>
-        <div class="reel-lane-meta">
-          <div class="reel-lane-title">旋转中...</div>
-          <div class="reel-lane-effect">${reward.rarity === 'evo' && isClimax ? '高能感应中...' : '等待定格'}</div>
+        <div class="reel-col-foot">
+          <span class="reel-col-tag">${layoutCount === 1 ? '幸运滚轮' : `#${index + 1}`}</span>
         </div>
       `;
 
-      const strip = card.querySelector('.reel-strip') as HTMLElement;
+      const strip = colEl.querySelector('.reel-strip') as HTMLElement;
       strip.innerHTML = tiles
         .map(
           (t) => `
           <div class="reel-cell cell-${t.rarity}" style="height:${cellH}px">
-            <div class="reel-cell-orb ${t.isPassive ? 'is-passive' : ''}" style="background:${t.badgeBg}">
+            <div class="reel-cell-orb ${t.isPassive ? 'is-passive' : ''}">
               ${renderIcon(t.iconKey, t.title)}
             </div>
           </div>
@@ -359,16 +362,29 @@ export class MultiLaneRoulette {
         )
         .join('');
 
-      reelsContainer.appendChild(card);
+      drumTrackEl?.appendChild(colEl);
+
+      // Corresponding bottom loot chip (starts veiled while spinning, pops open with crisp effect when column locks!)
+      const lootChip = document.createElement('div');
+      lootChip.className = `slot-loot-chip is-pending rarity-${reward.rarity}`;
+      lootChip.innerHTML = `
+        <div class="slot-loot-icon">${renderIcon(reward.iconKey, reward.title)}</div>
+        <div class="slot-loot-text">
+          <div class="slot-loot-head">
+            <span class="slot-loot-title">${reward.title}</span>
+            <span class="slot-loot-badge rarity-${reward.rarity}">${rarityLabel(reward.rarity)}</span>
+          </div>
+          <div class="slot-loot-effect">${reward.effectText}</div>
+        </div>
+      `;
+      summaryShelfEl?.appendChild(lootChip);
 
       const lane: PhysicalLane = {
         index,
-        card,
-        viewport: card.querySelector('.reel-viewport') as HTMLElement,
+        colEl,
+        viewport: colEl.querySelector('.reel-viewport') as HTMLElement,
         strip,
-        titleEl: card.querySelector('.reel-lane-title') as HTMLElement,
-        effectEl: card.querySelector('.reel-lane-effect') as HTMLElement,
-        badgeEl: card.querySelector('.reel-rarity-badge') as HTMLElement,
+        lootChip,
         reward,
         cellH,
         vpH,
@@ -393,14 +409,16 @@ export class MultiLaneRoulette {
       positionStrip(lane, lane.targetIdx, 0);
 
       const r = lane.reward;
-      lane.card.classList.remove('spinning', 'climax-spotlight');
-      lane.card.classList.add('locked', `rarity-${r.rarity}`);
-      if (r.isEvo) lane.card.classList.add('is-evo');
+      lane.colEl.classList.remove('spinning', 'climax-spotlight');
+      lane.colEl.classList.add('locked', `rarity-${r.rarity}`);
+      if (r.isEvo) lane.colEl.classList.add('is-evo');
 
-      lane.titleEl.textContent = r.title;
-      lane.effectEl.textContent = r.effectText;
+      const footTag = lane.colEl.querySelector('.reel-col-tag');
+      if (footTag) footTag.textContent = r.title;
 
-      // Clear climax spotlight once the spotlighted lane settles
+      lane.lootChip.classList.remove('is-pending');
+      lane.lootChip.classList.add('is-revealed');
+
       if (lane.spotlightTriggered && this.modalBoxEl) {
         this.modalBoxEl.classList.remove('is-climax-spotlight');
       }
@@ -415,17 +433,17 @@ export class MultiLaneRoulette {
           this.triggerModalShake(false);
           this.burstConfetti(lane.viewport, 14, ['#54e2ff', '#ffd84d', '#ffffff']);
         } else {
-          this.burstConfetti(lane.viewport, 5, ['#ffe184', '#fff7d6']);
+          this.burstConfetti(lane.viewport, 6, ['#ffe184', '#fff7d6']);
         }
       }
     };
 
-    // Resize existing lanes' cell heights smoothly if Lucky Crit expands layout (e.g. 1 -> 3 or 3 -> 5)
     const reflowExistingLanes = (newCount: number) => {
       const { cellH, vpH } = getLayoutMetrics(newCount);
       for (const lane of lanes) {
         lane.cellH = cellH;
         lane.vpH = vpH;
+        lane.viewport.style.height = `${vpH}px`;
         lane.strip.querySelectorAll<HTMLElement>('.reel-cell').forEach((cell) => {
           cell.style.height = `${cellH}px`;
         });
@@ -434,19 +452,18 @@ export class MultiLaneRoulette {
     };
 
     const computeLaneDuration = (idx: number, count: number, isClimax: boolean): number => {
-      // Escalating cadence: Wood ~1.35s (+0.55s prelude = 1.9s); Silver ~1.15/1.85/2.70s; Gold ~0.95/1.45/2.05/2.75/3.65s!
-      if (count === 1) return isClimax ? 1.55 : 1.32;
+      // Unhurried arcade wave cadence: plenty of tension & clear tick-by-tick slowdown!
+      if (count === 1) return isClimax ? 2.75 : 2.35;
       if (count === 3) {
-        const base = [1.05, 1.72, 2.52][idx] ?? 2.4;
-        return base + (isClimax ? 0.32 : 0);
+        const base = [1.7, 2.55, 3.55][idx] ?? 3.55;
+        return base + (isClimax ? 0.45 : 0);
       }
-      const base = [0.88, 1.38, 1.98, 2.68, 3.45][idx] ?? 3.45;
-      return base + (isClimax ? 0.42 : 0);
+      const base = [1.45, 2.15, 2.9, 3.75, 4.75][idx] ?? 4.75;
+      return base + (isClimax ? 0.55 : 0);
     };
 
     const spawnInitialLanes = () => {
-      reelsContainer.innerHTML = '';
-      setLayoutClass(baseLaneCount);
+      mountCabinetShell(baseLaneCount);
       const initialCount = Math.min(baseLaneCount, totalCount);
       for (let i = 0; i < initialCount; i++) {
         const isClimax = !isLuckyCrit && i === initialCount - 1 && (ordered[i].rarity !== 'common' || initialCount > 1);
@@ -465,7 +482,7 @@ export class MultiLaneRoulette {
 
       critBannerEl.textContent = `✦ 幸运暴击！宝箱升级为 ${totalCount} 路连抽！ ✦`;
       critBannerEl.classList.remove('hidden');
-      subLabelEl.textContent = '奇迹降临！追加滚轮全速运转中...';
+      subLabelEl.textContent = '奇迹降临！追加滚筒全速启动...';
 
       const initialCount = lanes.length;
       const extraCount = totalCount - initialCount;
@@ -473,7 +490,7 @@ export class MultiLaneRoulette {
         const laneIdx = initialCount + e;
         const isFinal = laneIdx === totalCount - 1;
         const isClimax = isFinal && (ordered[laneIdx].rarity !== 'common' || totalCount >= 3);
-        const dur = 1.15 + e * 0.65 + (isClimax ? 0.4 : 0);
+        const dur = 1.65 + e * 0.85 + (isClimax ? 0.5 : 0);
         lanes.push(createPhysicalLane(ordered[laneIdx], laneIdx, totalCount, dur, isClimax, true));
       }
     };
@@ -516,10 +533,10 @@ export class MultiLaneRoulette {
 
       skipHintEl.classList.add('hidden');
       subLabelEl.textContent = viaSkip
-        ? `已开启全部 ${totalCount} 项萌宠祝福！`
+        ? `已开启全部 ${totalCount} 项魔法收获！`
         : highestRarity === 'evo'
-          ? `★ 超级好运！开出超武觉醒等 ${totalCount} 项祝福！`
-          : `恭喜开出 ${totalCount} 项萌宠祝福！`;
+          ? `★ 超级好运！开出魔法进化等 ${totalCount} 项收获！`
+          : `恭喜开出 ${totalCount} 项魔法收获！`;
       onComplete();
     };
 
@@ -538,49 +555,50 @@ export class MultiLaneRoulette {
         lane.elapsedSec += dt * this.speedMult;
         const u = Math.min(1, lane.elapsedSec / lane.durationSec);
 
-        // Trigger dramatic Spotlight Dim during final 0.85s of a Rare/Evo climax lane!
+        // Trigger dramatic Climax Spotlight during final 1.1s of a Rare/Evo final column!
         const timeLeft = (lane.durationSec - lane.elapsedSec) / this.speedMult;
         if (
           lane.isClimax &&
           lane.reward.rarity !== 'common' &&
           !lane.spotlightTriggered &&
-          timeLeft <= 0.88 &&
-          u > 0.42 &&
+          timeLeft <= 1.15 &&
+          u > 0.45 &&
           this.speedMult < 2.0
         ) {
           lane.spotlightTriggered = true;
-          lane.card.classList.add('climax-spotlight');
+          lane.colEl.classList.add('climax-spotlight');
           modalBoxEl.classList.add('is-climax-spotlight');
           sound.playClimaxTension();
           subLabelEl.textContent =
-            lane.reward.rarity === 'evo' ? '✦ 终极大奖感应中... 屏住呼吸！ ✦' : '✦ 压轴好礼减速定格中... ✦';
+            lane.reward.rarity === 'evo' ? '✦ 终极魔法进化感应中... 屏住呼吸！ ✦' : '✦ 压轴珍宝慢放定格中... ✦';
         }
 
-        // Physical Ease-Out Quart -> Overshoot (+0.24 cell) -> Mechanical Spring Settle!
+        // True Arcade Velocity Curve:
+        // 0..0.32 brisk steady cruise -> 0.32..0.89 long quintic ease-out tail (clear tick-tick-tick!) -> 0.89..1.0 crisp overshoot spring!
         let k: number;
-        if (u <= 0.88) {
-          const p = u / 0.88;
-          const ease = 1 - Math.pow(1 - p, 4);
-          const overshootTarget = lane.targetIdx - 0.24;
-          k = lane.startIdx + (overshootTarget - lane.startIdx) * ease;
+        const overshootTarget = lane.targetIdx - 0.25;
+        const totalDist = lane.startIdx - overshootTarget;
+        if (u <= 0.89) {
+          const p = u / 0.89;
+          // Blend cubic & quartic ease-out for a super authentic physical slot deceleration tail
+          const ease = 1 - Math.pow(1 - p, 3.6);
+          k = lane.startIdx - totalDist * ease;
         } else {
-          const q = (u - 0.88) / 0.12;
-          // Damped spring pull-back from overshoot to exact targetIdx
-          k = lane.targetIdx - 0.24 * Math.cos(q * Math.PI * 0.5) * (1 - q * 0.35);
+          const q = (u - 0.89) / 0.11;
+          k = lane.targetIdx - 0.25 * Math.cos(q * Math.PI * 0.5) * (1 - q * 0.35);
         }
 
-        // Real velocity-driven motion blur + tile-crossing mechanical clicks!
         const velCells = Math.abs(k - lane.prevK) / Math.max(0.004, dt);
-        const blurPx = velCells > 9 ? Math.min(1.55, (velCells - 9) * 0.075) : 0;
+        const blurPx = velCells > 10 ? Math.min(1.4, (velCells - 10) * 0.068) : 0;
         positionStrip(lane, k, blurPx);
 
         const curCell = Math.floor(k);
         if (curCell !== lane.lastTickCell) {
           lane.lastTickCell = curCell;
           const nowMs = performance.now();
-          if (nowMs - this.lastClickAudioAt >= 32) {
+          if (nowMs - this.lastClickAudioAt >= 36) {
             this.lastClickAudioAt = nowMs;
-            sound.playReelClick(Math.min(1, velCells / 26));
+            sound.playReelClick(Math.min(1, velCells / 24));
           }
         }
         lane.prevK = k;
@@ -599,12 +617,12 @@ export class MultiLaneRoulette {
               expandLuckyCritLanes();
               lastTs = 0;
               this.rafId = requestAnimationFrame(stepFrame);
-            }, 340);
+            }, 420);
             this.timers.push(tid);
           }
           return;
         }
-        const tid = window.setTimeout(() => completeAll(false), 260);
+        const tid = window.setTimeout(() => completeAll(false), 320);
         this.timers.push(tid);
         return;
       }
@@ -618,10 +636,10 @@ export class MultiLaneRoulette {
       modalBoxEl.classList.remove('is-prelude', 'is-prelude-pop');
       subLabelEl.textContent =
         baseLaneCount === 5
-          ? '五路物理滚轮全速启动！'
+          ? '皇家五路卷轴依次定格中...'
           : baseLaneCount === 3
-            ? '三路物理滚轮全速启动！'
-            : '物理滚轮高速旋转中...';
+            ? '星光三路卷轴依次定格中...'
+            : '幸运滚轮转动中...';
       spawnInitialLanes();
       lastTs = 0;
       this.rafId = requestAnimationFrame(stepFrame);
@@ -632,7 +650,6 @@ export class MultiLaneRoulette {
       e.stopPropagation();
       if (this.finished) return;
       if (preludeActive) {
-        // Skipping during prelude pops straight into accelerated spin (still lets player see the reels!)
         this.skipStage = 1;
         this.speedMult = 2.6;
         skipHintEl.textContent = '已 2.5× 加速！再点一次立即全停';
@@ -655,7 +672,7 @@ export class MultiLaneRoulette {
       el.addEventListener('click', this.tapHandler);
     }
 
-    // ==================== Phase 0: 0.55s Opening Chest Prelude ====================
+    // ==================== Phase 0: 0.65s Opening Chest Prelude ====================
     reelsContainer.innerHTML = '';
     setLayoutClass(baseLaneCount);
     modalBoxEl.classList.add('is-prelude');
@@ -669,7 +686,7 @@ export class MultiLaneRoulette {
           ? ['#6eeeff', '#dff9ff', '#ffffff', '#94b8ff']
           : ['#ffcf54', '#f59c42', '#fff4cc', '#ffffff'];
 
-    [0, 110, 220, 320].forEach((ms, i) => {
+    [0, 120, 240, 360].forEach((ms, i) => {
       this.timers.push(
         window.setTimeout(() => {
           if (preludeActive && !this.finished) sound.playChestShake(i);
@@ -683,13 +700,13 @@ export class MultiLaneRoulette {
         modalBoxEl.classList.add('is-prelude-pop');
         sound.playChestPop(tier);
         this.burstConfetti(heroImg, tier === 'gold' ? 20 : tier === 'silver' ? 14 : 10, tierPalette);
-      }, 370)
+      }, 420)
     );
 
     this.timers.push(
       window.setTimeout(() => {
         startReelsRolling();
-      }, 560)
+      }, 650)
     );
   }
 }

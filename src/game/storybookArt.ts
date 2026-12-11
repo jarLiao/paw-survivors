@@ -1353,14 +1353,14 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
         assets.chestGold = imageToSpriteEntry(img, 64, false);
       })
       .catch(() => {}),
-    loadImage('./sprites/icon_s1_honey_pot.webp')
+    loadImage('./sprites/prop_honey_pot.webp')
       .then((img) => {
-        assets.propHoneyPot = imageToSpriteEntry(img, 52, true);
+        assets.propHoneyPot = imageToSpriteEntry(img, 48, true);
       })
       .catch(() => {}),
-    loadImage('./sprites/icon_s1_clover.webp')
+    loadImage('./sprites/prop_clover_bush.webp')
       .then((img) => {
-        assets.propCloverBush = imageToSpriteEntry(img, 52, true);
+        assets.propCloverBush = imageToSpriteEntry(img, 54, true);
       })
       .catch(() => {}),
     loadImage('./sprites/meadow_tile.webp')

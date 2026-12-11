@@ -72,12 +72,13 @@ export class GameEngine {
   private victoryTimer = 0;
 
   // Hero #1 (Orange Tabby Cat Mage) Zoomies Fever State
-  zoomiesCharge = 0; // 0..100
+  zoomiesCharge = 0; // 0..100 normalized
   zoomiesTimeLeft = 0;
-  readonly zoomiesDuration = 8.0;
+  readonly zoomiesDuration = 4.8;
+  private zoomiesTriggerCount = 0;
   heroScale = 1.0;
-  private zoomiesPulseTimer = 0;
   private ramHitCooldowns = new Map<number, number>();
+  private lastMoveAngle = 0;
 
   // Per-animal damage stats for the Adventure Journal
   damageBySkill: Record<ActiveSkillId, number> = {
@@ -418,8 +419,9 @@ export class GameEngine {
     this.victoryTimer = 0;
     this.zoomiesCharge = 0;
     this.zoomiesTimeLeft = 0;
+    this.zoomiesTriggerCount = 0;
     this.heroScale = 1.0;
-    this.zoomiesPulseTimer = 0;
+    this.lastMoveAngle = 0;
     this.ramHitCooldowns.clear();
     this.eliteSpawnedAt.clear();
     this.waveEventsDone.clear();
@@ -506,6 +508,7 @@ export class GameEngine {
   togglePause(): void {
     if (this.mode === 'playing') {
       this.clearInputs();
+      this.screenShake = 0;
       this.mode = 'paused';
     } else if (this.mode === 'paused') {
       this.mode = 'playing';
@@ -555,7 +558,6 @@ export class GameEngine {
     this.sandboxMotion = motion;
     if (motion === 'zoomies') {
       this.zoomiesTimeLeft = 999;
-      this.zoomiesPulseTimer = 0.25;
       this.sound.playZoomiesStart();
     } else {
       this.zoomiesTimeLeft = 0;
@@ -725,11 +727,11 @@ export class GameEngine {
             kind: 'evolution',
             id,
             title: def.evoName,
-            subtitle: `超武觉醒（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
+            subtitle: `魔法进化（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
             description: def.evoDesc,
             accent: def.accent,
             badgeBg: def.badgeBg,
-            badgeText: '超武觉醒',
+            badgeText: '魔法进化',
             iconKey: id,
             isEvo: true
           };
@@ -764,11 +766,11 @@ export class GameEngine {
               kind: 'passive',
               id: pid,
               title: def.name,
-              subtitle: lv === 0 ? '萌宠护符' : `Lv.${lv} → Lv.${lv + 1}`,
+              subtitle: lv === 0 ? '强化宝物 · 全局增益' : `Lv.${lv} → Lv.${lv + 1}`,
               description: def.desc,
               accent: def.accent,
               badgeBg: def.badgeBg,
-              badgeText: `被动 ${lv + 1}`,
+              badgeText: lv === 0 ? '新宝物' : `宝物 Lv.${lv + 1}`,
               iconKey: pid
             });
           }
@@ -895,9 +897,14 @@ export class GameEngine {
     return tiles;
   }
 
-  private addZoomiesCharge(amount: number): void {
+  private getZoomiesThreshold(): number {
+    return Math.min(260, 100 + this.zoomiesTriggerCount * 45);
+  }
+
+  private addZoomiesCharge(rawPoints: number): void {
     if (this.zoomiesTimeLeft > 0) return;
-    this.zoomiesCharge = Math.min(100, this.zoomiesCharge + amount);
+    const scaled = (rawPoints / this.getZoomiesThreshold()) * 100;
+    this.zoomiesCharge = Math.min(100, this.zoomiesCharge + scaled);
     if (this.zoomiesCharge >= 100) {
       this.triggerZoomies();
     }
@@ -905,12 +912,12 @@ export class GameEngine {
 
   private triggerZoomies(): void {
     this.zoomiesCharge = 0;
+    this.zoomiesTriggerCount += 1;
     this.zoomiesTimeLeft = this.zoomiesDuration;
-    this.zoomiesPulseTimer = 0.12;
     this.hitstopTimer = 0.042;
-    this.screenShake = 8;
+    this.screenShake = 7;
     this.sound.playZoomiesStart();
-    this.callbacks.onToast('橘猫疯跑时刻！体型暴涨无敌冲撞，把蘑菇群统统撞飞！', 'sparkle');
+    this.callbacks.onToast('橘猫疯跑时刻！移速与攻速飙升，主动撞飞怪群（留心躲 Boss 技）！', 'sparkle');
     // Burst celebratory rainbow sparkles around the cat
     const colors = ['#ff7db5', '#ffe14d', '#54e0ff', '#9c7bff', '#ffffff'];
     for (let i = 0; i < 20; i++) {
@@ -941,7 +948,8 @@ export class GameEngine {
 
   // Computed multipliers
   getCooldownMult(): number {
-    return Math.pow(0.88, this.passiveLevels.haste);
+    const feverHaste = this.zoomiesTimeLeft > 0 ? 0.74 : 1;
+    return Math.pow(0.88, this.passiveLevels.haste) * feverHaste;
   }
   getAreaMult(): number {
     return 1 + this.passiveLevels.area * 0.16;
@@ -953,7 +961,7 @@ export class GameEngine {
     return Math.floor((this.passiveLevels.multishot + 1) / 2);
   }
   getMoveSpeed(): number {
-    const feverMult = this.zoomiesTimeLeft > 0 ? 1.38 : 1;
+    const feverMult = this.zoomiesTimeLeft > 0 ? 1.48 : 1;
     return this.player.baseSpeed * (1 + this.passiveLevels.swift * 0.1) * feverMult;
   }
   getCritChance(): number {
@@ -1099,6 +1107,9 @@ export class GameEngine {
     }
 
     const moving = Math.hypot(ix, iy) > 0.08;
+    if (moving) {
+      this.lastMoveAngle = Math.atan2(iy, ix);
+    }
     this.player.walkPhase += dt * (moving ? 11 : 3.2);
 
     if (moving) {
@@ -1307,22 +1318,6 @@ export class GameEngine {
     }
   }
 
-  private findNearestEnemy(maxDist: number, x = this.player.x, y = this.player.y): Enemy | null {
-    let best: Enemy | null = null;
-    let bestD2 = maxDist * maxDist;
-    for (const e of this.enemies) {
-      if (!e.active) continue;
-      const dx = e.x - x;
-      const dy = e.y - y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        best = e;
-      }
-    }
-    return best;
-  }
-
   private updateSkills(dt: number): void {
     const cdMult = this.getCooldownMult();
 
@@ -1376,16 +1371,13 @@ export class GameEngine {
   }
 
   private castCatClaw(lv: number, evo: boolean): void {
-    const nearest = this.findNearestEnemy(340);
-    const baseAngle = nearest
-      ? Math.atan2(nearest.y - this.player.y, nearest.x - this.player.x)
-      : this.player.facing > 0
-        ? 0
-        : Math.PI;
+    // Forward directional high-crit reaper: slashes along hero's movement/facing direction!
+    // Leaves the back exposed until Lv.4 backhand, rewarding active kiting & positioning.
+    const baseAngle = this.lastMoveAngle;
 
     const area = this.getAreaMult();
-    const dmg = Math.round((19 + lv * 7) * (evo ? 1.55 : 1) * this.getDamageMult());
-    const radius = (evo ? 128 : 88 + lv * 9) * area;
+    const dmg = Math.round((20 + lv * 7) * (evo ? 1.55 : 1) * this.getDamageMult());
+    const radius = (evo ? 120 : 80 + lv * 7) * area;
 
     const angles = evo
       ? [baseAngle, baseAngle + Math.PI * 0.66, baseAngle - Math.PI * 0.66]
@@ -1419,13 +1411,13 @@ export class GameEngine {
         if (!e.active) continue;
         const d = Math.hypot(e.x - cx, e.y - cy);
         if (d <= hitRadius + e.radius) {
-          const isCrit = Math.random() < this.getCritChance();
+          const isCrit = Math.random() < this.getCritChance() + 0.14;
           this.damageEnemy(
             e,
-            isCrit ? Math.round(dmg * 1.65) : dmg,
+            isCrit ? Math.round(dmg * 1.75) : dmg,
             isCrit,
-            Math.cos(ang) * 120,
-            Math.sin(ang) * 120,
+            Math.cos(ang) * 110,
+            Math.sin(ang) * 110,
             'cat_claw'
           );
         }
@@ -1471,27 +1463,47 @@ export class GameEngine {
   private castBearPaw(lv: number, evo: boolean): void {
     const count = (evo ? 2 : lv >= 4 ? 2 : 1) + (this.getBonusCount() > 0 ? 1 : 0);
     const area = this.getAreaMult();
-    const radius = (evo ? 116 : 74 + lv * 10) * area;
-    const dmg = Math.round((28 + lv * 10) * (evo ? 1.5 : 1) * this.getDamageMult());
+    const radius = (evo ? 122 : 80 + lv * 10) * area;
+    const dmg = Math.round((32 + lv * 11) * (evo ? 1.55 : 1) * this.getDamageMult());
 
     this.sound.playBearSlam();
     this.screenShake = Math.max(this.screenShake, evo ? 6.5 : 4.2);
 
+    // Smart cluster-seeking AI: score visible enemies by nearby pack density + Elite/Boss priority
+    // so Bear Paw ALWAYS smashes the juiciest mob pack instead of whiffing on a lone corner mushroom!
     const visible: Enemy[] = [];
     for (const e of this.enemies) {
       if (!e.active) continue;
-      if (Math.abs(e.x - this.player.x) < 220 && Math.abs(e.y - this.player.y) < 330) {
+      if (Math.abs(e.x - this.player.x) < 230 && Math.abs(e.y - this.player.y) < 340) {
         visible.push(e);
       }
     }
+    const scoredTargets = visible.map((e) => {
+      const pack = this.hash.query(e.x, e.y, radius * 0.92);
+      let score = 0;
+      for (const n of pack) {
+        if (!n.active) continue;
+        score += n.isBoss ? 5 : n.isElite ? 3 : 1;
+      }
+      // Bonus for rescuing player from close threats
+      const dHero = Math.hypot(e.x - this.player.x, e.y - this.player.y);
+      if (dHero < 140) score += 2.2;
+      return { e, score };
+    });
+    scoredTargets.sort((a, b) => b.score - a.score);
 
+    const pickedCoords: Array<[number, number]> = [];
     for (let i = 0; i < count; i++) {
-      let tx = this.player.x + (Math.random() - 0.5) * 240;
-      let ty = this.player.y + (Math.random() - 0.5) * 280;
-      if (visible.length > 0) {
-        const pick = visible[Math.floor(Math.random() * visible.length)];
-        tx = pick.x + (Math.random() - 0.5) * 24;
-        ty = pick.y + (Math.random() - 0.5) * 24;
+      let tx = this.player.x + (Math.random() - 0.5) * 200;
+      let ty = this.player.y + (Math.random() - 0.5) * 220;
+      if (scoredTargets.length > 0) {
+        const chosen =
+          scoredTargets.find((cand) =>
+            pickedCoords.every(([px, py]) => Math.hypot(cand.e.x - px, cand.e.y - py) > radius * 0.72)
+          ) ?? scoredTargets[i % scoredTargets.length];
+        tx = chosen.e.x;
+        ty = chosen.e.y;
+        pickedCoords.push([tx, ty]);
       }
 
       const stamp = this.bearVfx.find((b) => !b.active);
@@ -1516,8 +1528,8 @@ export class GameEngine {
         const dy = e.y - ty;
         const d = Math.hypot(dx, dy);
         if (d <= radius + e.radius) {
-          const push = d > 1 ? 160 / d : 0;
-          e.slowTimer = Math.max(e.slowTimer, evo ? 2.6 : 1.6);
+          const push = d > 1 ? 220 / d : 0;
+          e.slowTimer = Math.max(e.slowTimer, evo ? 3.2 : 2.1 + lv * 0.15);
           const isCrit = Math.random() < this.getCritChance() * 0.8;
           this.damageEnemy(e, isCrit ? Math.round(dmg * 1.5) : dmg, isCrit, dx * push, dy * push, 'bear_paw');
         }
@@ -1542,16 +1554,28 @@ export class GameEngine {
   }
 
   private castCarrotSplit(lv: number, evo: boolean): void {
-    const nearest = this.findNearestEnemy(440);
-    const baseAngle = nearest
-      ? Math.atan2(nearest.y - this.player.y, nearest.x - this.player.x)
-      : Math.random() * Math.PI * 2;
+    // Long-range Boss & Elite sniper! Prioritizes Boss/Elite within 520px, else nearest threat.
+    let target: Enemy | null = null;
+    let bestScore = -Infinity;
+    for (const e of this.enemies) {
+      if (!e.active) continue;
+      const d = Math.hypot(e.x - this.player.x, e.y - this.player.y);
+      if (d > 520) continue;
+      const priority = (e.isBoss ? 1200 : e.isElite ? 600 : 0) - d;
+      if (priority > bestScore) {
+        bestScore = priority;
+        target = e;
+      }
+    }
+    const baseAngle = target
+      ? Math.atan2(target.y - this.player.y, target.x - this.player.x)
+      : this.lastMoveAngle;
 
-    const count = (evo ? 5 : 1 + Math.floor(lv / 2) + (lv >= 4 ? 1 : 0)) + this.getBonusCount();
-    const dmg = Math.round((15 + lv * 5) * (evo ? 1.45 : 1) * this.getDamageMult());
-    const spread = 0.22;
-    const speed = evo ? 430 : lv >= 3 ? 380 : 340;
-    const pierce = evo ? 2 : lv >= 3 ? 2 : 1;
+    const count = (evo ? 5 : lv >= 4 ? 4 : lv >= 2 ? 3 : 2) + this.getBonusCount();
+    const dmg = Math.round((22 + lv * 7) * (evo ? 1.45 : 1) * this.getDamageMult());
+    const spread = 0.16;
+    const speed = evo ? 460 : lv >= 3 ? 410 : 375;
+    const pierce = evo ? 3 : lv >= 3 ? 3 : 2;
 
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * spread;
@@ -1566,7 +1590,7 @@ export class GameEngine {
         radius: 13,
         damage: dmg,
         pierce,
-        maxLife: 1.5,
+        maxLife: 1.75,
         spin: 0,
         splitCount: evo ? 4 : 2,
         evolved: evo
@@ -1576,13 +1600,13 @@ export class GameEngine {
 
   private castDogBones(lv: number, evo: boolean): void {
     const count = (evo ? 4 : lv >= 3 ? 3 : 2) + this.getBonusCount();
-    const dmg = Math.round((16 + lv * 6) * (evo ? 1.5 : 1) * this.getDamageMult());
+    const dmg = Math.round((15 + lv * 5) * (evo ? 1.5 : 1) * this.getDamageMult());
     const dogX = this.player.x + Math.cos(this.dogOrbit.angle) * this.dogOrbit.radius;
     const dogY = this.player.y + Math.sin(this.dogOrbit.angle) * this.dogOrbit.radius;
 
     for (let i = 0; i < count; i++) {
       const a = this.dogOrbit.angle + (i / count) * Math.PI * 2;
-      const speed = evo ? 330 : 270;
+      const speed = evo ? 330 : 275;
       this.spawnProjectile({
         kind: 'bone',
         sourceSkill: 'dog_swirl',
@@ -1592,17 +1616,17 @@ export class GameEngine {
         vy: Math.sin(a) * speed,
         radius: evo ? 17 : 13,
         damage: dmg,
-        pierce: evo || lv >= 4 ? 5 : 2,
-        maxLife: evo ? 1.85 : 1.35,
+        pierce: evo || lv >= 3 ? 5 : 2,
+        maxLife: evo ? 1.85 : 1.4,
         spin: 12,
         splitCount: 0,
-        returnToPlayer: evo || lv >= 4
+        returnToPlayer: evo || lv >= 3
       });
     }
   }
 
   private updateZoomies(dt: number): void {
-    const targetScale = this.zoomiesTimeLeft > 0 ? 1.72 : 1.0;
+    const targetScale = this.zoomiesTimeLeft > 0 ? 1.55 : 1.0;
     this.heroScale += (targetScale - this.heroScale) * Math.min(1, dt * 8.5);
 
     for (const [eid, cd] of this.ramHitCooldowns) {
@@ -1614,8 +1638,8 @@ export class GameEngine {
 
     this.zoomiesTimeLeft = Math.max(0, this.zoomiesTimeLeft - dt);
 
-    // Rainbow stardust trail while zooming!
-    if (Math.random() < 0.75) {
+    // Rainbow stardust trail while zooming! (No auto-clear screen blasts — earn kills by active bowling-ram & faster skills!)
+    if (Math.random() < 0.72) {
       const colors = ['#ff7db5', '#ffe14d', '#54e0ff', '#a884ff'];
       this.spawnParticle(
         this.player.x + (Math.random() - 0.5) * 34,
@@ -1628,40 +1652,6 @@ export class GameEngine {
         'star'
       );
     }
-
-    // Periodic 360-degree giant pink-gold cat paw fever burst!
-    this.zoomiesPulseTimer -= dt;
-    if (this.zoomiesPulseTimer <= 0) {
-      this.zoomiesPulseTimer = 0.58;
-      this.sound.playClaw();
-      const baseAngle = this.timeSec * 3.1;
-      const dmg = Math.round((34 + this.player.level * 6) * this.getDamageMult());
-      const radius = 128 * this.getAreaMult();
-      for (let i = 0; i < 3; i++) {
-        const ang = baseAngle + (i * Math.PI * 2) / 3;
-        const cx = this.player.x + Math.cos(ang) * (radius * 0.52);
-        const cy = this.player.y + Math.sin(ang) * (radius * 0.52);
-        const vfx = this.clawVfx.find((v) => !v.active);
-        if (vfx) {
-          vfx.active = true;
-          vfx.x = cx;
-          vfx.y = cy;
-          vfx.angle = ang;
-          vfx.radius = radius * 0.68;
-          vfx.maxLife = 0.34;
-          vfx.life = 0.34;
-          vfx.isEvo = true;
-          vfx.clawCount = 3;
-        }
-        const nearby = this.hash.query(cx, cy, radius * 0.72 + 30);
-        for (const e of nearby) {
-          if (!e.active) continue;
-          if (Math.hypot(e.x - cx, e.y - cy) <= radius * 0.72 + e.radius) {
-            this.damageEnemy(e, dmg, true, Math.cos(ang) * 200, Math.sin(ang) * 200, 'cat_claw');
-          }
-        }
-      }
-    }
   }
 
   private updateDogOrbit(dt: number): void {
@@ -1672,10 +1662,10 @@ export class GameEngine {
     }
     const evo = this.evolvedSkills.dog_swirl;
     this.dogOrbit.evolved = evo;
-    // Pure orbiting glowing bones (2 -> 3 -> 4 evolved rainbow bones!), no orbiting dog!
-    this.dogOrbit.count = evo ? 4 : lv >= 3 ? 3 : 2;
-    this.dogOrbit.radius = (evo ? 102 : 76 + lv * 5) * this.getAreaMult();
-    const angSpeed = evo ? 4.8 : 3.0 + lv * 0.28;
+    // 360-degree Iron-Wall Knockback Shield: 3 -> 4 -> 5 evolved rainbow bones!
+    this.dogOrbit.count = evo ? 5 : lv >= 4 ? 4 : 3;
+    this.dogOrbit.radius = (evo ? 104 : 78 + lv * 5) * this.getAreaMult();
+    const angSpeed = evo ? 5.1 : 3.4 + lv * 0.32;
     this.dogOrbit.angle += angSpeed * dt;
 
     for (const [eid, cd] of this.dogOrbit.hitCooldowns) {
@@ -1683,7 +1673,7 @@ export class GameEngine {
       else this.dogOrbit.hitCooldowns.set(eid, cd - dt);
     }
 
-    const dmg = Math.round((15 + lv * 6) * (evo ? 1.65 : 1) * this.getDamageMult());
+    const dmg = Math.round((14 + lv * 5) * (evo ? 1.55 : 1) * this.getDamageMult());
     for (let i = 0; i < this.dogOrbit.count; i++) {
       const a = this.dogOrbit.angle + (i * Math.PI * 2) / this.dogOrbit.count;
       const px = this.player.x + Math.cos(a) * this.dogOrbit.radius;
@@ -1703,17 +1693,19 @@ export class GameEngine {
         );
       }
 
-      const nearby = this.hash.query(px, py, 44);
+      const nearby = this.hash.query(px, py, 48);
       for (const e of nearby) {
         if (!e.active) continue;
         if (this.dogOrbit.hitCooldowns.has(e.id)) continue;
-        const dx = e.x - px;
-        const dy = e.y - py;
-        const d = Math.hypot(dx, dy);
-        if (d <= 24 + e.radius) {
-          this.dogOrbit.hitCooldowns.set(e.id, 0.3);
-          const push = d > 1 ? 160 / d : 0;
-          this.damageEnemy(e, dmg, false, dx * push, dy * push, 'dog_swirl');
+        const dx = e.x - this.player.x;
+        const dy = e.y - this.player.y;
+        const dBone = Math.hypot(e.x - px, e.y - py);
+        if (dBone <= 26 + e.radius) {
+          this.dogOrbit.hitCooldowns.set(e.id, 0.24);
+          const dHero = Math.hypot(dx, dy) || 1;
+          // Massive radial outward knockback so Spinning Bone is the ultimate anti-swarm safety shield!
+          const kbImpulse = evo ? 380 : 300;
+          this.damageEnemy(e, dmg, false, (dx / dHero) * kbImpulse, (dy / dHero) * kbImpulse, 'dog_swirl');
         }
       }
     }
@@ -1820,7 +1812,8 @@ export class GameEngine {
         if (d <= p.radius + e.radius) {
           p.hitIds.add(e.id);
           const finalDmg = p.crit ? Math.round(p.damage * 1.55) : p.damage;
-          const kb = p.kind === 'bone' ? 140 : 65;
+          // Distinct weapon identities: Bones push heavily (210), Carrots have ZERO knockback (pure sniper DPS!)
+          const kb = p.kind === 'bone' ? 210 : p.kind === 'carrot' || p.kind === 'mini_carrot' ? 0 : 65;
           const vlen = Math.hypot(p.vx, p.vy) || 1;
           this.damageEnemy(e, finalDmg, p.crit, (p.vx / vlen) * kb, (p.vy / vlen) * kb, p.sourceSkill);
 
@@ -1843,20 +1836,26 @@ export class GameEngine {
                 'star'
               );
             }
+            // Smart chain-split: seek nearby enemies first, fall back to fan angles!
+            const splitTargets = this.hash
+              .query(p.x, p.y, 195)
+              .filter((cand) => cand.active && cand.id !== e.id)
+              .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
             for (let s = 0; s < splits; s++) {
               const spread = splits === 2 ? (s === 0 ? -0.58 : 0.58) : (s - (splits - 1) / 2) * 0.54;
-              const sa = baseA + spread;
+              const smartTarget = splitTargets[s];
+              const sa = smartTarget ? Math.atan2(smartTarget.y - p.y, smartTarget.x - p.x) : baseA + spread;
               this.spawnProjectile({
                 kind: 'mini_carrot',
                 sourceSkill: 'carrot_split',
                 x: p.x,
                 y: p.y,
-                vx: Math.cos(sa) * (p.evolved ? 355 : 320),
-                vy: Math.sin(sa) * (p.evolved ? 355 : 320),
+                vx: Math.cos(sa) * (p.evolved ? 380 : 340),
+                vy: Math.sin(sa) * (p.evolved ? 380 : 340),
                 radius: p.evolved ? 10 : 9,
-                damage: Math.max(8, Math.round(p.damage * 0.68)),
+                damage: Math.max(10, Math.round(p.damage * 0.72)),
                 pierce: p.evolved ? 2 : 1,
-                maxLife: p.evolved ? 0.68 : 0.55,
+                maxLife: p.evolved ? 0.72 : 0.6,
                 spin: 0,
                 splitCount: 0,
                 evolved: p.evolved
@@ -1955,9 +1954,9 @@ export class GameEngine {
         this.screenShake = Math.max(this.screenShake, 8);
         boss.squash = 1.0;
 
-        // Slam AoE check against player
+        // Slam AoE check against player (Boss red-circle slams STILL punish careless positioning even during Zoomies!)
         const dPlayer = Math.hypot(this.player.x - boss.x, this.player.y - boss.y);
-        if (dPlayer <= this.bossTelegraph.radius && this.zoomiesTimeLeft <= 0 && this.player.invulnTimer <= 0) {
+        if (dPlayer <= this.bossTelegraph.radius && this.player.invulnTimer <= 0) {
           this.hurtPlayer(2);
         }
 
@@ -2007,7 +2006,7 @@ export class GameEngine {
       const d = Math.hypot(sp.x - this.player.x, sp.y - this.player.y);
       if (d <= sp.radius + this.player.radius - 3) {
         sp.active = false;
-        if (this.zoomiesTimeLeft <= 0 && this.player.invulnTimer <= 0) {
+        if (this.player.invulnTimer <= 0) {
           this.hurtPlayer(sp.damage);
         }
       }
@@ -2078,16 +2077,16 @@ export class GameEngine {
         continue;
       }
 
-      // During Zoomies Fever: Giant Cat is invincible & rams enemies away like bowling pins!
+      // During Zoomies Fever: Giant Cat actively rams regular enemies away like bowling pins!
       if (this.zoomiesTimeLeft > 0) {
-        const ramRadius = this.player.radius * this.heroScale + e.radius + 6;
+        const ramRadius = this.player.radius * this.heroScale + e.radius + 4;
         if (dist < ramRadius && !this.ramHitCooldowns.has(e.id)) {
-          this.ramHitCooldowns.set(e.id, 0.25);
-          const ramDmg = Math.round((46 + this.player.level * 8) * this.getDamageMult());
+          this.ramHitCooldowns.set(e.id, 0.28);
+          const ramDmg = Math.round((28 + this.player.level * 5) * this.getDamageMult());
           const nx = -dx / dist;
           const ny = -dy / dist;
-          this.screenShake = Math.max(this.screenShake, 3.6);
-          this.damageEnemy(e, ramDmg, true, nx * 360, ny * 360, 'cat_claw');
+          this.screenShake = Math.max(this.screenShake, 3.2);
+          this.damageEnemy(e, ramDmg, true, nx * 380, ny * 380, 'cat_claw');
         }
         continue;
       }
@@ -2135,7 +2134,7 @@ export class GameEngine {
   private killEnemy(e: Enemy): void {
     e.active = false;
     this.kills += 1;
-    this.addZoomiesCharge(e.isElite ? 16 : 2.3);
+    this.addZoomiesCharge(e.isElite ? 8.5 : 1.0);
 
     // Fairy-tale white smoke poof cloud + popping golden stars!
     const puffCount = e.isElite ? 7 : 4;
@@ -2474,7 +2473,6 @@ export class GameEngine {
         } else {
           this.sound.playGem();
           this.player.xp += g.value * xpMult;
-          this.addZoomiesCharge(3.2);
           this.queueLevelUpsFromXp();
           if (this.pendingLevelUps > 0 && this.victoryStage === 'none') {
             this.flushPendingLevelUp();
@@ -2524,11 +2522,11 @@ export class GameEngine {
           kind: 'evolution',
           id,
           title: def.evoName,
-          subtitle: `超武觉醒（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
+          subtitle: `魔法进化（${def.name} + ${PASSIVES[def.evoPassive].name}）`,
           description: def.evoDesc,
           accent: def.accent,
           badgeBg: def.badgeBg,
-          badgeText: '超武觉醒',
+          badgeText: '魔法进化',
           iconKey: id,
           isEvo: true
         });
@@ -2543,11 +2541,11 @@ export class GameEngine {
           kind: 'active',
           id,
           title: def.name,
-          subtitle: lv === 0 ? '解锁新萌宠技能' : `Lv.${lv} → Lv.${lv + 1}`,
+          subtitle: lv === 0 ? '解锁魔法技能' : `Lv.${lv} → Lv.${lv + 1}`,
           description: def.levelDescs[lv] ?? def.desc,
           accent: def.accent,
           badgeBg: def.badgeBg,
-          badgeText: lv === 0 ? '新萌宠' : `Lv.${lv + 1}`,
+          badgeText: lv === 0 ? '新技能' : `Lv.${lv + 1}`,
           iconKey: id,
           evoHint: {
             activeId: id,
@@ -2560,6 +2558,13 @@ export class GameEngine {
       }
     }
 
+    const passiveSubMap: Record<PassiveId, string> = {
+      haste: '强化宝物 · 技能加速',
+      area: '强化宝物 · 范围扩大',
+      swift: '强化宝物 · 移速暴击',
+      multishot: '强化宝物 · 数量伤害',
+      magnet: '强化宝物 · 吸取经验'
+    };
     for (const pid of PASSIVE_ORDER) {
       const def = PASSIVES[pid];
       const lv = this.passiveLevels[pid];
@@ -2569,11 +2574,11 @@ export class GameEngine {
           kind: 'passive',
           id: pid,
           title: def.name,
-          subtitle: lv === 0 ? '萌宠祝福道具' : `Lv.${lv} → Lv.${lv + 1}`,
+          subtitle: lv === 0 ? passiveSubMap[pid] : `Lv.${lv} → Lv.${lv + 1}`,
           description: def.desc,
           accent: def.accent,
           badgeBg: def.badgeBg,
-          badgeText: `被动 ${lv + 1}`,
+          badgeText: lv === 0 ? '新宝物' : `宝物 Lv.${lv + 1}`,
           iconKey: pid,
           evoHint: evoActive
             ? {
@@ -2595,7 +2600,7 @@ export class GameEngine {
     }
 
     if (this.player.level <= 4) {
-      const newActives = pool.filter((c) => c.kind === 'active' && c.badgeText === '新萌宠');
+      const newActives = pool.filter((c) => c.kind === 'active' && c.badgeText === '新技能');
       if (newActives.length > 0 && chosen.length < 3) {
         const pick = newActives[Math.floor(Math.random() * newActives.length)];
         chosen.push(pick);
@@ -2631,7 +2636,7 @@ export class GameEngine {
       this.evolvedSkills[id] = true;
       this.evoCount += 1;
       this.screenShake = 8;
-      this.callbacks.onToast(`超武觉醒！「${ACTIVE_SKILLS[id].evoName}」全屏特效拉满！`, 'sparkle');
+      this.callbacks.onToast(`魔法进化！「${ACTIVE_SKILLS[id].evoName}」绚丽登场！`, 'sparkle');
     } else if (choice.kind === 'active') {
       const id = choice.id as ActiveSkillId;
       this.activeLevels[id] = Math.min(5, this.activeLevels[id] + 1);

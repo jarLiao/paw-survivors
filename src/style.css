@@ -1809,64 +1809,97 @@ body {
   color: #9e7f63;
 }
 
-/* ==================== Batch 1 Option B: Unified Hand-Painted Commercial Wood & Parchment UI Skin ==================== */
+/* ==================== Batch 1–5 Unified Hand-Painted Commercial Wood & Parchment UI Skin (Zero Stretch!) ==================== */
 .xp-leaf {
   display: none !important;
 }
 
 .xp-wood-shell {
-  padding-bottom: 24px;
+  padding-bottom: 26px;
 }
 
+/* Exact 9-slice horizontal beam: keeps left/right rounded wood caps & leaves 100% undistorted at any screen width! */
 .xp-wood-bar {
-  height: 36px;
-  padding: 6px 14px 6px 12px;
-  border: none;
+  height: 44px;
+  padding: 12px 10px 10px 6px;
+  border-style: solid;
+  border-width: 0 28px;
+  border-color: transparent;
+  border-image: var(--ui-xp-bar) 0 96 0 96 fill / 0 28px 0 28px / 0 4px stretch;
   border-radius: 0;
-  background: var(--ui-xp-bar) center / 100% 100% no-repeat;
+  background: transparent;
   box-shadow: none;
-  filter: drop-shadow(0 4px 6px rgba(42, 24, 10, 0.32));
+  filter: drop-shadow(0 4px 6px rgba(42, 24, 10, 0.3));
 }
 
 .xp-fill-track {
-  height: 14px;
+  height: 13px;
   border-radius: 7px;
-  background: rgba(68, 36, 16, 0.45);
+  background: rgba(68, 36, 16, 0.42);
   border: none;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.32);
 }
 
+/* Exact natural aspect ratio of ui_ribbon.webp (420x124 = 3.39:1 -> 122x36) so ribbon tails NEVER stretch! */
 .timer-plaque {
-  background: var(--ui-ribbon) center / 100% 100% no-repeat;
+  width: 122px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ui-ribbon) center / contain no-repeat;
   border: none;
   border-radius: 0;
   box-shadow: none;
-  padding: 4px 24px 8px;
-  min-width: 112px;
+  padding: 0 12px 4px;
+  min-width: 122px;
   text-align: center;
-  filter: drop-shadow(0 4px 6px rgba(42, 24, 10, 0.28));
+  filter: drop-shadow(0 4px 6px rgba(42, 24, 10, 0.26));
 }
 
+/* Redesigned carved honey-oak & cream Kills Counter (flush height with Sound/Pause buttons, zero distortion!) */
 .kills-plaque {
-  height: 34px;
-  padding: 0 13px 0 9px;
-  border: none;
-  border-radius: 0;
-  background: var(--ui-pill) center / 100% 100% no-repeat;
-  box-shadow: none;
-  filter: drop-shadow(0 3px 5px rgba(42, 24, 10, 0.26));
+  height: 36px;
+  padding: 0 12px 0 7px;
+  gap: 6px;
+  border-radius: 999px;
+  border: 2.4px solid #7d451b;
+  background: linear-gradient(180deg, #fffdf5 0%, #f5e2ba 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -2px 0 rgba(164, 108, 50, 0.32),
+    0 0 0 2px #d99b52,
+    0 4px 8px rgba(42, 24, 10, 0.28);
+  filter: none;
+}
+
+.kills-sprite-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(75, 45, 27, 0.3));
+}
+
+.kills-plaque .kills-text,
+#kills-text {
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 800;
+  color: #5a2e10;
+  letter-spacing: 0.3px;
 }
 
 .wood-circle-btn.is-sprite-sound,
 .wood-circle-btn.is-sprite-pause {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: none;
   box-shadow: none;
   background-color: transparent;
   background-position: center;
-  background-size: 100% 100%;
+  background-size: contain;
   background-repeat: no-repeat;
   filter: drop-shadow(0 3px 5px rgba(42, 24, 10, 0.3));
   position: relative;
@@ -1913,7 +1946,7 @@ body {
 
 .skill-badge.locked {
   border-style: none;
-  background: var(--ui-frame-active) center / 100% 100% no-repeat !important;
+  background: var(--ui-frame-active) center / contain no-repeat !important;
   padding: 8px !important;
   opacity: 0.56;
   filter: saturate(0.28) drop-shadow(0 2px 4px rgba(42, 24, 10, 0.24));
@@ -1945,13 +1978,33 @@ body {
   object-fit: contain;
 }
 
-.upgrade-icon-circle.is-rich-icon {
+/* ZERO dark outer boxes on ALL self-framed Option D icons everywhere (Level-Up, Codex, Damage Board, Title)! */
+.upgrade-icon-circle.is-rich-icon,
+.upgrade-icon-circle.is-passive-tile,
+.codex-orb.is-rich-icon,
+.dmg-icon.is-rich-icon {
   border: none !important;
+  border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
   padding: 0 !important;
   overflow: visible !important;
-  filter: drop-shadow(0 4px 8px rgba(48, 28, 12, 0.28));
+  filter: drop-shadow(0 4px 7px rgba(68, 38, 14, 0.26));
+}
+
+.upgrade-icon-circle.is-rich-icon {
+  width: 56px;
+  height: 56px;
+}
+
+.codex-orb.is-rich-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.dmg-icon.is-rich-icon {
+  width: 36px;
+  height: 36px;
 }
 
 .title-pet-circle {
@@ -1964,33 +2017,220 @@ body {
   filter: drop-shadow(0 5px 8px rgba(36, 22, 10, 0.34));
 }
 
+/* Exact horizontal 9-slice for ui_btn_cta.webp (520x224): leaves & rounded ends NEVER distort! */
 .wood-cta-btn {
-  border: none;
+  min-height: 66px;
+  border-style: solid;
+  border-width: 0 30px;
+  border-color: transparent;
+  border-image: var(--ui-btn-cta) 0 98 0 98 fill / 0 30px 0 30px / 0 4px stretch;
   border-radius: 0;
-  background: var(--ui-btn-cta) center / 100% 100% no-repeat;
+  background: transparent;
   box-shadow: none;
-  padding: 18px 26px 20px;
-  filter: drop-shadow(0 6px 10px rgba(38, 22, 8, 0.38));
+  padding: 14px 12px 16px;
+  filter: drop-shadow(0 6px 10px rgba(38, 22, 8, 0.36));
 }
 
 .wood-cta-btn:active {
   transform: translateY(3px) scale(0.98);
   box-shadow: none;
-  filter: drop-shadow(0 3px 6px rgba(38, 22, 8, 0.32));
+  filter: drop-shadow(0 3px 6px rgba(38, 22, 8, 0.3));
 }
 
 .wood-cta-btn.small-cta {
-  padding: 14px 22px 16px;
+  min-height: 56px;
+  border-width: 0 26px;
+  border-image: var(--ui-btn-cta) 0 98 0 98 fill / 0 26px 0 26px / 0 4px stretch;
+  padding: 11px 10px 13px;
 }
 
+/* Exact mathematical 9-slice for ui_modal_panel.webp (560x408):
+   Top 192 + Bottom 144 keeps the ENTIRE top-left vine & bottom-right leaf locked at 1:1 in corners;
+   ONLY the clean straight vertical/horizontal wood rails stretch! */
 .parchment-modal {
-  border: 22px solid transparent;
-  border-image: var(--ui-modal-panel) 92 fill / 24px / 6px stretch;
+  border-style: solid;
+  border-width: 24px 20px 22px 20px;
+  border-color: transparent;
+  border-image: var(--ui-modal-panel) 192 116 144 184 fill / 61px 37px 46px 59px / 10px 8px 6px 10px stretch;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 2px;
+  filter: drop-shadow(0 18px 30px rgba(24, 15, 6, 0.42));
+}
+
+/* ==================== Global Storybook UI Harmonization (Upgrading ALL Remaining Flat Panels!) ==================== */
+
+/* Warm vellum Level-Up cards (goodbye harsh black outlines & cold white boxes!) */
+.upgrade-option {
+  background: linear-gradient(180deg, #fffdf6 0%, #f8e8c6 100%);
+  border: 1.8px solid rgba(145, 92, 42, 0.42);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.88),
+    0 4px 10px rgba(84, 48, 18, 0.14);
+}
+
+.upgrade-option:hover {
+  border-color: #d98218;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    0 0 0 2px rgba(255, 212, 86, 0.45),
+    0 6px 14px rgba(108, 58, 14, 0.22);
+}
+
+.upgrade-option.evo-option {
+  background: linear-gradient(180deg, #fff6fb 0%, #ffe3b8 100%);
+  border: 2px solid #df4c90;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 0 18px rgba(255, 118, 182, 0.36);
+}
+
+.evo-recipe-strip {
+  background: rgba(235, 206, 156, 0.36);
+  border: 1.2px dashed rgba(145, 92, 42, 0.36);
+}
+
+.recipe-chip {
+  border: 1.3px solid rgba(145, 92, 42, 0.35);
+  background: rgba(255, 252, 242, 0.88);
+}
+
+.recipe-chip.owned {
+  border-color: #54a846;
+  background: #edfbe8;
+}
+
+/* Warm carved wooden secondary buttons (Reroll / Restart) */
+.reroll-btn,
+.wood-secondary-btn {
+  background: linear-gradient(180deg, #fff6df 0%, #ebd09a 100%);
+  border: 2px solid #9c622b;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.86),
+    inset 0 -2px 0 rgba(138, 84, 34, 0.28),
+    0 3px 6px rgba(68, 38, 14, 0.18);
+  color: #5c3214;
+}
+
+.reroll-btn:hover:not(:disabled),
+.wood-secondary-btn:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+/* Warm storybook parchment Toast Banner & Zoomies Countdown Pill */
+.toast-scroll {
+  background: linear-gradient(180deg, #fffcf2 0%, #f5e2ba 100%);
+  border: 2px solid #995c26;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 2px rgba(226, 174, 102, 0.45),
+    0 6px 14px rgba(48, 28, 10, 0.28);
+  color: #522a0e;
+}
+
+.fever-mini-pill {
+  background: linear-gradient(90deg, #ffefc2 0%, #ffe0f0 50%, #dff7ff 100%);
+  border: 2px solid #b86024;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 4px 12px rgba(255, 118, 178, 0.34);
+}
+
+/* Boss HP Banner in warm wood + crimson storybook ribbon style */
+.boss-banner {
+  background: linear-gradient(180deg, #7a3420 0%, #521d12 100%);
+  border: 2.2px solid #d99b48;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 168, 0.5),
+    0 6px 16px rgba(42, 14, 8, 0.45);
+}
+
+/* Hand-Painted Batch 5 Option B Cat-Ear Carved Wooden Title Signboard (exact 720x344 = 2.093:1 ratio, ZERO stretch!) */
+.sign-cat-ears,
+.sign-leaf {
+  display: none !important;
+}
+
+.sign-wood-plaque {
+  width: 318px;
+  max-width: 92vw;
+  aspect-ratio: 720 / 344;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 26px 8px;
+  border: none;
+  border-radius: 0;
+  background: var(--ui-title-sign) center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 8px 14px rgba(42, 22, 8, 0.38));
+}
+
+.sign-wood-plaque .game-title {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: 2px;
+  color: #fffef2;
+  text-shadow:
+    0 3px 0 #5c2d10,
+    0 -1.5px 0 #7a3f18,
+    2px 0 0 #5c2d10,
+    -2px 0 0 #5c2d10,
+    0 6px 12px rgba(48, 20, 4, 0.45);
+}
+
+/* Title Subtitle & Record Pills harmonized to warm parchment */
+.sign-ribbon-sub,
+.title-record-pill {
+  background: linear-gradient(180deg, #fffdf5 0%, #f5e3be 100%);
+  border: 1.8px solid #9c622b;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    0 3px 8px rgba(48, 28, 10, 0.24);
+  color: #5a2e10;
+}
+
+.sign-ribbon-sub {
+  margin-top: -10px;
+}
+
+/* Right-side PC Field Guide upgraded to the EXACT same 9-slice vine parchment frame! */
+.pc-field-guide {
+  border-style: solid;
+  border-width: 24px 20px 22px 20px;
+  border-color: transparent;
+  border-image: var(--ui-modal-panel) 192 116 144 184 fill / 61px 37px 46px 59px / 8px 6px 6px 8px stretch;
   background: transparent;
   border-radius: 0;
   box-shadow: none;
   padding: 6px 4px;
-  filter: drop-shadow(0 18px 30px rgba(24, 15, 6, 0.45));
+  filter: drop-shadow(0 16px 28px rgba(14, 24, 12, 0.42));
+}
+
+.pc-field-guide .guide-recipe-row {
+  background: rgba(255, 252, 242, 0.78);
+  border: 1.4px solid rgba(145, 92, 42, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Game-Over Journal Cards harmonized with warm caramel borders */
+.j-stat,
+.dmg-row,
+.codex-slot {
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.92) 0%, rgba(247, 233, 200, 0.88) 100%);
+  border: 1.5px solid rgba(145, 92, 42, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Three-tier Chest Modal accents without overriding the 9-slice parchment frame! */
+.chest-modal[data-tier='silver'] {
+  filter: drop-shadow(0 0 16px rgba(84, 218, 255, 0.45)) drop-shadow(0 18px 30px rgba(20, 48, 68, 0.42));
+}
+
+.chest-modal[data-tier='gold'] {
+  filter: drop-shadow(0 0 20px rgba(255, 208, 48, 0.58)) drop-shadow(0 18px 32px rgba(68, 32, 8, 0.45));
 }
 
 /* ==================== 0. 绘本启动预加载幕布（零旧图闪烁） ==================== */
@@ -2042,30 +2282,13 @@ body {
   transition: width 0.22s ease-out;
 }
 
-/* 三档宝箱弹窗差异化边框与标题氛围 */
-.chest-modal[data-tier='silver'] {
-  border-color: #36b8e0;
-  box-shadow:
-    0 0 0 3px #125673,
-    0 0 28px rgba(84, 218, 255, 0.45),
-    0 18px 42px rgba(24, 52, 74, 0.4);
-}
-
+/* 三档宝箱弹窗差异化英雄宝箱光效（保留 9-Slice 藤蔓羊皮纸主框不变形！） */
 .chest-modal[data-tier='silver'] .chest-hero-img {
-  filter: drop-shadow(0 6px 14px rgba(54, 198, 245, 0.55));
-}
-
-.chest-modal[data-tier='gold'] {
-  border-color: #f5b31a;
-  background: linear-gradient(180deg, #fffdf0 0%, #fff1c2 68%, #f8db8b 100%);
-  box-shadow:
-    0 0 0 3px #8a3d0a,
-    0 0 34px rgba(255, 208, 48, 0.65),
-    0 18px 44px rgba(72, 34, 8, 0.45);
+  filter: drop-shadow(0 6px 14px rgba(54, 198, 245, 0.58));
 }
 
 .chest-modal[data-tier='gold'] .chest-hero-img {
-  filter: drop-shadow(0 6px 18px rgba(255, 196, 36, 0.72));
+  filter: drop-shadow(0 6px 18px rgba(255, 196, 36, 0.78));
 }
 
 /* 仅在 ?dev=1 下出现的隐蔽开发者工具条 */
