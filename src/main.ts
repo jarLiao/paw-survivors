@@ -1,9 +1,11 @@
 import './style.css';
+import { MultiLaneRoulette } from './game/chestRoulette';
 import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES } from './game/config';
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
+import { loadPlayerRecords, saveRunRecord } from './game/storage';
 import { createStorybookAssets, loadHandPaintedSprites } from './game/storybookArt';
-import { ChestTier, HudSnapshot, UpgradeChoice } from './game/types';
+import { ActiveSkillId, ChestTier, HudSnapshot, UpgradeChoice } from './game/types';
 import { uiIcon, UiIconName } from './game/uiIcons';
 import { isPaintedIconKey, paintedIconHtml } from './game/upgradedSkillIcons';
 
@@ -48,11 +50,16 @@ const chestModalBox = document.getElementById('chest-modal-box')!;
 const chestHeroImgEl = document.getElementById('chest-hero-img') as HTMLImageElement;
 const chestTitleEl = document.getElementById('chest-title')!;
 const chestSubEl = document.getElementById('chest-sub')!;
-const slotStageEl = document.getElementById('slot-stage')!;
-const slotReelIconEl = document.getElementById('slot-reel-icon')!;
-const slotReelNameEl = document.getElementById('slot-reel-name')!;
-const chestRewardsListEl = document.getElementById('chest-rewards-list')!;
+const chestCritBannerEl = document.getElementById('chest-crit-banner')!;
+const chestReelsEl = document.getElementById('chest-reels')!;
+const chestSkipHintEl = document.getElementById('chest-skip-hint')!;
 const chestClaimBtn = document.getElementById('chest-claim-btn')!;
+
+// Title & GameOver Records / Evo Codex elements
+const titleRecordPillEl = document.getElementById('title-record-pill')!;
+const newRecordStampEl = document.getElementById('new-record-stamp')!;
+const evoCodexTitleEl = document.getElementById('evo-codex-title')!;
+const evoCodexStripEl = document.getElementById('evo-codex-strip')!;
 
 // Overlays & controls
 const startOverlay = document.getElementById('start-overlay')!;
@@ -393,11 +400,43 @@ function showGameOver(victory: boolean, hud: HudSnapshot): void {
     })
     .join('');
 
+  // Save local records & unlocked Super Evolution codex!
+  const evolvedInRun: ActiveSkillId[] = hud.skills.filter((s) => s.evolved).map((s) => s.id);
+  const diff = saveRunRecord(hud.timeSec, hud.kills, evolvedInRun);
+  renderTitleRecordPill();
+  newRecordStampEl.classList.toggle('hidden', !(diff.isNewBestTime || diff.isNewBestKills));
+
+  evoCodexTitleEl.textContent = `超武觉醒图鉴（已点亮 ${diff.records.unlockedEvos.length} / ${ACTIVE_SKILL_ORDER.length}）`;
+  evoCodexStripEl.innerHTML = ACTIVE_SKILL_ORDER.map((id) => {
+    const def = ACTIVE_SKILLS[id];
+    const unlocked = diff.records.unlockedEvos.includes(id);
+    const isNew = diff.newlyUnlockedEvos.includes(id);
+    return `
+      <div class="codex-slot ${unlocked ? 'is-unlocked' : 'is-locked'} ${isNew ? 'is-new' : ''}" title="${
+        unlocked ? def.evoName : `尚未觉醒：${def.name} + ${PASSIVES[def.evoPassive].name}`
+      }">
+        <div class="codex-orb" style="background:${def.badgeBg}">${renderItemIcon(id, def.evoName)}</div>
+        <span class="codex-name">${unlocked ? def.evoName : '？？？'}</span>
+      </div>
+    `;
+  }).join('');
+
   gameoverOverlay.classList.remove('hidden');
 }
 
+function renderTitleRecordPill(): void {
+  const rec = loadPlayerRecords();
+  if (rec.runsPlayed <= 0) {
+    titleRecordPillEl.classList.add('hidden');
+    return;
+  }
+  titleRecordPillEl.textContent = `最佳存活 ${formatTime(rec.bestTimeSec)} · 最高击杀 ${rec.bestKills} · 超武图鉴 ${rec.unlockedEvos.length}/4`;
+  titleRecordPillEl.classList.remove('hidden');
+}
+renderTitleRecordPill();
+
 let pendingChestRewards: UpgradeChoice[] = [];
-let slotAnimTimer: number | null = null;
+const mainRoulette = new MultiLaneRoulette();
 
 function showChestRoulette(rewards: UpgradeChoice[], tier: ChestTier): void {
   pendingChestRewards = rewards;
@@ -410,75 +449,38 @@ function showChestRoulette(rewards: UpgradeChoice[], tier: ChestTier): void {
         ? './sprites/chest_silver.webp'
         : './sprites/chest_wood.webp';
   const tierPrefix = tier === 'gold' ? '皇家金宝箱' : tier === 'silver' ? '星辉银宝箱' : '魔法木宝箱';
+  const baseLanes = tier === 'gold' ? 5 : tier === 'silver' ? 3 : 1;
   chestTitleEl.textContent =
-    count >= 5
-      ? `${tierPrefix} · 五连超级大奖！！`
-      : count >= 3
-        ? `${tierPrefix} · 三连幸运大奖！`
+    baseLanes === 5
+      ? `${tierPrefix} · 五路超级大奖！`
+      : baseLanes === 3
+        ? `${tierPrefix} · 三路幸运大奖！`
         : `${tierPrefix}！`;
-  chestSubEl.textContent = '幸运轮盘加速旋转中...';
-  slotStageEl.classList.remove('hidden');
-  chestRewardsListEl.classList.add('hidden');
+
   chestClaimBtn.classList.add('hidden');
   chestOverlay.classList.remove('hidden');
 
-  const reelPool: Array<{ key: UiIconName; label: string }> = [
-    { key: 'cat_claw', label: '猫爪斩' },
-    { key: 'bear_paw', label: '熊掌拍' },
-    { key: 'carrot_split', label: '飞萝卜' },
-    { key: 'dog_swirl', label: '旋风骨' },
-    { key: 'haste', label: '猫薄荷' },
-    { key: 'area', label: '蜂蜜罐' },
-    { key: 'swift', label: '小跑鞋' },
-    { key: 'multishot', label: '幸运草' },
-    { key: 'magnet', label: '招财铃' }
-  ];
-
-  let step = 0;
-  const totalSteps = 14;
-  if (slotAnimTimer !== null) window.clearTimeout(slotAnimTimer);
-
-  const spinTick = () => {
-    const item = step === totalSteps - 1 ? { key: rewards[0].iconKey, label: rewards[0].title } : reelPool[step % reelPool.length];
-    slotReelIconEl.innerHTML = renderItemIcon(item.key, item.label);
-    slotReelNameEl.textContent = item.label;
-    engine.sound.playSlotTick(step);
-    step++;
-
-    if (step < totalSteps) {
-      // Smoothly decelerate from 55ms -> 195ms like a real arcade slot reel!
-      const delay = Math.round(55 + Math.pow(step / totalSteps, 2) * 145);
-      slotAnimTimer = window.setTimeout(spinTick, delay);
-    } else {
-      slotAnimTimer = window.setTimeout(() => {
-        engine.sound.playChestJackpot();
-        slotStageEl.classList.add('hidden');
-        chestSubEl.textContent = `恭喜开出 ${count} 项萌宠祝福！`;
-        chestRewardsListEl.classList.toggle('is-grid', count >= 4);
-        chestRewardsListEl.innerHTML = rewards
-          .map(
-            (r, idx) => `
-          <div class="chest-reward-item ${r.isEvo ? 'is-evo' : ''} ${count >= 4 ? 'is-compact' : ''}" style="animation-delay:${idx * 0.07}s">
-            <div class="chest-reward-icon ${r.kind === 'passive' ? 'is-passive' : ''}" style="background:${r.badgeBg}">
-              ${renderItemIcon(r.iconKey, r.title)}
-            </div>
-            <div class="chest-reward-meta">
-              <div class="chest-reward-top">
-                <span class="chest-reward-title">${r.title}</span>
-                <span class="upgrade-pill" style="background:${r.accent}">${r.badgeText}</span>
-              </div>
-              <div class="chest-reward-desc">${count >= 4 ? r.subtitle : r.description}</div>
-            </div>
-          </div>
-        `
-          )
-          .join('');
-        chestRewardsListEl.classList.remove('hidden');
-        chestClaimBtn.classList.remove('hidden');
-      }, 260);
+  mainRoulette.start({
+    tier,
+    rewards: rewards.map((r) => ({
+      iconKey: r.iconKey,
+      title: r.title,
+      subtitle: count >= 4 ? r.subtitle : r.badgeText,
+      badgeText: r.badgeText,
+      badgeBg: r.badgeBg,
+      accent: r.accent,
+      isPassive: r.kind === 'passive',
+      isEvo: r.isEvo
+    })),
+    sound: engine.sound,
+    reelsContainer: chestReelsEl,
+    subLabelEl: chestSubEl,
+    critBannerEl: chestCritBannerEl,
+    skipHintEl: chestSkipHintEl,
+    onComplete: () => {
+      chestClaimBtn.classList.remove('hidden');
     }
-  };
-  spinTick();
+  });
 }
 
 const engine = new GameEngine({

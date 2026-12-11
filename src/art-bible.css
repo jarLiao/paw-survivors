@@ -1884,6 +1884,203 @@ body[data-stage-bg='parchment'] .chest-stage {
   color: var(--ink-soft);
 }
 
+/* ==================== Multi-Lane Slot Machine Styles (Shared with Main Game) ==================== */
+.chest-crit-banner {
+  margin: 0 auto 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff549c 0%, #ffb829 50%, #ff549c 100%);
+  border: 2px solid var(--ink);
+  color: #fffef4;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(255, 118, 178, 0.45);
+  animation: bibleCritPop 0.35s cubic-bezier(0.2, 1.45, 0.35, 1);
+}
+
+.chest-crit-banner.hidden,
+.chest-skip-hint.hidden {
+  display: none;
+}
+
+@keyframes bibleCritPop {
+  from {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.chest-reels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+  cursor: pointer;
+}
+
+.reel-lane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 9px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #fffdf7 0%, #faeccb 100%);
+  border: 2.4px solid var(--ink);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 rgba(75, 45, 27, 0.2);
+  text-align: center;
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.chest-reels.lanes-1 .reel-lane {
+  width: 164px;
+  padding: 12px;
+}
+
+.chest-reels.lanes-3 .reel-lane,
+.chest-reels.lanes-5 .reel-lane {
+  width: calc((100% - 16px) / 3);
+  min-width: 102px;
+}
+
+.reel-lane.spinning .reel-lane-icon {
+  animation: bibleReelTick 0.12s linear infinite;
+}
+
+@keyframes bibleReelTick {
+  0% {
+    transform: translateY(-3px) scale(0.96);
+  }
+  50% {
+    transform: translateY(3px) scale(1.03);
+  }
+  100% {
+    transform: translateY(-3px) scale(0.96);
+  }
+}
+
+.reel-lane.climax-charging {
+  border-color: #ff4f98;
+  box-shadow:
+    0 0 0 2px rgba(255, 114, 182, 0.65),
+    0 0 18px rgba(255, 196, 56, 0.85);
+  animation: bibleClimaxPulse 0.22s ease-in-out infinite alternate;
+}
+
+@keyframes bibleClimaxPulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.05);
+  }
+}
+
+.reel-lane.locked {
+  background: linear-gradient(180deg, #ffffff 0%, #fff4d2 100%);
+  animation: bibleLockSnap 0.3s cubic-bezier(0.2, 1.5, 0.35, 1);
+}
+
+.reel-lane.locked.is-evo {
+  border-color: #ff4f98;
+  background: linear-gradient(180deg, #fff5fb 0%, #ffe0f0 55%, #ffe699 100%);
+  box-shadow:
+    0 0 0 2px #ffd046,
+    0 6px 18px rgba(255, 92, 168, 0.42);
+}
+
+.reel-lane.lane-crit-pop {
+  animation: bibleCritPop 0.34s cubic-bezier(0.2, 1.45, 0.35, 1);
+}
+
+@keyframes bibleLockSnap {
+  0% {
+    transform: scale(1.12);
+  }
+  60% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.reel-lane-num {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--ink-soft);
+}
+
+.reel-lane-window {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: #fff9eb;
+  border: 2px solid rgba(75, 45, 27, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.chest-reels.lanes-1 .reel-lane-window {
+  width: 78px;
+  height: 78px;
+}
+
+.reel-lane-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2.2px solid var(--ink);
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.chest-reels.lanes-1 .reel-lane-icon {
+  width: 64px;
+  height: 64px;
+}
+
+.reel-lane-icon.is-passive {
+  border-radius: 11px;
+}
+
+.reel-lane-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.reel-lane-sub {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #8f4e18;
+}
+
+.reel-lane.is-evo .reel-lane-sub {
+  color: #c91868;
+}
+
+.chest-skip-hint {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  margin-bottom: 6px;
+}
+
 /* Toast */
 .copy-toast {
   position: fixed;

@@ -94,6 +94,7 @@ export interface Projectile {
   splitCount: number;
   hitIds: Set<number>;
   returnToPlayer?: boolean;
+  evolved?: boolean;
   age: number;
 }
 
@@ -128,9 +129,26 @@ export interface ExpGem {
   active: boolean;
   x: number;
   y: number;
+  vx: number;
+  vy: number;
+  z: number;
+  vz: number;
+  bounces: number;
   value: number;
   tier: 'cyan' | 'gold' | 'pink' | 'magnet' | 'heart' | 'chest_wood' | 'chest_silver' | 'chest_gold';
   magnetized: boolean;
+  bobPhase: number;
+}
+
+export interface LawnProp {
+  active: boolean;
+  kind: 'honey_pot' | 'clover_bush';
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  radius: number;
+  wobble: number;
   bobPhase: number;
 }
 

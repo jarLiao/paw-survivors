@@ -33,8 +33,9 @@ export class StorybookRenderer {
     this.drawDogWindRing(ctx, engine);
     this.drawHeroAura(ctx, engine);
 
-    // 3. Collectible EXP Gems
+    // 3. Collectible EXP Gems & Breakable Lawn Props (Honey Pots / Lucky Clover Bushes)
     this.drawGems(ctx, engine, camX, camY, w, h);
+    this.drawLawnProps(ctx, engine, camX, camY, w, h);
 
     // 4. Y-sorted Characters (Enemies + Hero + Orbiting Puppies) for crisp storybook depth
     this.drawCharactersSorted(ctx, engine, camX, camY, w, h);
@@ -140,29 +141,37 @@ export class StorybookRenderer {
     ctx.save();
     ctx.translate(x, y);
 
-    // Turquoise (or Rainbow Evo) sweeping wind arcs for Spinning Bones!
-    const arcCount = Math.min(orbit.count, 3);
-    for (let i = 0; i < arcCount; i++) {
-      const a = orbit.angle + (i * Math.PI * 2) / arcCount;
-      const trailLen = orbit.evolved ? 2.1 : 1.55;
+    // Turquoise (or 4-color Candy Rainbow Evo!) sweeping wind ribbons behind EACH Spinning Bone!
+    const boneCount = orbit.count;
+    const rainbowOuter = [
+      'rgba(255, 114, 182, 0.44)',
+      'rgba(255, 214, 72, 0.44)',
+      'rgba(74, 226, 255, 0.44)',
+      'rgba(182, 132, 255, 0.44)'
+    ];
+    const rainbowInner = ['#ff6fb8', '#ffd84d', '#4ae2ff', '#b684ff'];
 
-      ctx.strokeStyle = orbit.evolved ? 'rgba(255, 130, 195, 0.38)' : 'rgba(92, 232, 255, 0.32)';
-      ctx.lineWidth = orbit.evolved ? 20 : 14;
+    for (let i = 0; i < boneCount; i++) {
+      const a = orbit.angle + (i * Math.PI * 2) / boneCount;
+      const trailLen = orbit.evolved ? 1.75 : 1.35;
+
+      ctx.strokeStyle = orbit.evolved ? rainbowOuter[i % rainbowOuter.length] : 'rgba(92, 232, 255, 0.34)';
+      ctx.lineWidth = orbit.evolved ? 22 : 14;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(0, 0, orbit.radius, a - trailLen, a);
       ctx.stroke();
 
-      ctx.strokeStyle = orbit.evolved ? 'rgba(90, 236, 255, 0.85)' : 'rgba(130, 242, 255, 0.82)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = orbit.evolved ? rainbowInner[i % rainbowInner.length] : 'rgba(130, 242, 255, 0.85)';
+      ctx.lineWidth = orbit.evolved ? 7.5 : 5.5;
       ctx.beginPath();
-      ctx.arc(0, 0, orbit.radius - 3, a - trailLen * 0.85, a);
+      ctx.arc(0, 0, orbit.radius - 2, a - trailLen * 0.86, a);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(0, 0, orbit.radius + 4, a - trailLen * 0.65, a - 0.1);
+      ctx.arc(0, 0, orbit.radius + 3.5, a - trailLen * 0.62, a - 0.08);
       ctx.stroke();
     }
     ctx.restore();
@@ -419,14 +428,63 @@ export class StorybookRenderer {
             ? this.assets.gemGold
             : this.assets.gemPink;
 
+      const shadowScale = Math.max(0.45, 1 - g.z / 180);
       ctx.fillStyle = 'rgba(38, 66, 20, 0.34)';
       ctx.beginPath();
-      ctx.ellipse(g.x, g.y + 13, 10.5, 4.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(g.x, g.y + 13, 10.5 * shadowScale, 4.8 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const dw = sprite.w * pulse;
       const dh = sprite.h * pulse;
-      ctx.drawImage(sprite.canvas, g.x - dw / 2, g.y - dh / 2 + bob, dw, dh);
+      ctx.drawImage(sprite.canvas, g.x - dw / 2, g.y - dh / 2 + bob - g.z, dw, dh);
+    }
+  }
+
+  private drawLawnProps(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    camX: number,
+    camY: number,
+    w: number,
+    h: number
+  ): void {
+    for (const lp of engine.lawnProps) {
+      if (!lp.active) continue;
+      if (lp.x < camX - 60 || lp.x > camX + w + 60 || lp.y < camY - 60 || lp.y > camY + h + 60) continue;
+
+      const isHoney = lp.kind === 'honey_pot';
+      const spr = isHoney ? this.assets.propHoneyPot : this.assets.propCloverBush;
+      const pulse = (Math.sin(lp.bobPhase) + 1) * 0.5;
+      const tilt = lp.wobble > 0 ? Math.sin(lp.wobble * 24) * 0.22 * lp.wobble : Math.sin(lp.bobPhase * 0.7) * 0.04;
+      const sx = 1 + lp.wobble * 0.18;
+      const sy = 1 - lp.wobble * 0.14;
+
+      ctx.save();
+      ctx.translate(lp.x, lp.y);
+
+      ctx.strokeStyle = isHoney
+        ? `rgba(255, 204, 58, ${(0.55 + pulse * 0.35).toFixed(2)})`
+        : `rgba(116, 236, 134, ${(0.55 + pulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 21 + pulse * 5, 10 + pulse * 2.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(42, 74, 24, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, 15, 18, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(tilt);
+      ctx.scale(sx, sy);
+      const img = lp.wobble > 0.72 && spr.flashCanvas ? spr.flashCanvas : spr.canvas;
+      ctx.drawImage(img, -spr.w / 2, -spr.h / 2 - 4, spr.w, spr.h);
+
+      const starS = 4 + pulse * 2.2;
+      ctx.fillStyle = '#fff9c4';
+      drawStar(ctx, 16, -18, 4, starS, starS * 0.38);
+      ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -573,16 +631,25 @@ export class StorybookRenderer {
         }
       }
 
-      // 3. Ground shadow + breathing sprite
+      // 3. Ground shadow (shrinks while airborne during parabolic chest pop!) + breathing sprite
+      const shadowScale = Math.max(0.42, 1 - g.z / 220);
       ctx.fillStyle = 'rgba(38, 66, 20, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(g.x, g.y + 16, isGold ? 24 : isChest ? 20 : 15, isGold ? 9.5 : isChest ? 8 : 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        g.x,
+        g.y + 16,
+        (isGold ? 24 : isChest ? 20 : 15) * shadowScale,
+        (isGold ? 9.5 : isChest ? 8 : 6.5) * shadowScale,
+        0,
+        0,
+        Math.PI * 2
+      );
       ctx.fill();
 
       const scale = 1 + Math.sin(g.bobPhase * 1.6) * (isGold ? 0.1 : 0.08);
       const dw = sprite.w * scale;
       const dh = sprite.h * scale;
-      ctx.drawImage(sprite.canvas, g.x - dw / 2, g.y - dh / 2 - 4 + bob, dw, dh);
+      ctx.drawImage(sprite.canvas, g.x - dw / 2, g.y - dh / 2 - 4 + bob - g.z, dw, dh);
       ctx.restore();
     }
   }
@@ -1010,18 +1077,38 @@ export class StorybookRenderer {
       ctx.rotate(p.angle);
 
       if (p.kind === 'carrot' || p.kind === 'mini_carrot') {
-        const sc = p.kind === 'mini_carrot' ? 0.68 : 1;
-        // Fiery luminous orange speed trail behind carrot (matches B+!)
-        const trail = ctx.createLinearGradient(-44 * sc, 0, -8 * sc, 0);
-        trail.addColorStop(0, 'rgba(255, 196, 70, 0)');
-        trail.addColorStop(1, 'rgba(255, 148, 45, 0.75)');
+        const sc = p.kind === 'mini_carrot' ? 0.68 : p.evolved ? 1.16 : 1;
+        const tailLen = p.evolved ? 64 : 44;
+        // Fiery luminous golden-orange comet tail behind carrot!
+        const trail = ctx.createLinearGradient(-tailLen * sc, 0, -6 * sc, 0);
+        if (p.evolved) {
+          trail.addColorStop(0, 'rgba(255, 240, 120, 0)');
+          trail.addColorStop(0.5, 'rgba(255, 206, 62, 0.65)');
+          trail.addColorStop(1, 'rgba(255, 120, 38, 0.92)');
+        } else {
+          trail.addColorStop(0, 'rgba(255, 196, 70, 0)');
+          trail.addColorStop(1, 'rgba(255, 148, 45, 0.78)');
+        }
         ctx.fillStyle = trail;
         ctx.beginPath();
-        ctx.moveTo(-44 * sc, 0);
-        ctx.lineTo(-10 * sc, -8 * sc);
-        ctx.lineTo(-10 * sc, 8 * sc);
+        ctx.moveTo(-tailLen * sc, 0);
+        ctx.lineTo(-8 * sc, -(p.evolved ? 11.5 : 8) * sc);
+        ctx.lineTo(-8 * sc, (p.evolved ? 11.5 : 8) * sc);
         ctx.closePath();
         ctx.fill();
+
+        if (p.evolved && p.kind === 'carrot') {
+          // Luminous emerald-gold helical ribbon trail for 飞天萝卜雨!
+          ctx.strokeStyle = 'rgba(130, 248, 152, 0.85)';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          for (let rx = -54; rx <= -8; rx += 5) {
+            const ry = Math.sin(rx * 0.24 + p.age * 28) * 8.5;
+            if (rx === -54) ctx.moveTo(rx, ry);
+            else ctx.lineTo(rx, ry);
+          }
+          ctx.stroke();
+        }
 
         ctx.scale(sc, sc);
         const spr = this.assets.carrot;

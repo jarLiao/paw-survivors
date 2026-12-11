@@ -28,6 +28,8 @@ export interface StorybookAssets {
   chestWood: SpriteEntry;
   chestSilver: SpriteEntry;
   chestGold: SpriteEntry;
+  propHoneyPot: SpriteEntry;
+  propCloverBush: SpriteEntry;
   badgeIcons: Record<ActiveSkillId, string>;
 }
 
@@ -1116,6 +1118,8 @@ export function createStorybookAssets(): StorybookAssets {
     chestWood: buildItemChest(),
     chestSilver: buildItemChest(),
     chestGold: buildItemChest(),
+    propHoneyPot: buildItemHeart(),
+    propCloverBush: buildItemMagnet(),
     badgeIcons: {
       cat_claw: buildBadgeIcon('cat_claw'),
       bear_paw: buildBadgeIcon('bear_paw'),
@@ -1216,6 +1220,16 @@ export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<v
     loadImage('./sprites/chest_gold.webp')
       .then((img) => {
         assets.chestGold = imageToSpriteEntry(img, 64, false);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/icon_s1_honey_pot.webp')
+      .then((img) => {
+        assets.propHoneyPot = imageToSpriteEntry(img, 52, true);
+      })
+      .catch(() => {}),
+    loadImage('./sprites/icon_s1_clover.webp')
+      .then((img) => {
+        assets.propCloverBush = imageToSpriteEntry(img, 52, true);
       })
       .catch(() => {}),
     loadImage('./sprites/meadow_tile.webp')

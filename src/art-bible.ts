@@ -1,4 +1,5 @@
 import './art-bible.css';
+import { MultiLaneRoulette } from './game/chestRoulette';
 import { ACTIVE_SKILLS, ACTIVE_SKILL_ORDER, PASSIVES, PASSIVE_ORDER } from './game/config';
 import { GameEngine } from './game/engine';
 import { StorybookRenderer } from './game/renderer';
@@ -575,28 +576,33 @@ function initVfxLab(): void {
   document.getElementById('lab-chests-ground-btn')?.addEventListener('click', () => {
     labEngine.dogOrbit.count = 0;
     labEngine.spawnSandboxChests();
-    nowLabel.textContent = '实机对比：木 / 银 / 金三档宝箱落地光环与光柱';
+    nowLabel.textContent = '实机对比：木 / 银 / 金三档宝箱抛物落地 + 光柱';
+  });
+
+  document.getElementById('lab-props-btn')?.addEventListener('click', () => {
+    labEngine.spawnSandboxProps();
+    nowLabel.textContent = '草坪奇遇：蜂蜜罐 & 幸运草丛（点任意技能即可打碎爆宝）';
   });
 
   document.getElementById('lab-reset-btn')?.addEventListener('click', () => {
     labEngine.dogOrbit.count = 0;
     for (const g of labEngine.gems) g.active = false;
+    for (const lp of labEngine.lawnProps) lp.active = false;
     labEngine.respawnSandboxTargets();
     nowLabel.textContent = `已重置草坪假人 · ${heroNames[currentHero]}`;
   });
 
-  // 3-Tier Chest Slot-Machine Demo Modal (Wood 1 / Silver 3 / Gold 5!)
+  // Shared 1/3/5-Lane Chest Slot-Machine Demo Modal (Wood 1 / Wood Crit 1->3 / Silver 3 / Gold 5!)
   const chestBackdrop = document.getElementById('bible-chest-modal')!;
   const chestBox = document.getElementById('bible-chest-box')!;
   const chestImg = document.getElementById('bible-chest-img') as HTMLImageElement;
   const chestTitle = document.getElementById('bible-chest-title')!;
   const chestSub = document.getElementById('bible-chest-sub')!;
-  const slotStage = document.getElementById('bible-slot-stage')!;
-  const slotIcon = document.getElementById('bible-slot-icon')!;
-  const slotName = document.getElementById('bible-slot-name')!;
-  const rewardsBox = document.getElementById('bible-chest-rewards')!;
+  const critBanner = document.getElementById('bible-crit-banner')!;
+  const reelsBox = document.getElementById('bible-chest-reels')!;
+  const skipHint = document.getElementById('bible-skip-hint')!;
   const closeBtn = document.getElementById('bible-chest-close')!;
-  let demoSlotTimer: number | null = null;
+  const bibleRoulette = new MultiLaneRoulette();
 
   const samplePool: Array<{
     key: ActiveSkillId | PassiveId;
@@ -619,7 +625,12 @@ function initVfxLab(): void {
 
   function openDemoChest(tier: ChestTier, count: number): void {
     labEngine.sound.unlock();
-    const picked = [...samplePool].sort(() => Math.random() - 0.5).slice(0, count);
+    // Always include 1 Super Evolution when previewing 5-lane Gold so user can inspect the climax lane!
+    const evoSample = samplePool[0];
+    const others = samplePool.slice(1).sort(() => Math.random() - 0.5);
+    const picked =
+      count >= 5 ? [evoSample, ...others.slice(0, 4)] : [...samplePool].sort(() => Math.random() - 0.5).slice(0, count);
+
     chestBox.dataset.tier = tier;
     chestImg.src =
       tier === 'gold'
@@ -629,54 +640,32 @@ function initVfxLab(): void {
           : './sprites/chest_wood.webp';
     chestTitle.textContent =
       tier === 'gold'
-        ? '皇家金宝箱 · 五连超级大奖！！'
+        ? '皇家金宝箱 · 五路超级大奖！'
         : tier === 'silver'
-          ? '星辉银宝箱 · 三连幸运大奖！'
+          ? '星辉银宝箱 · 三路幸运大奖！'
           : '魔法木宝箱！';
-    chestSub.textContent = '幸运轮盘加速旋转中...';
-    slotStage.classList.remove('hidden');
-    rewardsBox.classList.add('hidden');
     closeBtn.classList.add('hidden');
     chestBackdrop.classList.remove('hidden');
 
-    if (demoSlotTimer !== null) window.clearTimeout(demoSlotTimer);
-    let step = 0;
-    const total = 12;
-    const tick = () => {
-      const cur = step === total - 1 ? picked[0] : samplePool[step % samplePool.length];
-      slotIcon.innerHTML = paintedIconHtml(cur.key, cur.title);
-      slotName.textContent = cur.title;
-      labEngine.sound.playSlotTick(step);
-      step++;
-      if (step < total) {
-        demoSlotTimer = window.setTimeout(tick, Math.round(50 + Math.pow(step / total, 2) * 130));
-      } else {
-        demoSlotTimer = window.setTimeout(() => {
-          labEngine.sound.playChestJackpot();
-          slotStage.classList.add('hidden');
-          chestSub.textContent = `恭喜开出 ${count} 项萌宠祝福！（${count >= 4 ? '双列紧凑一屏全览' : '经典卡片排版'}）`;
-          rewardsBox.classList.toggle('is-grid', count >= 4);
-          rewardsBox.innerHTML = picked
-            .map(
-              (r) => `
-            <div class="b-reward-card ${r.isEvo ? 'is-evo' : ''}">
-              <div class="b-reward-icon ${r.isPassive ? 'is-passive' : ''}" style="background:${r.bg}">
-                ${paintedIconHtml(r.key, r.title)}
-              </div>
-              <div>
-                <div class="b-reward-title">${r.title}</div>
-                <div class="b-reward-sub">${r.sub}</div>
-              </div>
-            </div>
-          `
-            )
-            .join('');
-          rewardsBox.classList.remove('hidden');
-          closeBtn.classList.remove('hidden');
-        }, 220);
+    bibleRoulette.start({
+      tier,
+      rewards: picked.map((r) => ({
+        iconKey: r.key,
+        title: r.title,
+        subtitle: r.sub,
+        badgeBg: r.bg,
+        isPassive: r.isPassive,
+        isEvo: r.isEvo
+      })),
+      sound: labEngine.sound,
+      reelsContainer: reelsBox,
+      subLabelEl: chestSub,
+      critBannerEl: critBanner,
+      skipHintEl: skipHint,
+      onComplete: () => {
+        closeBtn.classList.remove('hidden');
       }
-    };
-    tick();
+    });
   }
 
   document.querySelectorAll<HTMLButtonElement>('[data-chest-tier]').forEach((btn) => {
@@ -686,9 +675,13 @@ function initVfxLab(): void {
       openDemoChest(tier, count);
     });
   });
-  closeBtn.addEventListener('click', () => chestBackdrop.classList.add('hidden'));
+  const closeBibleChest = () => {
+    bibleRoulette.stop();
+    chestBackdrop.classList.add('hidden');
+  };
+  closeBtn.addEventListener('click', closeBibleChest);
   chestBackdrop.addEventListener('click', (e) => {
-    if (e.target === chestBackdrop) chestBackdrop.classList.add('hidden');
+    if (e.target === chestBackdrop) closeBibleChest();
   });
 
   // Live animation loop for the VFX Sandbox Canvas

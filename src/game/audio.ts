@@ -247,14 +247,78 @@ export class SoundFX {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
-    const freq = 540 + (step % 7) * 65;
+    const freq = 520 + (step % 7) * 58;
     osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.065, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    gain.gain.setValueAtTime(0.052, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.06);
+    osc.stop(now + 0.052);
+  }
+
+  /** Ascending pentatonic lock-in chime as each reel lane stops (Do -> Re -> Mi -> Sol -> High Do!) */
+  playSlotLock(laneIndex: number, isFinal = false, isEvo = false): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const scale = [523.25, 587.33, 659.25, 783.99, 1046.5];
+    const base = scale[Math.min(laneIndex, scale.length - 1)];
+    const notes = isEvo ? [base, base * 1.25, base * 1.5] : isFinal ? [base, base * 1.25] : [base];
+
+    notes.forEach((freq, i) => {
+      if (!this.ctx) return;
+      const t = now + i * 0.045;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = isEvo ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(isFinal || isEvo ? 0.12 : 0.095, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + (isFinal ? 0.34 : 0.2));
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.36);
+    });
+  }
+
+  /** Dramatic rising chime when a Wood/Silver chest triggers a Lucky Crit lane expansion! */
+  playChestCritExpand(): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const t = now + idx * 0.055;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  }
+
+  /** Cute chunky bounce thud when a chest drops and hits the lawn! */
+  playDropBounce(isBig = true): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(isBig ? 240 : 320, now);
+    osc.frequency.exponentialRampToValueAtTime(isBig ? 92 : 165, now + 0.09);
+    gain.gain.setValueAtTime(isBig ? 0.11 : 0.04, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
   }
 
   playChestJackpot(): void {

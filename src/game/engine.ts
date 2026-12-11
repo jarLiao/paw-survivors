@@ -13,6 +13,7 @@ import {
   ExpGem,
   FloatingText,
   HudSnapshot,
+  LawnProp,
   PassiveId,
   Projectile,
   SparkleParticle,
@@ -150,9 +151,12 @@ export class GameEngine {
   readonly clawVfx: ClawSlashVfx[] = [];
   readonly bearVfx: BearStampVfx[] = [];
   readonly gems: ExpGem[] = [];
+  readonly lawnProps: LawnProp[] = [];
   readonly floatingTexts: FloatingText[] = [];
   readonly particles: SparkleParticle[] = [];
   readonly enemySpores: EnemySpore[] = [];
+  private hitstopTimer = 0;
+  private propSpawnTimer = 22;
 
   bossTelegraph: BossTelegraph = {
     active: false,
@@ -274,9 +278,27 @@ export class GameEngine {
         active: false,
         x: 0,
         y: 0,
+        vx: 0,
+        vy: 0,
+        z: 0,
+        vz: 0,
+        bounces: 0,
         value: 1,
         tier: 'cyan',
         magnetized: false,
+        bobPhase: Math.random() * Math.PI * 2
+      });
+    }
+    for (let i = 0; i < 12; i++) {
+      this.lawnProps.push({
+        active: false,
+        kind: 'honey_pot',
+        x: 0,
+        y: 0,
+        hp: 2,
+        maxHp: 2,
+        radius: 22,
+        wobble: 0,
         bobPhase: Math.random() * Math.PI * 2
       });
     }
@@ -331,6 +353,7 @@ export class GameEngine {
     for (const c of this.clawVfx) c.active = false;
     for (const b of this.bearVfx) b.active = false;
     for (const g of this.gems) g.active = false;
+    for (const lp of this.lawnProps) lp.active = false;
     for (const t of this.floatingTexts) t.active = false;
     for (const s of this.particles) s.active = false;
     for (const sp of this.enemySpores) sp.active = false;
@@ -382,6 +405,8 @@ export class GameEngine {
     this.rerollsLeft = 2;
     this.screenShake = 0;
     this.screenFlash = 0;
+    this.hitstopTimer = 0;
+    this.propSpawnTimer = 22;
     this.hpBarHighlightTimer = 0;
     this.zoomiesCharge = 0;
     this.zoomiesTimeLeft = 0;
@@ -546,16 +571,25 @@ export class GameEngine {
     }
   }
 
-  /** Sandbox helper: showcase all 3 chest tiers (Wood / Silver / Gold) side-by-side on the live lawn! */
+  /** Sandbox helper: showcase all 3 chest tiers (Wood / Silver / Gold) with live parabolic drop bounce! */
   spawnSandboxChests(): void {
     this.sound.unlock();
     for (const g of this.gems) g.active = false;
+    for (const lp of this.lawnProps) lp.active = false;
     for (const e of this.enemies) e.active = false;
     this.activeBoss = null;
     this.bossTelegraph.active = false;
-    this.spawnGem(-116, -68, 0, 'chest_wood');
-    this.spawnGem(0, -108, 0, 'chest_silver');
-    this.spawnGem(116, -68, 0, 'chest_gold');
+    this.spawnGem(-116, -68, 0, 'chest_wood', true);
+    this.spawnGem(0, -108, 0, 'chest_silver', true);
+    this.spawnGem(116, -68, 0, 'chest_gold', true);
+  }
+
+  /** Sandbox helper: spawn breakable Honey Pot & Lucky Clover Bush right in front of hero! */
+  spawnSandboxProps(): void {
+    this.sound.unlock();
+    for (const lp of this.lawnProps) lp.active = false;
+    this.spawnLawnProp('honey_pot', -88, -72);
+    this.spawnLawnProp('clover_bush', 88, -72);
   }
 
   updateSandbox(dt: number): void {
@@ -582,9 +616,8 @@ export class GameEngine {
     if (this.dogOrbit.count > 0) {
       this.dogOrbit.angle += (this.dogOrbit.evolved ? 4.8 : 3.2) * safeDt;
     }
-    for (const g of this.gems) {
-      if (g.active) g.bobPhase += safeDt * 4.2;
-    }
+    this.updateGemBouncePhysics(safeDt);
+    this.updateLawnProps(safeDt);
     this.updateProjectiles(safeDt);
     this.updateVfx(safeDt);
     this.updateEnemies(safeDt);
@@ -750,6 +783,7 @@ export class GameEngine {
     this.zoomiesCharge = 0;
     this.zoomiesTimeLeft = this.zoomiesDuration;
     this.zoomiesPulseTimer = 0.12;
+    this.hitstopTimer = 0.042;
     this.screenShake = 8;
     this.sound.playZoomiesStart();
     this.callbacks.onToast('橘猫疯跑时刻！体型暴涨无敌冲撞，把蘑菇群统统撞飞！', 'sparkle');
@@ -844,6 +878,12 @@ export class GameEngine {
     }
 
     this.sound.setBgmMode(this.zoomiesTimeLeft > 0, false);
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - safeDt);
+      if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - safeDt * 22);
+      this.updateParticlesAndTexts(safeDt * 0.45);
+      return;
+    }
     this.timeSec += safeDt;
     if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - safeDt * 28);
     if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - safeDt * 2.6);
@@ -856,9 +896,7 @@ export class GameEngine {
     this.rebuildSpatialHash();
     this.updateSkills(safeDt);
     this.updateDogOrbit(safeDt);
-    for (const g of this.gems) {
-      if (g.active) g.bobPhase += safeDt * 4.2;
-    }
+    this.updateLawnProps(safeDt);
     this.updateProjectiles(safeDt);
     this.updateVfx(safeDt);
     this.updateEnemies(safeDt);
@@ -1179,6 +1217,7 @@ export class GameEngine {
       }
 
       const hitRadius = radius * 0.76;
+      this.damageLawnPropsInRadius(cx, cy, hitRadius);
       const nearby = this.hash.query(cx, cy, hitRadius + 40);
       for (const e of nearby) {
         if (!e.active) continue;
@@ -1273,6 +1312,7 @@ export class GameEngine {
         stamp.damagePerTick = Math.round(dmg * 0.36);
       }
 
+      this.damageLawnPropsInRadius(tx, ty, radius);
       const nearby = this.hash.query(tx, ty, radius + 40);
       for (const e of nearby) {
         if (!e.active) continue;
@@ -1332,7 +1372,8 @@ export class GameEngine {
         pierce,
         maxLife: 1.5,
         spin: 0,
-        splitCount: evo ? 3 : 2
+        splitCount: evo ? 4 : 2,
+        evolved: evo
       });
     }
   }
@@ -1496,6 +1537,7 @@ export class GameEngine {
     spin: number;
     splitCount: number;
     returnToPlayer?: boolean;
+    evolved?: boolean;
   }): void {
     const p = this.projectiles.find((slot) => !slot.active);
     if (!p) return;
@@ -1516,6 +1558,7 @@ export class GameEngine {
     p.crit = Math.random() < this.getCritChance();
     p.splitCount = opts.splitCount;
     p.returnToPlayer = opts.returnToPlayer;
+    p.evolved = opts.evolved;
     p.age = 0;
     p.hitIds.clear();
   }
@@ -1552,19 +1595,28 @@ export class GameEngine {
         p.angle = Math.atan2(p.vy, p.vx);
       }
 
-      if (p.kind === 'carrot' && Math.random() < 0.42) {
+      if (p.kind === 'carrot' && Math.random() < (p.evolved ? 0.85 : 0.46)) {
         this.spawnParticle(
-          p.x - Math.cos(p.angle) * 14,
-          p.y - Math.sin(p.angle) * 14,
-          (Math.random() - 0.5) * 20,
-          (Math.random() - 0.5) * 20,
-          3.8,
-          Math.random() > 0.5 ? '#ffbe44' : '#ff7b2e',
-          0.24,
-          'circle'
+          p.x - Math.cos(p.angle) * 16,
+          p.y - Math.sin(p.angle) * 16,
+          (Math.random() - 0.5) * 28,
+          (Math.random() - 0.5) * 28,
+          p.evolved ? 5.2 : 3.8,
+          p.evolved
+            ? Math.random() > 0.45
+              ? '#ffe14d'
+              : Math.random() > 0.5
+                ? '#7bf58e'
+                : '#ff7b2e'
+            : Math.random() > 0.5
+              ? '#ffbe44'
+              : '#ff7b2e',
+          p.evolved ? 0.34 : 0.24,
+          p.evolved ? 'star' : 'circle'
         );
       }
 
+      this.damageLawnPropsInRadius(p.x, p.y, p.radius + 6);
       const nearby = this.hash.query(p.x, p.y, p.radius + 36);
       for (const e of nearby) {
         if (!e.active || p.hitIds.has(e.id)) continue;
@@ -1579,22 +1631,39 @@ export class GameEngine {
           if (p.kind === 'carrot' && p.splitCount > 0) {
             const baseA = Math.atan2(p.vy, p.vx);
             const splits = p.splitCount;
+            // Crisp citrus-gold petal starburst ring on carrot split!
+            this.spawnParticle(p.x, p.y, 0, 0, p.evolved ? 34 : 24, p.evolved ? '#ffe052' : '#ff9f43', 0.3, 'ring');
+            for (let k = 0; k < (p.evolved ? 8 : 5); k++) {
+              const ka = (k / (p.evolved ? 8 : 5)) * Math.PI * 2 + Math.random() * 0.4;
+              const kspd = 65 + Math.random() * 65;
+              this.spawnParticle(
+                p.x,
+                p.y,
+                Math.cos(ka) * kspd,
+                Math.sin(ka) * kspd,
+                p.evolved ? 6.2 : 4.8,
+                k % 3 === 0 ? '#74e87e' : k % 2 === 0 ? '#ffe14d' : '#ff8438',
+                0.38,
+                'star'
+              );
+            }
             for (let s = 0; s < splits; s++) {
-              const delta = splits === 2 ? (s === 0 ? -0.58 : 0.58) : (s - 1) * 0.62;
-              const sa = baseA + delta;
+              const spread = splits === 2 ? (s === 0 ? -0.58 : 0.58) : (s - (splits - 1) / 2) * 0.54;
+              const sa = baseA + spread;
               this.spawnProjectile({
                 kind: 'mini_carrot',
                 sourceSkill: 'carrot_split',
                 x: p.x,
                 y: p.y,
-                vx: Math.cos(sa) * 320,
-                vy: Math.sin(sa) * 320,
-                radius: 9,
-                damage: Math.max(8, Math.round(p.damage * 0.65)),
-                pierce: 1,
-                maxLife: 0.55,
+                vx: Math.cos(sa) * (p.evolved ? 355 : 320),
+                vy: Math.sin(sa) * (p.evolved ? 355 : 320),
+                radius: p.evolved ? 10 : 9,
+                damage: Math.max(8, Math.round(p.damage * 0.68)),
+                pierce: p.evolved ? 2 : 1,
+                maxLife: p.evolved ? 0.68 : 0.55,
                 spin: 0,
-                splitCount: 0
+                splitCount: 0,
+                evolved: p.evolved
               });
             }
             p.splitCount = 0;
@@ -1904,6 +1973,9 @@ export class GameEngine {
     }
 
     if (e.isElite) {
+      // Crisp 38ms micro-hitstop + juicy pop on Crown Elite takedown!
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.038);
+      this.screenShake = Math.max(this.screenShake, 6.5);
       // 3-Tier Magic Chest drop progression: early Wood -> mid Silver -> late/Boss Gold!
       const chestTier: ExpGem['tier'] =
         e.isBoss || this.timeSec >= 195
@@ -1913,13 +1985,13 @@ export class GameEngine {
             : Math.random() < 0.25
               ? 'chest_silver'
               : 'chest_wood';
-      this.spawnGem(e.x, e.y, 0, chestTier);
+      this.spawnGem(e.x, e.y, 0, chestTier, true);
       if (this.player.hp < this.player.maxHp) {
-        this.spawnGem(e.x + 26, e.y - 14, 0, 'heart');
+        this.spawnGem(e.x + 26, e.y - 14, 0, 'heart', true);
       }
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        this.spawnGem(e.x + Math.cos(a) * 32, e.y + Math.sin(a) * 32, 4, i % 2 === 0 ? 'gold' : 'pink');
+        this.spawnGem(e.x + Math.cos(a) * 32, e.y + Math.sin(a) * 32, 4, i % 2 === 0 ? 'gold' : 'pink', true);
       }
       const chestLabel =
         chestTier === 'chest_gold'
@@ -1930,20 +2002,121 @@ export class GameEngine {
       this.callbacks.onToast(`皇冠精英掉落了【${chestLabel}】！快去捡起抽大奖！`, 'trophy');
     } else {
       const tier = e.xpValue >= 4 ? 'pink' : e.xpValue >= 2 ? 'gold' : 'cyan';
-      this.spawnGem(e.x, e.y, e.xpValue, tier);
+      this.spawnGem(e.x, e.y, e.xpValue, tier, true);
       // Small lucky chance to drop a heart or magnet (slightly more rewarding & visible!)
       const r = Math.random();
       if (r < 0.015) {
-        this.spawnGem(e.x + 12, e.y, 0, 'magnet');
+        this.spawnGem(e.x + 12, e.y, 0, 'magnet', true);
       } else if (r < 0.028 && this.player.hp < this.player.maxHp) {
-        this.spawnGem(e.x - 12, e.y, 0, 'heart');
+        this.spawnGem(e.x - 12, e.y, 0, 'heart', true);
       }
     }
   }
 
-  private spawnGem(x: number, y: number, value: number, tier: ExpGem['tier']): void {
+  private spawnLawnProp(kind: LawnProp['kind'], x: number, y: number): void {
+    const slot = this.lawnProps.find((p) => !p.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.kind = kind;
+    slot.x = x;
+    slot.y = y;
+    slot.hp = 2;
+    slot.maxHp = 2;
+    slot.radius = 22;
+    slot.wobble = 0.6;
+    slot.bobPhase = Math.random() * Math.PI * 2;
+  }
+
+  private updateLawnProps(dt: number): void {
+    for (const lp of this.lawnProps) {
+      if (!lp.active) continue;
+      lp.bobPhase += dt * 3.4;
+      if (lp.wobble > 0) lp.wobble = Math.max(0, lp.wobble - dt * 4.5);
+
+      // Zoomies giant cat smashes right through lawn props!
+      if (this.zoomiesTimeLeft > 0) {
+        const d = Math.hypot(lp.x - this.player.x, lp.y - this.player.y);
+        if (d <= lp.radius + this.player.radius * this.heroScale) {
+          this.hitLawnProp(lp, 2);
+        }
+      }
+    }
+
+    if (this.sandboxMode || this.mode !== 'playing') return;
+
+    this.propSpawnTimer -= dt;
+    if (this.propSpawnTimer <= 0) {
+      this.propSpawnTimer = 26 + Math.random() * 8;
+      let activeCount = 0;
+      for (const lp of this.lawnProps) {
+        if (!lp.active) continue;
+        if (Math.hypot(lp.x - this.player.x, lp.y - this.player.y) > 760) {
+          lp.active = false;
+        } else {
+          activeCount++;
+        }
+      }
+      if (activeCount < 3) {
+        const a = Math.random() * Math.PI * 2;
+        const dist = 250 + Math.random() * 90;
+        const kind: LawnProp['kind'] = Math.random() < 0.52 ? 'honey_pot' : 'clover_bush';
+        this.spawnLawnProp(kind, this.player.x + Math.cos(a) * dist, this.player.y + Math.sin(a) * dist);
+      }
+    }
+  }
+
+  private damageLawnPropsInRadius(x: number, y: number, radius: number): void {
+    for (const lp of this.lawnProps) {
+      if (!lp.active || lp.wobble > 0.38) continue;
+      if (Math.hypot(lp.x - x, lp.y - y) <= radius + lp.radius) {
+        this.hitLawnProp(lp, 1);
+      }
+    }
+  }
+
+  private hitLawnProp(lp: LawnProp, dmg: number): void {
+    lp.hp -= dmg;
+    lp.wobble = 1.0;
+    this.sound.playHit(false);
+    if (lp.hp <= 0) {
+      lp.active = false;
+      this.sound.playDropBounce(false);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        this.spawnParticle(
+          lp.x,
+          lp.y,
+          Math.cos(a) * 58,
+          Math.sin(a) * 58 - 18,
+          8 + Math.random() * 4,
+          lp.kind === 'honey_pot' ? '#ffcf48' : '#7ae884',
+          0.46,
+          i % 2 === 0 ? 'star' : 'puff'
+        );
+      }
+      this.spawnFloatingText(
+        lp.x,
+        lp.y - 18,
+        lp.kind === 'honey_pot' ? '蜂蜜惊喜！' : '幸运草惊喜！',
+        '#ffe14d',
+        '#4b2d1b',
+        true
+      );
+      if (this.player.hp < this.player.maxHp && Math.random() < 0.62) {
+        this.spawnGem(lp.x, lp.y, 0, 'heart', true);
+      } else if (Math.random() < 0.48) {
+        this.spawnGem(lp.x, lp.y, 0, 'magnet', true);
+      } else {
+        this.spawnGem(lp.x - 10, lp.y, 4, 'pink', true);
+        this.spawnGem(lp.x + 10, lp.y, 4, 'pink', true);
+      }
+    }
+  }
+
+  private spawnGem(x: number, y: number, value: number, tier: ExpGem['tier'], pop = false): void {
     const slot = this.gems.find((g) => !g.active);
     if (!slot) return;
+    const isChest = tier === 'chest_wood' || tier === 'chest_silver' || tier === 'chest_gold';
     slot.active = true;
     slot.x = x;
     slot.y = y;
@@ -1951,15 +2124,79 @@ export class GameEngine {
     slot.tier = tier;
     slot.magnetized = false;
     slot.bobPhase = Math.random() * Math.PI * 2;
+
+    if (pop) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = isChest ? 28 : 42 + Math.random() * 44;
+      slot.vx = Math.cos(a) * spd;
+      slot.vy = Math.sin(a) * spd;
+      slot.z = 3;
+      slot.vz = isChest ? 265 : 125 + Math.random() * 55;
+      slot.bounces = isChest ? 2 : 1;
+    } else {
+      slot.vx = 0;
+      slot.vy = 0;
+      slot.z = 0;
+      slot.vz = 0;
+      slot.bounces = 0;
+    }
+  }
+
+  private updateGemBouncePhysics(dt: number): void {
+    const gravity = 820;
+    for (const g of this.gems) {
+      if (!g.active) continue;
+      g.bobPhase += dt * 4.5;
+      if (g.z > 0 || g.vz > 0) {
+        g.x += g.vx * dt;
+        g.y += g.vy * dt;
+        g.vz -= gravity * dt;
+        g.z += g.vz * dt;
+        if (g.z <= 0) {
+          g.z = 0;
+          const isChest = g.tier === 'chest_wood' || g.tier === 'chest_silver' || g.tier === 'chest_gold';
+          if (g.bounces > 0) {
+            if (isChest && g.bounces === 2) {
+              this.sound.playDropBounce(true);
+              this.screenShake = Math.max(this.screenShake, g.tier === 'chest_gold' ? 5 : 3.2);
+              const burstColor =
+                g.tier === 'chest_gold' ? '#ffd638' : g.tier === 'chest_silver' ? '#62e0ff' : '#f5b844';
+              this.spawnParticle(g.x, g.y + 8, 0, 0, g.tier === 'chest_gold' ? 42 : 30, burstColor, 0.36, 'ring');
+              for (let s = 0; s < (g.tier === 'chest_gold' ? 10 : 6); s++) {
+                const sa = (s / (g.tier === 'chest_gold' ? 10 : 6)) * Math.PI * 2;
+                this.spawnParticle(
+                  g.x,
+                  g.y,
+                  Math.cos(sa) * 76,
+                  Math.sin(sa) * 52 - 22,
+                  5.8,
+                  s % 2 === 0 ? burstColor : '#ffffff',
+                  0.45,
+                  'star'
+                );
+              }
+            }
+            g.vz = Math.abs(g.vz) * (isChest ? 0.44 : 0.38);
+            g.vx *= 0.52;
+            g.vy *= 0.52;
+            g.bounces -= 1;
+          } else {
+            g.vz = 0;
+            g.vx = 0;
+            g.vy = 0;
+          }
+        }
+      }
+    }
   }
 
   private updateGems(dt: number): void {
+    this.updateGemBouncePhysics(dt);
     const pickupR = this.getPickupRadius();
     const xpMult = 1 + this.passiveLevels.magnet * 0.12;
 
     for (const g of this.gems) {
       if (!g.active) continue;
-      g.bobPhase += dt * 4.5;
 
       const dx = this.player.x - g.x;
       const dy = this.player.y - g.y;
