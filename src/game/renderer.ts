@@ -10,8 +10,19 @@ export class StorybookRenderer {
   }
 
   render(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const w = engine.viewW;
-    const h = engine.viewH;
+    const w = Math.max(1, engine.viewW);
+    const h = Math.max(1, engine.viewH);
+
+    // Self-heal canvas transform & composite state EVERY frame!
+    // Prevents mobile/Retina (DPR >= 2) context resets from ever shrinking the map into a corner or leaving smeared pixels!
+    const scaleX = ctx.canvas.width / w;
+    const scaleY = ctx.canvas.height / h;
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.filter = 'none';
 
     ctx.save();
 
@@ -19,8 +30,10 @@ export class StorybookRenderer {
     const activeShake = engine.mode === 'playing' ? engine.screenShake : 0;
     const shakeX = activeShake > 0 ? (Math.random() - 0.5) * activeShake * 1.4 : 0;
     const shakeY = activeShake > 0 ? (Math.random() - 0.5) * activeShake * 1.4 : 0;
-    const camX = engine.player.x - w / 2 + shakeX;
-    const camY = engine.player.y - h / 2 + shakeY;
+    const px = Number.isFinite(engine.player.x) ? engine.player.x : 0;
+    const py = Number.isFinite(engine.player.y) ? engine.player.y : 0;
+    const camX = px - w / 2 + shakeX;
+    const camY = py - h / 2 + shakeY;
 
     // 1. Infinite seamless sunlit B+ storybook meadow background
     this.drawMeadow(ctx, camX, camY, w, h);
@@ -100,7 +113,12 @@ export class StorybookRenderer {
   }
 
   private drawMeadow(ctx: CanvasRenderingContext2D, camX: number, camY: number, w: number, h: number): void {
+    // Always paint solid sunlit meadow base first so un-cleared/corrupted pixels can NEVER bleed through!
+    ctx.fillStyle = '#90ca57';
+    ctx.fillRect(0, 0, w, h);
+
     const tile = this.assets.meadowTile;
+    if (!tile || tile.width < 16 || tile.height < 16) return;
     const ts = tile.width;
     const startX = -((camX % ts) + ts) % ts;
     const startY = -((camY % ts) + ts) % ts;
@@ -213,12 +231,12 @@ export class StorybookRenderer {
       ctx.ellipse(0, 0, b.radius * 0.9, b.radius * 0.68, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Hand-painted golden spinning aura ring over persistent honey pool!
+      // Hand-painted golden spinning aura ring over persistent honey pool (balanced alpha so late-game stays legible!)
       if (this.assets.vfxBearRing) {
         ctx.save();
-        ctx.globalAlpha = Math.min(1, b.honeyPoolLife / 0.8) * 0.85;
+        ctx.globalAlpha = Math.min(1, b.honeyPoolLife / 0.8) * 0.42;
         ctx.globalCompositeOperation = 'lighter';
-        const rw = b.radius * 2.15;
+        const rw = Math.min(240, b.radius * 1.95);
         const rh = rw * (this.assets.vfxBearRing.h / this.assets.vfxBearRing.w);
         ctx.drawImage(this.assets.vfxBearRing.canvas, -rw / 2, -rh / 2, rw, rh);
         ctx.restore();
@@ -285,9 +303,9 @@ export class StorybookRenderer {
         // Hand-painted golden spinning shockwave ring expanding on landing!
         if (this.assets.vfxBearRing) {
           ctx.save();
-          ctx.globalAlpha = Math.max(0, alpha * (1 - landP * 0.55));
+          ctx.globalAlpha = Math.max(0, alpha * (1 - landP * 0.6) * 0.52);
           ctx.globalCompositeOperation = 'lighter';
-          const rw = ringR * 2.18;
+          const rw = Math.min(250, ringR * 1.95);
           const rh = rw * (this.assets.vfxBearRing.h / this.assets.vfxBearRing.w);
           ctx.drawImage(this.assets.vfxBearRing.canvas, -rw / 2, -rh / 2 + 4, rw, rh);
           ctx.restore();
@@ -306,9 +324,10 @@ export class StorybookRenderer {
       ctx.scale(impactBounce, impactBounce * 0.88);
       if (this.assets.vfxBearSlam) {
         const sp = this.assets.vfxBearSlam;
-        const size = b.radius * 1.48;
+        const size = Math.min(176, b.radius * 1.28);
         const dw = size;
         const dh = size * (sp.h / sp.w);
+        ctx.globalAlpha = Math.max(0, alpha * 0.82);
         ctx.drawImage(sp.canvas, -dw / 2, -dh / 2 - 6, dw, dh);
       } else {
         const pawUnit = b.radius * 0.38;
@@ -364,16 +383,17 @@ export class StorybookRenderer {
     ctx.rotate(c.angle);
     ctx.globalAlpha = Math.max(0, alpha);
 
-    // Layer hand-painted luminous pink cat-paw VFX frame (Flow 2K sheet!) for studio-grade punch!
+    // Layer hand-painted luminous pink cat-paw VFX frame (capped scale & airy alpha so late-game 4-Evo never whites out the screen!)
     const vfxSpr = c.isEvo ? this.assets.vfxCatEvoFlurry ?? this.assets.vfxCatSlash : this.assets.vfxCatSlash;
     if (vfxSpr) {
       ctx.save();
-      const sc = (c.radius / 68) * (0.72 + sweep * 0.38);
+      const rawSc = (c.radius / 78) * (0.72 + sweep * 0.34);
+      const sc = Math.min(c.isEvo ? 1.28 : 1.15, rawSc);
       ctx.scale(sc, sc);
-      ctx.globalAlpha = Math.max(0, alpha * 0.92);
+      ctx.globalAlpha = Math.max(0, alpha * (c.isEvo ? 0.48 : 0.62));
       ctx.drawImage(vfxSpr.canvas, -vfxSpr.w * 0.42, -vfxSpr.h * 0.5, vfxSpr.w, vfxSpr.h);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.max(0, alpha * 0.45);
+      ctx.globalAlpha = Math.max(0, alpha * (c.isEvo ? 0.16 : 0.22));
       ctx.drawImage(vfxSpr.canvas, -vfxSpr.w * 0.42, -vfxSpr.h * 0.5, vfxSpr.w, vfxSpr.h);
       ctx.restore();
     }

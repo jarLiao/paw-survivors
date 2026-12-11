@@ -317,7 +317,7 @@ function renderHud(hud: HudSnapshot): void {
   }
 
   // Sleek Fever Mini Pill (only shown during 8s Fever; normal charge lives cleanly in the Paw-Joystick outer ring!)
-  const isFever = hud.zoomiesTimeLeft > 0;
+  const isFever = hud.zoomiesTimeLeft > 0.05;
   feverMiniPillEl.classList.toggle('hidden', !isFever);
   if (isFever) {
     zoomiesPctEl.textContent = `${hud.zoomiesTimeLeft.toFixed(1)}s`;
@@ -563,13 +563,20 @@ function resizeCanvas(): void {
     engine.resizeViewport(rect.width, rect.height);
   }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(engine.viewW * dpr);
-  canvas.height = Math.round(engine.viewH * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const targetW = Math.round(engine.viewW * dpr);
+  const targetH = Math.round(engine.viewH * dpr);
+  // Only reallocate GPU backing buffer when integer dimensions actually change (avoids needless frame wipes!)
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  ctx.setTransform(canvas.width / engine.viewW, 0, 0, canvas.height / engine.viewH, 0, 0);
 }
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('orientationchange', () => window.setTimeout(resizeCanvas, 80));
+window.visualViewport?.addEventListener('resize', resizeCanvas);
+canvas.addEventListener('contextrestored', resizeCanvas);
 if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
   new ResizeObserver(() => resizeCanvas()).observe(canvas.parentElement);
 }
@@ -706,26 +713,66 @@ muteBtn.addEventListener('click', () => {
 
 const bootCurtainEl = document.getElementById('boot-curtain');
 const bootProgressEl = document.getElementById('boot-progress-fill');
+const bootStatusTextEl = document.getElementById('boot-status-text');
+const bootRetryBtnEl = document.getElementById('boot-retry-btn');
 
-function preloadTitleIcons(): Promise<void> {
-  const urls = [
-    './sprites/icon_s1_cat_slash.webp',
-    './sprites/icon_s1_bear_slam.webp',
-    './sprites/icon_s1_bone_swirl.webp',
-    './sprites/icon_s1_carrot_split.webp',
-    ...Object.values(UI_SPRITE_VARS)
-  ];
-  return Promise.all(
-    urls.map(
-      (url) =>
-        new Promise<void>((resolve) => {
-          const img = new Image();
-          img.onload = () => resolve();
-          img.onerror = () => resolve();
-          img.src = url;
-        })
-    )
-  ).then(() => {});
+async function preloadUiAssetWithRetry(url: string, retries = 2): Promise<boolean> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(() => resolve(true));
+        } else {
+          resolve(true);
+        }
+      };
+      img.onerror = () => resolve(false);
+      img.src = attempt === 0 ? url : `${url}${url.includes('?') ? '&' : '?'}r=${attempt}`;
+    });
+    if (ok) return true;
+    if (attempt < retries) {
+      await new Promise((r) => window.setTimeout(r, 450 * (attempt + 1)));
+    }
+  }
+  return false;
+}
+
+async function preloadAllUiAndIcons(
+  onProgress?: (loaded: number, total: number) => void
+): Promise<{ loaded: number; total: number; failed: string[] }> {
+  const urls = Array.from(
+    new Set([
+      './sprites/icon_s1_cat_slash.webp',
+      './sprites/icon_s1_bear_slam.webp',
+      './sprites/icon_s1_bone_swirl.webp',
+      './sprites/icon_s1_carrot_split.webp',
+      './sprites/icon_s1_catnip.webp',
+      './sprites/icon_s1_honey_pot.webp',
+      './sprites/icon_s1_sneaker.webp',
+      './sprites/icon_s1_clover.webp',
+      './sprites/icon_s1_bell.webp',
+      './sprites/cat_hero.webp',
+      './sprites/mushroom.webp',
+      './sprites/chest_wood.webp',
+      './sprites/chest_silver.webp',
+      './sprites/chest_gold.webp',
+      ...Object.values(UI_SPRITE_VARS)
+    ])
+  );
+  const total = urls.length;
+  let done = 0;
+  const failed: string[] = [];
+  await Promise.all(
+    urls.map(async (url) => {
+      const ok = await preloadUiAssetWithRetry(url, 2);
+      if (!ok) failed.push(url);
+      done += 1;
+      onProgress?.(done, total);
+    })
+  );
+  return { loaded: total - failed.length, total, failed };
 }
 
 function waitFontsBounded(maxMs: number): Promise<void> {
@@ -736,6 +783,7 @@ function waitFontsBounded(maxMs: number): Promise<void> {
   ]);
 }
 
+let loopStarted = false;
 let lastTs = performance.now();
 function loop(now: number): void {
   const dt = (now - lastTs) / 1000;
@@ -745,28 +793,79 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
 }
 
-// Wait for ALL B+ hand-painted WebP sprites + title icons + fonts (bounded) before painting frame 1!
+// Wait for ALL hand-painted WebP sprites + UI assets to finish loading (with live progress & auto-retry)
+// so slow networks NEVER drop players into ugly procedural fallback drawings!
 async function bootApp(): Promise<void> {
-  if (bootProgressEl) bootProgressEl.style.width = '58%';
-  const spritePromise = Promise.all([loadHandPaintedSprites(assets), preloadTitleIcons()]).then(() => {
-    if (bootProgressEl) bootProgressEl.style.width = '92%';
-  });
-  const hardTimeout = new Promise<void>((resolve) => window.setTimeout(resolve, 3500));
+  bootRetryBtnEl?.classList.add('hidden');
+  let spriteDone = 0;
+  let spriteTotal = 37;
+  let uiDone = 0;
+  let uiTotal = 24;
 
-  await Promise.race([Promise.all([spritePromise, waitFontsBounded(650)]), hardTimeout]);
+  const updateBootProgress = () => {
+    const total = Math.max(1, spriteTotal + uiTotal);
+    const done = spriteDone + uiDone;
+    const pct = Math.min(100, Math.max(8, Math.round((done / total) * 100)));
+    if (bootProgressEl) bootProgressEl.style.width = `${pct}%`;
+    if (bootStatusTextEl) {
+      bootStatusTextEl.textContent = pct >= 100 ? '阳光草坪准备就绪！' : `正在加载绘本原画… ${pct}%`;
+    }
+  };
+  updateBootProgress();
+
+  // If network stalls beyond 18s, offer a manual retry button without revealing unstyled fallback art
+  const slowHintTimer = window.setTimeout(() => {
+    if (bootCurtainEl && !bootCurtainEl.classList.contains('is-done')) {
+      if (bootStatusTextEl) bootStatusTextEl.textContent = '当前网络较慢，仍在努力加载高清原画…';
+      bootRetryBtnEl?.classList.remove('hidden');
+    }
+  }, 18000);
+
+  const [spriteReport, uiReport] = await Promise.all([
+    loadHandPaintedSprites(assets, (done, total) => {
+      spriteDone = done;
+      spriteTotal = total;
+      updateBootProgress();
+    }),
+    preloadAllUiAndIcons((done, total) => {
+      uiDone = done;
+      uiTotal = total;
+      updateBootProgress();
+    }),
+    waitFontsBounded(1200)
+  ]);
+
+  window.clearTimeout(slowHintTimer);
+
+  const totalFailed = spriteReport.failed.length + uiReport.failed.length;
+  if (totalFailed > 0) {
+    if (bootStatusTextEl) {
+      bootStatusTextEl.textContent = `有 ${totalFailed} 项高清素材加载失败，请检查网络后重试`;
+    }
+    bootRetryBtnEl?.classList.remove('hidden');
+    return;
+  }
 
   if (bootProgressEl) bootProgressEl.style.width = '100%';
+  if (bootStatusTextEl) bootStatusTextEl.textContent = '阳光草坪准备就绪！';
   resizeCanvas();
-  // Paint the crisp first frame using 100% loaded B+ gouache sprites before fading out the curtain!
+  // Paint the crisp first frame using 100% loaded Flow gouache sprites before fading out the curtain!
   engine.update(0);
   renderer.render(ctx, engine);
-  lastTs = performance.now();
-  requestAnimationFrame(loop);
+  if (!loopStarted) {
+    loopStarted = true;
+    lastTs = performance.now();
+    requestAnimationFrame(loop);
+  }
 
   if (bootCurtainEl) {
     bootCurtainEl.classList.add('is-done');
-    window.setTimeout(() => bootCurtainEl.remove(), 340);
+    window.setTimeout(() => bootCurtainEl.remove(), 360);
   }
 }
+
+bootRetryBtnEl?.addEventListener('click', () => {
+  void bootApp();
+});
 
 void bootApp();

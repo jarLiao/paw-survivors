@@ -79,6 +79,7 @@ export class GameEngine {
   heroScale = 1.0;
   private ramHitCooldowns = new Map<number, number>();
   private lastMoveAngle = 0;
+  private bonusDamageStacks = 0;
 
   // Per-animal damage stats for the Adventure Journal
   damageBySkill: Record<ActiveSkillId, number> = {
@@ -422,6 +423,7 @@ export class GameEngine {
     this.zoomiesTriggerCount = 0;
     this.heroScale = 1.0;
     this.lastMoveAngle = 0;
+    this.bonusDamageStacks = 0;
     this.ramHitCooldowns.clear();
     this.eliteSpawnedAt.clear();
     this.waveEventsDone.clear();
@@ -955,7 +957,7 @@ export class GameEngine {
     return 1 + this.passiveLevels.area * 0.16;
   }
   getDamageMult(): number {
-    return 1 + this.passiveLevels.multishot * 0.12;
+    return (1 + this.passiveLevels.multishot * 0.12) * (1 + this.bonusDamageStacks * 0.08);
   }
   getBonusCount(): number {
     return Math.floor((this.passiveLevels.multishot + 1) / 2);
@@ -2613,8 +2615,8 @@ export class GameEngine {
       chosen.push(remaining.splice(idx, 1)[0]);
     }
 
-    while (chosen.length < 3) {
-      chosen.push({
+    const lateRewards: UpgradeChoice[] = [
+      {
         kind: 'heal',
         id: 'snack',
         title: '香酥小鱼干大餐',
@@ -2622,9 +2624,36 @@ export class GameEngine {
         description: '恢复 2 点体力，并用星光冲击波震开贴身小怪',
         accent: '#ef5b9c',
         badgeBg: '#ffe0ed',
-        badgeText: '补给',
+        badgeText: '回血补给',
         iconKey: 'snack'
-      });
+      },
+      {
+        kind: 'heal',
+        id: 'power_candy',
+        title: '星光魔力糖',
+        subtitle: '满级进阶祝福',
+        description: '本局所有魔法技能伤害永久 +8%（可无限叠加）',
+        accent: '#e08b14',
+        badgeBg: '#fff0c4',
+        badgeText: '伤害强化',
+        iconKey: 'area'
+      },
+      {
+        kind: 'heal',
+        id: 'fever_tea',
+        title: '元气猫薄荷茶',
+        subtitle: '疯跑能量补给',
+        description: '恢复 1 点体力，并立刻为疯跑时刻充能 +50%',
+        accent: '#4ea854',
+        badgeBg: '#dff7dc',
+        badgeText: '疯跑充能',
+        iconKey: 'haste'
+      }
+    ];
+    let lateIdx = 0;
+    while (chosen.length < 3) {
+      chosen.push(lateRewards[lateIdx % lateRewards.length]);
+      lateIdx += 1;
     }
 
     return chosen;
@@ -2644,6 +2673,14 @@ export class GameEngine {
     } else if (choice.kind === 'passive') {
       const pid = choice.id as PassiveId;
       this.passiveLevels[pid] = Math.min(PASSIVES[pid].maxLevel, this.passiveLevels[pid] + 1);
+    } else if (choice.id === 'power_candy') {
+      this.bonusDamageStacks += 1;
+      this.spawnFloatingText(this.player.x, this.player.y - 26, '伤害 +8%!', '#ffe14d', '#6b3814', true);
+    } else if (choice.id === 'fever_tea') {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
+      this.hpBarHighlightTimer = 1.8;
+      this.addZoomiesCharge(this.getZoomiesThreshold() * 0.5);
+      this.spawnFloatingText(this.player.x, this.player.y - 26, '疯跑 +50%!', '#74e87e', '#4b2d1b', true);
     } else {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
       this.hpBarHighlightTimer = 2.0;

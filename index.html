@@ -15,6 +15,7 @@
       rel="stylesheet"
     />
     <link rel="preload" as="image" href="./sprites/cat_hero.webp" />
+    <link rel="preload" as="image" href="./sprites/meadow_tile.webp" />
     <!-- Critical inline styles so the warm storybook meadow loading curtain paints on frame 0 with ZERO FOUC -->
     <style>
       html, body { background: #8ec957; margin: 0; }
@@ -108,10 +109,11 @@
               <img src="./sprites/cat_hero.webp" alt="萌宠魔法草坪" class="boot-cat-img" />
             </div>
             <div class="boot-brand">萌宠魔法草坪</div>
-            <div class="boot-loading-pill">正在铺开阳光草坪…</div>
+            <div id="boot-status-text" class="boot-loading-pill">正在铺开阳光草坪… 0%</div>
             <div class="boot-progress-track">
               <div id="boot-progress-fill" class="boot-progress-fill"></div>
             </div>
+            <button id="boot-retry-btn" class="wood-pill-btn boot-retry-btn hidden" type="button">重新加载素材</button>
           </div>
         </div>
 

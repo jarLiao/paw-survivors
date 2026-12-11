@@ -1152,10 +1152,32 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => resolve(img);
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(() => resolve(img));
+      } else {
+        resolve(img);
+      }
+    };
     img.onerror = () => reject(new Error(`Failed to load ${src}`));
     img.src = src;
   });
+}
+
+async function loadImageWithRetry(src: string, retries = 2): Promise<HTMLImageElement> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const url = attempt === 0 ? src : `${src}${src.includes('?') ? '&' : '?'}r=${attempt}`;
+      return await loadImage(url);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((r) => window.setTimeout(r, 450 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastErr;
 }
 
 function imageToSpriteEntry(img: HTMLImageElement, logicalMax: number, withFlash: boolean): SpriteEntry {
@@ -1172,205 +1194,94 @@ function imageToSpriteEntry(img: HTMLImageElement, logicalMax: number, withFlash
   };
 }
 
+export interface SpriteLoadReport {
+  loaded: number;
+  total: number;
+  failed: string[];
+}
+
 /**
- * Loads high-craft 2x Retina B+ hand-painted WebP sprites from ./sprites/ and hot-swaps them
- * into the live assets object (with automatic pure-white hit-flash silhouette generation).
+ * Loads high-craft 2x Retina B+ hand-painted WebP sprites from ./sprites/ with automatic retry
+ * and real-time progress reporting so slow networks NEVER drop players into fallback placeholder art.
  */
-export async function loadHandPaintedSprites(assets: StorybookAssets): Promise<void> {
-  const jobs: Array<Promise<void>> = [
-    loadImage('./sprites/cat_hero.webp')
-      .then((img) => {
-        assets.catHero = imageToSpriteEntry(img, 86, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/cat_walk2.webp')
-      .then((img) => {
-        assets.catWalk2 = imageToSpriteEntry(img, 86, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/cat_zoomies.webp')
-      .then((img) => {
-        assets.catZoomies = imageToSpriteEntry(img, 90, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/puppy.webp')
-      .then((img) => {
-        assets.puppy = imageToSpriteEntry(img, 64, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/puppy_evo.webp')
-      .then((img) => {
-        assets.puppyEvo = imageToSpriteEntry(img, 70, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/mushroom.webp')
-      .then((img) => {
-        assets.mushroom = imageToSpriteEntry(img, 58, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/mushroom_walk2.webp')
-      .then((img) => {
-        assets.mushroomWalk2 = imageToSpriteEntry(img, 58, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/mushroom_hit.webp')
-      .then((img) => {
-        assets.mushroomHit = imageToSpriteEntry(img, 62, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/bunny.webp')
-      .then((img) => {
-        assets.bunny = imageToSpriteEntry(img, 56, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/bunny_walk2.webp')
-      .then((img) => {
-        assets.bunnyWalk2 = imageToSpriteEntry(img, 58, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/bunny_hit.webp')
-      .then((img) => {
-        assets.bunnyHit = imageToSpriteEntry(img, 60, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/ui_joy_base.webp')
-      .then((img) => {
-        assets.uiJoyBase = imageToSpriteEntry(img, 112, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/ui_joy_knob.webp')
-      .then((img) => {
-        assets.uiJoyKnob = imageToSpriteEntry(img, 50, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/vfx_cat_slash_arc.webp')
-      .then((img) => {
-        assets.vfxCatSlash = imageToSpriteEntry(img, 150, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/vfx_cat_evo_flurry.webp')
-      .then((img) => {
-        assets.vfxCatEvoFlurry = imageToSpriteEntry(img, 184, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/vfx_bear_slam.webp')
-      .then((img) => {
-        assets.vfxBearSlam = imageToSpriteEntry(img, 148, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/vfx_bear_ring.webp')
-      .then((img) => {
-        assets.vfxBearRing = imageToSpriteEntry(img, 184, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/vfx_carrot_flame.webp')
-      .then((img) => {
-        assets.vfxCarrotFlame = imageToSpriteEntry(img, 66, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/vfx_carrot_burst.webp')
-      .then((img) => {
-        assets.vfxCarrotBurst = imageToSpriteEntry(img, 92, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/boss_shroom.webp')
-      .then((img) => {
-        assets.bossShroom = imageToSpriteEntry(img, 146, true);
-        assets.chonkMushroom = imageToSpriteEntry(img, 84, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/boss_walk2.webp')
-      .then((img) => {
-        assets.bossWalk2 = imageToSpriteEntry(img, 146, true);
-        assets.chonkWalk2 = imageToSpriteEntry(img, 84, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/boss_slam.webp')
-      .then((img) => {
-        assets.bossSlam = imageToSpriteEntry(img, 152, true);
-        assets.chonkSlam = imageToSpriteEntry(img, 88, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/proj_carrot.webp')
-      .then((img) => {
-        assets.carrot = imageToSpriteEntry(img, 46, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/proj_bone.webp')
-      .then((img) => {
-        assets.bone = imageToSpriteEntry(img, 42, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/proj_bone_evo.webp')
-      .then((img) => {
-        assets.boneEvo = imageToSpriteEntry(img, 48, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/proj_yarn.webp')
-      .then((img) => {
-        assets.yarnBall = imageToSpriteEntry(img, 36, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/gem_cyan.webp')
-      .then((img) => {
-        assets.gemCyan = imageToSpriteEntry(img, 28, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/gem_gold.webp')
-      .then((img) => {
-        assets.gemGold = imageToSpriteEntry(img, 32, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/gem_pink.webp')
-      .then((img) => {
-        assets.gemPink = imageToSpriteEntry(img, 36, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/item_magnet.webp')
-      .then((img) => {
-        assets.itemMagnet = imageToSpriteEntry(img, 48, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/item_heart.webp')
-      .then((img) => {
-        assets.itemHeart = imageToSpriteEntry(img, 46, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/chest_wood.webp')
-      .then((img) => {
-        const entry = imageToSpriteEntry(img, 54, false);
-        assets.chestWood = entry;
-        assets.itemChest = entry;
-      })
-      .catch(() => {}),
-    loadImage('./sprites/chest_silver.webp')
-      .then((img) => {
-        assets.chestSilver = imageToSpriteEntry(img, 58, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/chest_gold.webp')
-      .then((img) => {
-        assets.chestGold = imageToSpriteEntry(img, 64, false);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/prop_honey_pot.webp')
-      .then((img) => {
-        assets.propHoneyPot = imageToSpriteEntry(img, 48, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/prop_clover_bush.webp')
-      .then((img) => {
-        assets.propCloverBush = imageToSpriteEntry(img, 54, true);
-      })
-      .catch(() => {}),
-    loadImage('./sprites/meadow_tile.webp')
-      .then((img) => {
-        const [c, ctx] = createCanvas(img.naturalWidth, img.naturalHeight);
-        ctx.drawImage(img, 0, 0);
-        assets.meadowTile = c;
-      })
-      .catch(() => {})
+export async function loadHandPaintedSprites(
+  assets: StorybookAssets,
+  onProgress?: (loaded: number, total: number) => void
+): Promise<SpriteLoadReport> {
+  const tasks: Array<{ src: string; apply: (img: HTMLImageElement) => void }> = [
+    { src: './sprites/meadow_tile.webp', apply: (img) => {
+      const [c, ctx] = createCanvas(img.naturalWidth, img.naturalHeight);
+      ctx.drawImage(img, 0, 0);
+      assets.meadowTile = c;
+    }},
+    { src: './sprites/cat_hero.webp', apply: (img) => { assets.catHero = imageToSpriteEntry(img, 86, false); } },
+    { src: './sprites/cat_walk2.webp', apply: (img) => { assets.catWalk2 = imageToSpriteEntry(img, 86, false); } },
+    { src: './sprites/cat_zoomies.webp', apply: (img) => { assets.catZoomies = imageToSpriteEntry(img, 90, false); } },
+    { src: './sprites/puppy.webp', apply: (img) => { assets.puppy = imageToSpriteEntry(img, 64, false); } },
+    { src: './sprites/puppy_evo.webp', apply: (img) => { assets.puppyEvo = imageToSpriteEntry(img, 70, false); } },
+    { src: './sprites/mushroom.webp', apply: (img) => { assets.mushroom = imageToSpriteEntry(img, 58, true); } },
+    { src: './sprites/mushroom_walk2.webp', apply: (img) => { assets.mushroomWalk2 = imageToSpriteEntry(img, 58, true); } },
+    { src: './sprites/mushroom_hit.webp', apply: (img) => { assets.mushroomHit = imageToSpriteEntry(img, 62, true); } },
+    { src: './sprites/bunny.webp', apply: (img) => { assets.bunny = imageToSpriteEntry(img, 56, true); } },
+    { src: './sprites/bunny_walk2.webp', apply: (img) => { assets.bunnyWalk2 = imageToSpriteEntry(img, 58, true); } },
+    { src: './sprites/bunny_hit.webp', apply: (img) => { assets.bunnyHit = imageToSpriteEntry(img, 60, true); } },
+    { src: './sprites/ui_joy_base.webp', apply: (img) => { assets.uiJoyBase = imageToSpriteEntry(img, 112, false); } },
+    { src: './sprites/ui_joy_knob.webp', apply: (img) => { assets.uiJoyKnob = imageToSpriteEntry(img, 50, false); } },
+    { src: './sprites/vfx_cat_slash_arc.webp', apply: (img) => { assets.vfxCatSlash = imageToSpriteEntry(img, 150, false); } },
+    { src: './sprites/vfx_cat_evo_flurry.webp', apply: (img) => { assets.vfxCatEvoFlurry = imageToSpriteEntry(img, 184, false); } },
+    { src: './sprites/vfx_bear_slam.webp', apply: (img) => { assets.vfxBearSlam = imageToSpriteEntry(img, 148, false); } },
+    { src: './sprites/vfx_bear_ring.webp', apply: (img) => { assets.vfxBearRing = imageToSpriteEntry(img, 184, false); } },
+    { src: './sprites/vfx_carrot_flame.webp', apply: (img) => { assets.vfxCarrotFlame = imageToSpriteEntry(img, 66, false); } },
+    { src: './sprites/vfx_carrot_burst.webp', apply: (img) => { assets.vfxCarrotBurst = imageToSpriteEntry(img, 92, false); } },
+    { src: './sprites/boss_shroom.webp', apply: (img) => {
+      assets.bossShroom = imageToSpriteEntry(img, 146, true);
+      assets.chonkMushroom = imageToSpriteEntry(img, 84, true);
+    }},
+    { src: './sprites/boss_walk2.webp', apply: (img) => {
+      assets.bossWalk2 = imageToSpriteEntry(img, 146, true);
+      assets.chonkWalk2 = imageToSpriteEntry(img, 84, true);
+    }},
+    { src: './sprites/boss_slam.webp', apply: (img) => {
+      assets.bossSlam = imageToSpriteEntry(img, 152, true);
+      assets.chonkSlam = imageToSpriteEntry(img, 88, true);
+    }},
+    { src: './sprites/proj_carrot.webp', apply: (img) => { assets.carrot = imageToSpriteEntry(img, 46, false); } },
+    { src: './sprites/proj_bone.webp', apply: (img) => { assets.bone = imageToSpriteEntry(img, 42, false); } },
+    { src: './sprites/proj_bone_evo.webp', apply: (img) => { assets.boneEvo = imageToSpriteEntry(img, 48, false); } },
+    { src: './sprites/proj_yarn.webp', apply: (img) => { assets.yarnBall = imageToSpriteEntry(img, 36, false); } },
+    { src: './sprites/gem_cyan.webp', apply: (img) => { assets.gemCyan = imageToSpriteEntry(img, 28, false); } },
+    { src: './sprites/gem_gold.webp', apply: (img) => { assets.gemGold = imageToSpriteEntry(img, 32, false); } },
+    { src: './sprites/gem_pink.webp', apply: (img) => { assets.gemPink = imageToSpriteEntry(img, 36, false); } },
+    { src: './sprites/item_magnet.webp', apply: (img) => { assets.itemMagnet = imageToSpriteEntry(img, 48, false); } },
+    { src: './sprites/item_heart.webp', apply: (img) => { assets.itemHeart = imageToSpriteEntry(img, 46, false); } },
+    { src: './sprites/chest_wood.webp', apply: (img) => {
+      const entry = imageToSpriteEntry(img, 54, false);
+      assets.chestWood = entry;
+      assets.itemChest = entry;
+    }},
+    { src: './sprites/chest_silver.webp', apply: (img) => { assets.chestSilver = imageToSpriteEntry(img, 58, false); } },
+    { src: './sprites/chest_gold.webp', apply: (img) => { assets.chestGold = imageToSpriteEntry(img, 64, false); } },
+    { src: './sprites/prop_honey_pot.webp', apply: (img) => { assets.propHoneyPot = imageToSpriteEntry(img, 48, true); } },
+    { src: './sprites/prop_clover_bush.webp', apply: (img) => { assets.propCloverBush = imageToSpriteEntry(img, 54, true); } }
   ];
 
-  await Promise.all(jobs);
+  const total = tasks.length;
+  let loaded = 0;
+  const failed: string[] = [];
+
+  await Promise.all(
+    tasks.map(async (t) => {
+      try {
+        const img = await loadImageWithRetry(t.src, 2);
+        t.apply(img);
+      } catch {
+        failed.push(t.src);
+      } finally {
+        loaded += 1;
+        onProgress?.(loaded, total);
+      }
+    })
+  );
+
+  return { loaded: total - failed.length, total, failed };
 }

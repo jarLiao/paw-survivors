@@ -2345,6 +2345,35 @@ body {
   animation: bootCatHop 0.76s ease-in-out infinite alternate;
 }
 
+.boot-retry-btn {
+  margin-top: 4px;
+  padding: 6px 16px;
+  font-size: 12.5px;
+  font-weight: 900;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.boot-retry-btn.hidden {
+  display: none !important;
+}
+
+/* Mobile landscape graceful fit: keep stage wide enough (>=430px) so the full top HUD never clips! */
+@media (max-height: 540px) and (orientation: landscape) {
+  #app {
+    padding: 4px;
+  }
+  .stage-frame {
+    height: calc(100dvh - 8px);
+    width: min(100vw - 8px, max(430px, calc((100dvh - 8px) * 1.15)));
+    aspect-ratio: auto;
+    border-radius: 14px;
+  }
+  .pc-field-guide {
+    display: none !important;
+  }
+}
+
 @keyframes bootCatHop {
   from {
     transform: translateY(0) scale(1);
